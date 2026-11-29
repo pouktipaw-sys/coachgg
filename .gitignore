@@ -17,3 +17,4 @@ tests/.storage-e2e/
 /test-videos/
 __pycache__/
 analysis/vision/.cache/
+analysis/vision/models/*.pt
