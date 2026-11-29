@@ -2,6 +2,7 @@
 // délai maximal, threads limités, annulable). Sa sortie est validée par zod.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "@/lib/env";
 import { analysisOutputSchema, type AnalysisOutput } from "@/lib/analysis/rules";
@@ -66,6 +67,59 @@ export async function runAnalyzer(a: AnalyzeArgs): Promise<AnalysisOutput> {
     "--threads", String(env.ffmpegThreads),
     ...(a.minimap ? ["--minimap", [a.minimap.x, a.minimap.y, a.minimap.w, a.minimap.h].join(",")] : []),
   ];
+  const out = await runPython(args, a.signal, a.onProgress);
+  try {
+    return analysisOutputSchema.parse(JSON.parse(out));
+  } catch {
+    throw new AnalyzerError("Sortie de l'analyseur invalide.");
+  }
+}
+
+export const TRACKER_SCRIPT = path.resolve(process.cwd(), "analysis/track.py");
+export const TRACKER_MODEL = path.resolve(process.cwd(), "analysis/vision/models/minimap_champs.onnx");
+
+/** Le suivi des champions est disponible si le script et le modèle de vision sont présents. */
+export function trackerAvailable() {
+  if (process.env.ANALYSIS_TRACKING === "off") return false;
+  return existsSync(TRACKER_SCRIPT) && existsSync(TRACKER_MODEL);
+}
+
+export type TrackArgs = {
+  video: string;
+  width: number;
+  height: number;
+  durationMs: number;
+  minimap: { x: number; y: number; w: number; h: number };
+  /** Les 10 joueurs de la partie (sinon positions par équipe, sans nom). */
+  roster: { champion: string; team: "ally" | "enemy"; self: boolean }[] | null;
+  outFile: string;
+  rosterFile: string;
+  signal?: AbortSignal;
+  onProgress?: (pct: number) => void;
+};
+
+/** Suivi des champions sur la minimap + lecture de la barre de vie (analysis/track.py) ; résultat écrit dans outFile. */
+export async function runTracker(a: TrackArgs): Promise<void> {
+  const av = await analyzerAvailable();
+  if (!av.ok) throw new AnalyzerUnavailableError(`Analyse non configurée : ${av.reason}`);
+  if (!trackerAvailable()) throw new AnalyzerUnavailableError("Modèle de suivi des champions absent (analysis/vision/models).");
+  if (a.roster) await writeFile(a.rosterFile, JSON.stringify(a.roster));
+  const args = [
+    TRACKER_SCRIPT,
+    "--video", a.video,
+    "--width", String(a.width),
+    "--height", String(a.height),
+    "--duration-ms", String(a.durationMs),
+    "--minimap", [a.minimap.x, a.minimap.y, a.minimap.w, a.minimap.h].join(","),
+    "--out", a.outFile,
+    "--threads", String(env.ffmpegThreads),
+    "--assets", path.resolve(env.storageDir, "ddragon"),
+    ...(a.roster ? ["--roster", a.rosterFile] : []),
+  ];
+  await runPython(args, a.signal, a.onProgress);
+}
+
+function runPython(args: string[], signal?: AbortSignal, onProgress?: (pct: number) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(env.pythonBin, args, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -78,7 +132,7 @@ export async function runAnalyzer(a: AnalyzeArgs): Promise<AnalysisOutput> {
       reject(new AnalyzerError("Analyse : délai maximal dépassé."));
     }, env.analysisTimeoutSec * 1000);
     const onAbort = () => child.kill("SIGKILL");
-    a.signal?.addEventListener("abort", onAbort);
+    signal?.addEventListener("abort", onAbort);
     child.stdout.on("data", (d) => {
       out += d.toString();
       if (out.length > 5_000_000) child.kill("SIGKILL");
@@ -86,7 +140,7 @@ export async function runAnalyzer(a: AnalyzeArgs): Promise<AnalysisOutput> {
     child.stderr.on("data", (d) => {
       const s = d.toString();
       errTail = (errTail + s).slice(-4000);
-      for (const m of s.matchAll(/PROGRESS (\d+)/g)) a.onProgress?.(Number(m[1]));
+      for (const m of s.matchAll(/PROGRESS (\d+)/g)) onProgress?.(Number(m[1]));
     });
     child.on("error", (e) => {
       clearTimeout(timer);
@@ -94,17 +148,13 @@ export async function runAnalyzer(a: AnalyzeArgs): Promise<AnalysisOutput> {
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      a.signal?.removeEventListener("abort", onAbort);
-      if (a.signal?.aborted) return reject(new AnalyzerError("Analyse annulée."));
+      signal?.removeEventListener("abort", onAbort);
+      if (signal?.aborted) return reject(new AnalyzerError("Analyse annulée."));
       if (code !== 0) {
         const msg = errTail.match(/ERROR (.+)/)?.[1] ?? `code ${code}`;
         return reject(new AnalyzerError(`L'analyseur a échoué : ${msg}`));
       }
-      try {
-        resolve(analysisOutputSchema.parse(JSON.parse(out)));
-      } catch {
-        reject(new AnalyzerError("Sortie de l'analyseur invalide."));
-      }
+      resolve(out);
     });
   });
 }

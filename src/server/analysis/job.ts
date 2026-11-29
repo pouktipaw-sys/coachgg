@@ -10,7 +10,9 @@ import { prisma } from "../db";
 import { storage, recordingPrefix } from "../storage";
 import { enqueueJob, JobCancelledError, PermanentJobError, retryJob, setJobProgress } from "../jobs";
 import { notify } from "../notifications";
-import { AnalyzerError, AnalyzerUnavailableError, analyzerAvailable, runAnalyzer } from "./runner";
+import { AnalyzerError, AnalyzerUnavailableError, analyzerAvailable, runAnalyzer, runTracker, trackerAvailable } from "./runner";
+import { readFile } from "node:fs/promises";
+import { deathVision, trackingBrief, riskyMoments, riskyProposal, snapshots, trackedTrails, trackOutputSchema, type RosterEntry, type Snapshot, type TrackOutput } from "@/lib/analysis/tracking";
 import { buildProposals, RULES_VERSION } from "@/lib/analysis/rules";
 import { autoClipsFrom } from "@/lib/analysis/autoClips";
 import { AI_MOMENT_RESERVE_MICROS, AI_VERSION, AiAnalysisError, aiBudgetMicros, aiMaxMoments, aiSpentThisMonthMicros, aiDeps, aiEnabled, aiModel, gameReportAi, gameReportRules, proposalFromReview, reviewMoment, type GameReport } from "./ai";
@@ -47,6 +49,19 @@ export async function requestAnalysis(recordingId: string, contextSec = 10, auto
 /** Après traitement vidéo : lance l'analyse automatiquement si le worker en est capable. */
 export async function autoRequestAnalysis(recordingId: string) {
   if ((await analyzerAvailable()).ok) await requestAnalysis(recordingId);
+}
+
+/** Côté de la carte sans partie liée : ta base est le coin où ton icône passe le plus (réapparitions, retours). */
+export function inferSide(o: TrackOutput): 100 | 200 | null {
+  const meTrack = o.teams?.self ?? [];
+  let blue = 0;
+  let red = 0;
+  for (const p of meTrack) {
+    if (Math.hypot(p[1]! - 0.05, p[2]! - 0.95) < 0.1) blue++;
+    if (Math.hypot(p[1]! - 0.95, p[2]! - 0.05) < 0.1) red++;
+  }
+  if (Math.max(blue, red) < 3 || blue === red) return null;
+  return blue > red ? 100 : 200;
 }
 
 export async function analyzeRecording(job: AnalysisJob) {
@@ -107,7 +122,7 @@ export async function analyzeRecording(job: AnalysisJob) {
           onProgress: (p) => {
             if (p - last < 5) return;
             last = p;
-            setJobProgress(job.id, p * 0.9).catch(() => {
+            setJobProgress(job.id, p * 0.6).catch(() => {
               cancelled = true;
               abort.abort();
             });
@@ -207,6 +222,64 @@ export async function analyzeRecording(job: AnalysisJob) {
       return notes.length ? { value: null, status, note: notes.join(" ") } : { value: null, status: "skipped", note: "Déjà liée et synchronisée." };
     });
 
+    // 8 0 bis. Suivi des champions sur la minimap (modèle de vision maison) + lecture de la barre de vie.
+    let tracked: { out: TrackOutput; roster: RosterEntry[]; side: 100 | 200 | null; snaps: Snapshot[] } | null = null;
+    await step("Suivi des champions sur la minimap (vision CoachGG, expérimental)", async () => {
+      if (!minimap) return { value: null, status: "skipped", note: "Zone minimap inconnue : suivi impossible." };
+      if (!trackerAvailable()) return { value: null, status: "skipped", note: "Modèle de vision absent sur ce serveur." };
+      let roster: RosterEntry[] = [];
+      let side: 100 | 200 | null = null;
+      if (rec.matchId) {
+        const players = await prisma.matchParticipant.findMany({ where: { matchId: rec.matchId }, select: { championName: true, teamSide: true, userId: true } });
+        const me = players.find((p) => p.userId === rec.ownerId);
+        if (me && players.length >= 2) {
+          side = me.teamSide === 200 ? 200 : 100;
+          roster = players.map((p) => ({ champion: p.championName, team: p.teamSide === me.teamSide ? "ally" : "enemy", self: p === me }));
+        }
+      }
+      const outFile = path.join(tmp, "tracks.json");
+      let lastT = 0;
+      try {
+        await runTracker({
+          video: storage().localPath(rec.playbackKey!),
+          width: rec.width!,
+          height: rec.height!,
+          durationMs: rec.durationMs!,
+          minimap,
+          roster: roster.length ? roster : null,
+          outFile,
+          rosterFile: path.join(tmp, "roster.json"),
+          signal: abort.signal,
+          onProgress: (p) => {
+            if (p - lastT < 5) return;
+            lastT = p;
+            setJobProgress(job.id, 60 + p * 0.25).catch(() => {
+              cancelled = true;
+              abort.abort();
+            });
+          },
+        });
+      } catch (e) {
+        if (cancelled) throw new JobCancelledError("Analyse annulée.");
+        // Le suivi est un bonus : son échec n'empêche pas le reste de l'analyse.
+        return { value: null, status: "warning", note: `Suivi indisponible : ${e instanceof Error ? e.message : String(e)}` };
+      }
+      const parsed = trackOutputSchema.safeParse(JSON.parse(await readFile(outFile, "utf8")));
+      if (!parsed.success) return { value: null, status: "warning", note: "Sortie du suivi invalide." };
+      const o = parsed.data;
+      side ??= inferSide(o);
+      tracked = { out: o, roster, side, snaps: snapshots(o, roster) };
+      await storage().importFile(`${recordingPrefix(rec.ownerId, rec.id)}analysis/tracks.json`, outFile).catch(() => {});
+      const cov = Object.values(o.stats.coverage);
+      const hud = o.stats.hud as { ok?: boolean; reason?: string };
+      return {
+        value: null,
+        note: roster.length
+          ? `${cov.filter((c) => c > 0.05).length}/${roster.length} champions suivis (visibles en moyenne ${Math.round((cov.reduce((a, b) => a + b, 0) / Math.max(1, cov.length)) * 100)} % du temps), ${o.frames} images à ${o.fps} i/s ; ${hud.ok ? "vie lue sur l'interface" : `vie non lue (${hud.reason ?? "interface non reconnue"})`}.`
+          : `Positions par équipe seulement (vidéo non liée à sa partie : noms des champions inconnus) ; ${hud.ok ? "vie lue sur l'interface" : "vie non lue"}${side ? "" : " ; ton côté de la carte n'a pas pu être déterminé"}.`,
+      };
+    });
+
     // 8 a. Timeline Riot : morts réelles du joueur, faits mesurés et schéma minimap (vidéo liée et synchronisée).
     const extraDeaths: { type: "grey_screen"; startMs: number; endMs: number }[] = [];
     const falseGrey: number[] = []; // écrans grisés démentis par la timeline (temps vidéo)
@@ -225,9 +298,20 @@ export async function analyzeRecording(job: AnalysisJob) {
         const deathVideoMs = d.t + rec.gameStartOffsetMs!;
         const facts = deathFacts(ct, me.puuid, d);
         // Reconstitution : trajets estimés des 15 s avant la mort (toi, ennemis impliqués, alliés à portée).
-        const trailList = minimap ? trails(ct, deathTrailPlayers(ct, me.puuid, d, facts), d.t - Math.min(15_000, contextSec * 1000), d.t, rec.gameStartOffsetMs!) : [];
+        const who = deathTrailPlayers(ct, me.puuid, d, facts);
+        const fromMs = deathVideoMs - Math.min(15_000, contextSec * 1000);
+        // Trajets RÉELS (suivis sur la minimap) quand le suivi a vu les joueurs ; sinon trajets estimés par la timeline.
+        const real = tracked && minimap
+          ? trackedTrails(tracked.out, who.map((w) => ({ champion: ct.participants.find((x) => x.pid === w.pid)!.champion, style: w.style, label: w.style === "actual" ? "Toi (trajet suivi)" : w.label })), fromMs, deathVideoMs)
+          : [];
+        const trailList = minimap ? (real.some((t) => t.style === "actual") ? real : trails(ct, who, d.t - Math.min(15_000, contextSec * 1000), d.t, rec.gameStartOffsetMs!)) : [];
         const p = timelineProposal(facts, { deathVideoMs, durationMs: rec.durationMs!, contextSec, minimap: !!minimap, trails: trailList });
         if (!p) continue;
+        if (tracked?.side) {
+          const seen = deathVision(tracked.snaps, deathVideoMs / 1000, tracked.side);
+          if (seen.length) p.recommendation.observations = [...p.recommendation.observations, ...seen].slice(0, 12);
+          if (real.length) p.recommendation.confidenceReason = "Faits mesurés par la timeline Riot ; trajets lus sur la minimap de la vidéo (suivi CoachGG, expérimental).";
+        }
         // La mort détectée à l'image (écran grisé) correspondante est remplacée par la version mesurée.
         const twin = proposals.findIndex((x) => (x.evidence as { type?: string }).type === "grey_screen" && Math.abs(x.recommendation.decisionMs + 2000 - deathVideoMs) <= 5000);
         if (twin >= 0) {
@@ -288,6 +372,31 @@ export async function analyzeRecording(job: AnalysisJob) {
       };
     });
 
+    // 8 c. Erreurs de placement SANS mort : danger estimé seconde par seconde à partir du suivi des champions.
+    await step("Placement risqué sans mort (suivi minimap)", async () => {
+      const t = tracked as { out: TrackOutput; roster: RosterEntry[]; side: 100 | 200 | null; snaps: Snapshot[] } | null;
+      if (!t) return { value: 0, status: "skipped", note: "Pas de suivi des champions." };
+      if (!t.side) return { value: 0, status: "skipped", note: "Côté de la carte inconnu (lie la vidéo à sa partie)." };
+      const deathsSec = [
+        ...out.events.filter((e) => e.type === "grey_screen" && !falseGrey.some((f) => Math.abs(f - e.startMs) <= 2500)).map((e) => e.startMs / 1000),
+        ...extraDeaths.map((e) => e.startMs / 1000),
+      ];
+      const found = riskyMoments(t.snaps, t.side, deathsSec);
+      const meName = t.roster.find((r) => r.self)?.champion;
+      let n = 0;
+      for (const m of found) {
+        const near = m.enemies.filter((e) => e.name && Math.hypot(e.x - m.me.x, e.y - m.me.y) <= 0.2).map((e) => ({ champion: e.name!, style: "enemy" as const, label: e.name! }));
+        const list = [...(meName ? [{ champion: meName, style: "actual" as const, label: "Toi (trajet suivi)" }] : []), ...near];
+        const p = riskyProposal(m, { durationMs: rec.durationMs!, side: t.side, trails: minimap ? trackedTrails(t.out, list, m.startT * 1000 - 8000, m.endT * 1000 + 1000) : [] });
+        if (!p) continue;
+        proposals.push(p);
+        absenceClips.push({ kind: "MISTAKE", title: p.recommendation.title, startMs: p.recommendation.contextStartMs, endMs: p.recommendation.endMs, eventMs: p.recommendation.decisionMs });
+        n++;
+      }
+      proposals.sort((a, b) => a.recommendation.decisionMs - b.recommendation.decisionMs);
+      return { value: n, note: n ? `${n} placement(s) risqué(s) sans mort détecté(s) (danger estimé ≥ 62 % pendant au moins 2 s).` : "Aucun placement risqué prolongé détecté." };
+    });
+
     // 8 b. Analyse par IA (Claude) des morts probables : observations, alternative, conseil et schéma.
     // Coût cumulé : une relance réutilise la même tâche, la dépense précédente est conservée.
     const baseCost = job.costMicros ?? 0;
@@ -320,6 +429,7 @@ export async function analyzeRecording(job: AnalysisJob) {
                 gameStartOffsetMs: rec.gameStartOffsetMs,
                 ruleObservations: p.recommendation.observations,
                 minimap,
+                trackingFacts: tracked ? trackingBrief((tracked as { snaps: Snapshot[] }).snaps, ((p.evidence as { deathVideoMs?: number }).deathVideoMs ?? p.recommendation.decisionMs + 2000) / 1000) : undefined,
               },
               aiDeps.client(),
             );

@@ -26,7 +26,9 @@
     "demo:video": "node scripts/demo-video.cjs",
     "postinstall": "prisma generate",
     "bench:corpus": "node -e \"require('child_process').execFileSync(process.platform==='win32'?'.venv-analysis\\\\Scripts\\\\python.exe':'.venv-analysis/bin/python',['analysis/bench/make_corpus.py',process.argv[1]||'bench-corpus'],{stdio:'inherit'})\"",
-    "bench:run": "node -e \"require('child_process').execFileSync(process.platform==='win32'?'.venv-analysis\\\\Scripts\\\\python.exe':'.venv-analysis/bin/python',['analysis/bench/run_bench.py',process.argv[1]||'bench-corpus'],{stdio:'inherit'})\""
+    "bench:run": "node -e \"require('child_process').execFileSync(process.platform==='win32'?'.venv-analysis\\\\Scripts\\\\python.exe':'.venv-analysis/bin/python',['analysis/bench/run_bench.py',process.argv[1]||'bench-corpus'],{stdio:'inherit'})\"",
+    "bench:track": "node -e \"require('child_process').execFileSync(process.platform==='win32'?'.venv-analysis\\\\Scripts\\\\python.exe':'.venv-analysis/bin/python',['analysis/bench/run_track_bench.py',...process.argv.slice(1)],{stdio:'inherit'})\"",
+    "train:minimap": "node -e \"require('child_process').execFileSync(process.platform==='win32'?'.venv-analysis\\\\Scripts\\\\python.exe':'.venv-analysis/bin/python',['analysis/vision/train_minimap.py',...process.argv.slice(1)],{stdio:'inherit'})\""
   },
   "engines": {
     "node": ">=22.12"

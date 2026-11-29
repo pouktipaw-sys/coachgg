@@ -7,6 +7,9 @@ import { STYLE_META, type AnnotationStyle } from "@/lib/annotations/schema";
 import {
   drawProgress,
   fadeOpacity,
+  gapSegments,
+  subPolyline,
+  timedState,
   pointAlong,
   polylineLength,
   projectPoint,
@@ -70,12 +73,13 @@ export function AnnotationOverlay({ annotations, tMs, frame, minimap, width, hei
           if (opacity <= 0) return null;
           progress = drawProgress(a, tMs);
         }
-        // Trajet horodaté (reconstitution d'après la timeline) : dessiné au rythme de la vidéo.
+        // Trajet horodaté (positions suivies sur la minimap, ou reconstitution d'après la timeline) : au rythme de la vidéo.
         const times = a.type === "path" ? (a.geometry as { times?: number[] }).times : undefined;
-        if (a.type === "path" && times) progress = timedProgress(a.geometry.points, times, inPause ? pauseAnim!.decisionMs : tMs);
+        const clock = inPause ? pauseAnim!.decisionMs : tMs;
+        if (a.type === "path" && times) progress = timedProgress(a.geometry.points, times, clock);
         return (
           <g key={a.id} opacity={opacity} filter="url(#shadow)" data-annotation-id={a.id} data-annotation-type={a.type}>
-            <Shape a={a} progress={progress} frame={frame} minimap={minimap} />
+            <Shape a={a} progress={progress} frame={frame} minimap={minimap} tMs={clock} />
           </g>
         );
       })}
@@ -97,7 +101,7 @@ function Tag({ x, y, text, color, anchor = "start" }: { x: number; y: number; te
   );
 }
 
-export function Shape({ a, progress, frame, minimap }: { a: AnnotationDTO; progress: number; frame: Rect; minimap: Rect | null }) {
+export function Shape({ a, progress, frame, minimap, tMs }: { a: AnnotationDTO; progress: number; frame: Rect; minimap: Rect | null; tMs?: number }) {
   const meta = STYLE_META[a.style];
   // Reconstitution (trajet horodaté) : « toi » en doré, distinct des ennemis (rouge).
   const timed = a.type === "path" && !!(a.geometry as { times?: number[] }).times;
@@ -110,6 +114,8 @@ export function Shape({ a, progress, frame, minimap }: { a: AnnotationDTO; progr
 
   switch (a.type) {
     case "path": {
+      const times = (a.geometry as { times?: number[] }).times;
+      if (timed && times && tMs != null) return <TimedPath a={a} times={times} tMs={tMs} P={P} small={small} stroke={stroke} color={color} label={label} />;
       const pts = a.geometry.points.map(P);
       const len = polylineLength(pts);
       const head = pointAlong(pts, progress);
@@ -166,6 +172,7 @@ export function Shape({ a, progress, frame, minimap }: { a: AnnotationDTO; progr
       const r = R(a.geometry.r) * Math.min(1, 0.3 + progress);
       return (
         <g>
+          {a.style === "danger" && progress >= 1 && <circle className="anim-ripple" cx={c.x} cy={c.y} r={r} fill="none" stroke={color} strokeWidth={2} />}
           <circle cx={c.x} cy={c.y} r={r} fill={a.style === "danger" ? "url(#hatch)" : color} fillOpacity={a.style === "danger" ? 1 : 0.15} stroke={color} strokeWidth={2} strokeDasharray="8 5" />
           {a.style === "danger" && (
             <g transform={`translate(${c.x},${c.y - r})`}>
@@ -225,6 +232,64 @@ export function Shape({ a, progress, frame, minimap }: { a: AnnotationDTO; progr
       return <Tag x={p.x} y={p.y} text={a.label ?? ""} color={color} />;
     }
   }
+}
+
+/**
+ * Trajet horodaté animé avec précision :
+ *  • traînée : les 3 dernières secondes en vif, le trajet plus ancien estompé ;
+ *  • passages non vus (brouillard, icône cachée, plus de 1,5 s sans position) en pointillés ;
+ *  • tête = position à l'instant exact de la vidéo, avec le nom du champion ; « ? » quand il n'est pas visible ;
+ *  • anneau qui pulse autour de « toi » (désactivé si l'utilisateur réduit les animations).
+ */
+function TimedPath({ a, times, tMs, P, small, stroke, color, label }: { a: AnnotationDTO; times: number[]; tMs: number; P: (p: { x: number; y: number }) => { x: number; y: number }; small: boolean; stroke: number; color: string; label: string }) {
+  const raw = (a.geometry as { points: { x: number; y: number }[] }).points;
+  const st = timedState(raw, times, tMs);
+  if (st.progress <= 0) return null;
+  const gaps = gapSegments(times);
+  const pts = raw.map(P);
+  const toD = (list: { x: number; y: number }[]) => list.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  // Ancien trajet (estompé), découpé en morceaux vus (plein) et non vus (pointillés).
+  const old = subPolyline(raw, 0, st.progress).map(P);
+  const seen: string[] = [];
+  const unseen: string[] = [];
+  for (let i = 1; i < raw.length; i++) {
+    const segEnd = timedProgressAt(raw, i);
+    const segStart = timedProgressAt(raw, i - 1);
+    if (segStart >= st.progress) break;
+    const piece = toD(subPolyline(raw, segStart, Math.min(segEnd, st.progress)).map(P));
+    (gaps.has(i) ? unseen : seen).push(piece);
+  }
+  const tail = subPolyline(raw, st.tail, st.progress).map(P);
+  const head = P(pointAlong(raw, st.progress));
+  const r = small ? 5 : 8;
+  const name = (a.label || label).replace(/ \(trajet (suivi|estimé)\)/, "");
+  return (
+    <g data-timed-path={st.hidden ? "hidden" : "visible"}>
+      {old.length >= 2 && <path d={toD(old)} fill="none" stroke="#000" strokeOpacity={0.35} strokeWidth={stroke + 3} strokeLinecap="round" strokeLinejoin="round" />}
+      {seen.map((d, i) => <path key={`s${i}`} d={d} fill="none" stroke={color} strokeOpacity={0.45} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />)}
+      {unseen.map((d, i) => <path key={`u${i}`} d={d} fill="none" stroke={color} strokeOpacity={0.4} strokeWidth={stroke * 0.8} strokeDasharray="2 5" strokeLinecap="round" />)}
+      {tail.length >= 2 && !st.hidden && <path d={toD(tail)} fill="none" stroke={color} strokeWidth={stroke + 0.8} strokeLinecap="round" strokeLinejoin="round" />}
+      <circle cx={pts[0]!.x} cy={pts[0]!.y} r={small ? 2.5 : 4} fill={color} fillOpacity={0.6} />
+      <g transform={`translate(${head.x},${head.y})`}>
+        {a.style === "actual" && !st.hidden && <circle className="anim-ripple" r={r * 1.7} fill="none" stroke={color} strokeWidth={1.5} />}
+        <circle r={r} fill={st.hidden ? "#080812" : color} fillOpacity={st.hidden ? 0.7 : 1} stroke={st.hidden ? color : "#080812"} strokeWidth={2} strokeDasharray={st.hidden ? "3 2" : undefined} />
+        {st.hidden && <text y={small ? 3.5 : 4.5} textAnchor="middle" fontSize={small ? 9 : 12} fontWeight={800} fill={color}>?</text>}
+      </g>
+      <Tag x={head.x + r + 4} y={head.y - r - 2} text={st.hidden ? `${name} (non vu)` : name} color={color} />
+    </g>
+  );
+}
+
+/** Fraction de longueur (coordonnées normalisées) atteinte au point d'indice i. */
+function timedProgressAt(points: { x: number; y: number }[], i: number) {
+  let total = 0;
+  let upto = 0;
+  for (let k = 1; k < points.length; k++) {
+    const d = Math.hypot(points[k]!.x - points[k - 1]!.x, points[k]!.y - points[k - 1]!.y);
+    total += d;
+    if (k <= i) upto += d;
+  }
+  return total ? upto / total : 0;
 }
 
 export function defaultLabel(a: Pick<AnnotationDTO, "type" | "style">): string {

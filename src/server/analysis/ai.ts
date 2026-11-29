@@ -133,7 +133,7 @@ export function sampleTimes(contextStartMs: number, deathMs: number, n = FRAMES)
 }
 
 export async function reviewMoment(
-  args: { video: string; tmp: string; index: number; contextStartMs: number; deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimap?: Region | null },
+  args: { video: string; tmp: string; index: number; contextStartMs: number; deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimap?: Region | null; trackingFacts?: string[] },
   client: AiClient = new Anthropic(),
 ) {
   const times = sampleTimes(args.contextStartMs, args.deathMs);
@@ -185,7 +185,7 @@ export async function reviewMoment(
 export function momentContent(
   images: Buffer[],
   times: number[],
-  args: { deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimapImage?: { data: Buffer; atMs: number } | null },
+  args: { deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimapImage?: { data: Buffer; atMs: number } | null; trackingFacts?: string[] },
 ) {
   const at = (ms: number) => {
     const g = gameTimeMs(ms, args.gameStartOffsetMs);
@@ -202,7 +202,7 @@ export function momentContent(
   }
   content.push({
     type: "text",
-    text: `Écran grisé (mort probable) détecté à ${at(args.deathMs)}.\nMesures automatiques : ${args.ruleObservations.join(" ")}\nAnalyse ce qui a mené à la mort et propose le schéma et le conseil.`,
+    text: `Écran grisé (mort probable) détecté à ${at(args.deathMs)}.\nMesures automatiques : ${args.ruleObservations.join(" ")}${args.trackingFacts?.length ? `\nPositions lues sur la minimap, seconde par seconde avant la mort (suivi CoachGG, expérimental ; x, y = fraction de la carte, (0,0) en haut à gauche ; une icône peut manquer si elle est cachée) :\n${args.trackingFacts.join("\n")}` : ""}\nAnalyse ce qui a mené à la mort et propose le schéma et le conseil.`,
   });
   return content;
 }
@@ -311,6 +311,7 @@ const FLAG_PATTERN: Record<string, { text: (n: number) => string; category: stri
   missed_back: { text: (n) => `${n} retours à la base ratés (beaucoup d'or gardé sans rentrer)`, category: "RESOURCES" },
   bad_back: { text: (n) => `${n} retours à la base juste avant un objectif perdu`, category: "ROTATIONS" },
   cs_drop: { text: (n) => `${n} périodes de plusieurs minutes sans tuer de sbires`, category: "RESOURCES" },
+  risky_position: { text: (n) => `${n} placements risqués sans mort (surnombre ou ennemis disparus, vus sur la minimap)`, category: "POSITIONING" },
 };
 
 export function recurringPatterns(moments: { flags?: string[] }[]) {
@@ -399,7 +400,7 @@ function emptyReport(ctx: ReportContext): z.infer<typeof GameReportSchema> {
 /** Bilan sans IA : construit uniquement à partir des moments enregistrés. */
 export function gameReportRules(moments: MomentLite[], ctx: ReportContext = { linked: true, minimap: true }): z.infer<typeof GameReportSchema> {
   if (!moments.length) return emptyReport(ctx);
-  const MACRO = ["missed_back", "bad_back", "cs_drop"];
+  const MACRO = ["missed_back", "bad_back", "cs_drop", "risky_position"];
   const isMacro = (m: MomentLite) => (m.flags ?? []).some((f) => MACRO.includes(f));
   const deaths = moments.filter((m) => !isMacro(m) && (m.kind === "MISTAKE" || /mort/i.test(m.title))).length;
   const macro = moments.filter(isMacro).length;
@@ -420,7 +421,7 @@ export function gameReportRules(moments: MomentLite[], ctx: ReportContext = { li
   });
   return {
     summary: moments.length
-      ? `${moments.length} moment(s) à revoir dans cette partie, dont ${deaths} mort(s) probable(s)${macro ? ` et ${macro} erreur(s) sans mort (retours à la base, sbires)` : ""}.${recurring.length ? ` Erreur qui revient le plus : ${recurring[0]!.text}.` : ""} Bilan établi sans IA, à partir des détections et des faits de la partie : revois chaque clip pour confirmer.`
+      ? `${moments.length} moment(s) à revoir dans cette partie, dont ${deaths} mort(s) probable(s)${macro ? ` et ${macro} erreur(s) sans mort (retours à la base, sbires, placement)` : ""}.${recurring.length ? ` Erreur qui revient le plus : ${recurring[0]!.text}.` : ""} Bilan établi sans IA, à partir des détections et des faits de la partie : revois chaque clip pour confirmer.`
       : "Aucun moment marquant n'a été détecté automatiquement dans cette vidéo.",
     patterns: recurring.length
       ? recurring.slice(0, 3).map((r) => r.text)

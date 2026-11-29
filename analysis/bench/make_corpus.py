@@ -18,6 +18,55 @@ import cv2
 import numpy as np
 
 RNG = np.random.default_rng(7)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "vision"))
+
+
+def walk(rng, dur: float, start=None, speed=(0.02, 0.045)):
+    """Trajet d'un champion : suite de points de passage, vitesse réaliste (fraction de la carte par seconde)."""
+    pts = [np.array(start if start is not None else rng.uniform(0.08, 0.92, 2))]
+    times = [0.0]
+    while times[-1] < dur:
+        nxt = np.clip(pts[-1] + rng.normal(0, 0.18, 2), 0.05, 0.95)
+        times.append(times[-1] + float(np.linalg.norm(nxt - pts[-1])) / rng.uniform(*speed) + rng.uniform(0, 2))
+        pts.append(nxt)
+    return np.array(times), np.array(pts)
+
+
+def at(path, t):
+    times, pts = path
+    return np.array([np.interp(t, times, pts[:, 0]), np.interp(t, times, pts[:, 1])])
+
+
+def tracking_setup(sc):
+    """10 champions (toi, 4 alliés, 5 ennemis) avec trajets, périodes cachées par le brouillard (ennemis) et barre de vie."""
+    from synth_minimap import load_assets, official_bg  # noqa: E402
+    a = load_assets()
+    r = np.random.default_rng(sc["seed"] * 31)
+    keys = [str(k) for k in r.choice(a["keys"], 10, replace=False)]
+    teams = ["self"] + ["ally"] * 4 + ["enemy"] * 5
+    paths = [walk(r, sc["dur"] + 1) for _ in teams]
+    hidden = []
+    for team in teams:
+        h = []
+        if team == "enemy":
+            t = r.uniform(0, 10)
+            while t < sc["dur"]:
+                ln = r.uniform(4, 14)
+                h.append((t, t + ln))
+                t += ln + r.uniform(5, 15)
+        hidden.append(h)
+    return {"assets": a, "keys": keys, "teams": teams, "paths": paths, "hidden": hidden, "rng": r, "icon_d": sc.get("icon_d", 0.08),
+            "bg": official_bg(r, 512)}
+
+
+def hp_at(sc, t):
+    """Vie (0..1) : baisses pendant les échanges, 0 pendant la mort, remontée à la base."""
+    for a, b in sc.get("deaths", []):
+        if a <= t < b:
+            return 0.0
+        if a - 6 <= t < a:
+            return max(0.05, (a - t) / 6 * 0.6)
+    return float(np.clip(0.75 + 0.25 * math.sin(t * 0.35 + sc["seed"]), 0.2, 1.0))
 
 
 def texture(w: int, h: int, seed: int) -> np.ndarray:
@@ -53,6 +102,9 @@ def render(path: str, sc: dict) -> dict:
     my = H - side - 4
     minimap_tex = cv2.resize(world, (side, side), interpolation=cv2.INTER_AREA)
     minimap_tex = (minimap_tex * 0.7).astype(np.uint8)
+    trk = tracking_setup(sc) if sc.get("track") else None
+    truth = {k: [] for k in trk["keys"]} if trk else None
+    hp_truth = []
     champs = [(RNG.uniform(0, 1), RNG.uniform(0, 1), RNG.uniform(0.2, 1.2), RNG.uniform(0, 6.28), i < 5) for i in range(10)]
     deaths = sc.get("deaths", [])
     traps = sc.get("traps", [])
@@ -106,9 +158,31 @@ def render(path: str, sc: dict) -> dict:
         for q in range(6):
             cv2.rectangle(frame, (int(W * 0.32) + q * (H // 14), hud_y + 8), (int(W * 0.32) + q * (H // 14) + H // 18, hud_y + 8 + H // 18), (40 + q * 30, 160, 220 - q * 25), -1)
         # Minimap : cadre doré, carte assombrie, points des champions
-        frame[my:my + side, mx:mx + side] = minimap_tex
+        if trk:
+            from synth_minimap import render as render_mm  # noqa: E402
+            vis = []
+            for k, team, path, hid in zip(trk["keys"], trk["teams"], trk["paths"], trk["hidden"]):
+                x, y = at(path, t)
+                shown = not any(a0 <= t < a1 for a0, a1 in hid)
+                if i % max(1, int(fps // 10)) == 0:
+                    truth[k].append([round(t, 3), round(float(x), 4), round(float(y), 4), shown])
+                if shown:
+                    vis.append({"x": float(x), "y": float(y), "team": team, "champ": k})
+            mm_img, _ = render_mm(trk["rng"], side, champions=vis, background=trk["bg"], icon_d=trk["icon_d"], degrade_img=False)
+            frame[my:my + side, mx:mx + side] = mm_img
+            # Barre de vie (verte) et de mana (bleue) dans l'interface, sur fond sombre.
+            hp = hp_at(sc, t)
+            bx0, bx1, by = int(W * 0.36), int(W * 0.64), int(H * 0.95)
+            bh = max(3, H // 70)
+            cv2.rectangle(frame, (bx0, by), (bx1, by + bh), (15, 15, 15), -1)
+            cv2.rectangle(frame, (bx0, by), (bx0 + int((bx1 - bx0) * hp), by + bh), (60, 190, 40), -1)
+            cv2.rectangle(frame, (bx0, by + bh + 2), (bx0 + int((bx1 - bx0) * 0.7), by + 2 * bh + 2), (200, 120, 30), -1)
+            if i % max(1, int(fps // 10)) == 0:
+                hp_truth.append([round(t, 3), round(hp, 3)])
+        else:
+            frame[my:my + side, mx:mx + side] = minimap_tex
         cv2.rectangle(frame, (mx, my), (mx + side - 1, my + side - 1), (70, 160, 200), max(2, side // 60))
-        for (px, py, sp, ph, blue) in champs:
+        for (px, py, sp, ph, blue) in ([] if trk else champs):
             x = mx + int(side * (0.1 + 0.8 * (0.5 + 0.5 * math.sin(t * sp * 0.3 + ph))))
             y = my + int(side * (0.1 + 0.8 * (0.5 + 0.5 * math.cos(t * sp * 0.3 + ph))))
             cv2.circle(frame, (x, y), max(2, side // 40), (230, 140, 40) if blue else (40, 40, 230), -1)
@@ -125,9 +199,13 @@ def render(path: str, sc: dict) -> dict:
         proc.stdin.write(frame.tobytes())
     proc.stdin.close()
     proc.wait()
-    ow, oh = sc["out"]
     # Zone minimap en coordonnées normalisées de la vidéo produite (mise à l'échelle uniforme)
-    return {"x": mx / W, "y": my / H, "w": side / W, "h": side / H}
+    mm = {"x": mx / W, "y": my / H, "w": side / W, "h": side / H}
+    if trk:
+        names = trk["assets"]["idx"]["names"]
+        roster = [{"champion": names[k], "team": "ally" if tm != "enemy" else "enemy", "self": tm == "self"} for k, tm in zip(trk["keys"], trk["teams"])]
+        return mm, {"roster": roster, "tracks": {names[k]: v for k, v in truth.items()}, "hp": hp_truth}
+    return mm, None
 
 
 SCENARIOS = [
@@ -152,6 +230,12 @@ SCENARIOS = [
     {"name": "18-aucune-mort", "deaths": []},
     {"name": "19-webcam-compression", "webcam": True, "crf": 34, "deaths": [(15, 21)]},
     {"name": "20-60fps-webcam-chat", "fps": 60, "dur": 35, "webcam": True, "chat": True, "deaths": [(8, 13), (24, 30)]},
+    # Suivi des champions (minimap avec vraies icônes, 10 joueurs qui se déplacent, ennemis cachés par moments) + vie.
+    {"name": "21-suivi-1080p", "track": True, "internal": (1280, 720), "dur": 40, "deaths": [(25, 31)]},
+    {"name": "22-suivi-720p-compresse", "track": True, "internal": (1280, 720), "out": (1280, 720), "crf": 32, "dur": 40, "deaths": [(15, 20)]},
+    {"name": "23-suivi-petites-icones", "track": True, "internal": (1280, 720), "icon_d": 0.062, "dur": 40},
+    {"name": "24-suivi-grandes-icones-1440p", "track": True, "internal": (1280, 720), "out": (2560, 1440), "icon_d": 0.098, "dur": 40, "deaths": [(30, 36)]},
+    {"name": "25-suivi-webcam", "track": True, "internal": (1280, 720), "webcam": True, "chat": True, "dur": 40, "deaths": [(10, 16)]},
 ]
 
 
@@ -166,12 +250,12 @@ def main():
         if not only and sc["name"].startswith("00-"):
             continue
         sc = {"fps": 30, "dur": 55, "out": (1920, 1080), "internal": (640, 360), "seed": i + 1, **sc}
-        if sc["out"][0] >= 2560 and "internal" not in SCENARIOS[i]:
+        if sc["out"][0] >= 2560 and "internal" not in SCENARIOS[i] and not sc.get("track"):
             sc["internal"] = (960, 540)
         sc["deaths"] = [(a, min(b, sc["dur"])) for a, b in sc.get("deaths", [])]
         path = os.path.join(out_dir, f"{sc['name']}.mp4")
-        mm = render(path, sc)
-        labels[f"{sc['name']}.mp4"] = {"deaths": [a for a, _ in sc["deaths"]], "minimap": mm, "traps": sc.get("traps", [])}
+        mm, trk = render(path, sc)
+        labels[f"{sc['name']}.mp4"] = {"deaths": [a for a, _ in sc["deaths"]], "minimap": mm, "traps": sc.get("traps", []), **({"tracking": trk} if trk else {})}
         print("✓", sc["name"], flush=True)
     with open(os.path.join(out_dir, "labels.json"), "w") as f:
         json.dump(labels, f, indent=1)

@@ -1,0 +1,5 @@
+# Entraînement du modèle de vision (suivi des champions sur la minimap) — UNIQUEMENT pour le réentraîner.
+# L'analyse n'en a pas besoin : elle lit le modèle ONNX avec OpenCV (requirements.txt).
+-r requirements.txt
+torch>=2.5        # licence BSD-3-Clause
+onnx>=1.17        # licence Apache-2.0 (export du modèle)

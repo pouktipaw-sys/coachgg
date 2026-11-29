@@ -14,3 +14,4 @@ test-videos
 .venv-analysis
 **/__pycache__
 *.tsbuildinfo
+analysis/vision/.cache

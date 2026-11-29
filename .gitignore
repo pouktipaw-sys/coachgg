@@ -16,3 +16,4 @@ tests/.storage-e2e/
 .venv-analysis/
 /test-videos/
 __pycache__/
+analysis/vision/.cache/

@@ -195,3 +195,42 @@ Ce qui a changé :
 
 Limites : vidéos du banc **synthétiques** (règles calées dessus + un vrai clip) ; à confirmer sur de vraies parties
 complètes avec l'outil d'évaluation intégré (« Importer les morts (timeline Riot) »).
+
+## Suivi des champions sur la minimap (vision CoachGG, expérimental)
+
+Un **modèle de vision maison** lit la minimap de la vidéo plusieurs fois par seconde : où est chaque champion, à
+chaque instant, sans attendre la position minute par minute de la timeline Riot.
+
+**Fonctionnement** (`analysis/track.py`, `analysis/vision/`) :
+1. **Détection** : petit réseau de neurones (~0,2 M paramètres, `vision/models/minimap_champs.onnx`) qui repère le
+   centre de chaque icône de champion et son équipe (anneau or = toi, bleu = allié, rouge = ennemi). Lu par OpenCV
+   (`cv2.dnn`) : aucune dépendance en plus, ~7 ms par image sur un processeur ordinaire, **aucun token, aucun coût**.
+2. **Identification** : chaque icône est comparée aux portraits officiels (Data Dragon) des 10 champions de la partie.
+   Les détections sont reliées en tronçons continus, et chaque tronçon est nommé **en entier** (somme des
+   ressemblances), jamais deux fois le même nom au même instant. Taille des icônes estimée automatiquement.
+3. **Vie** : barre verte de l'interface lue et auto-calibrée (ligne de la barre, bord gauche, longueur à pleine vie).
+4. **Danger** (`src/lib/analysis/tracking.ts`) : score estimé chaque seconde — ennemis à portée en surnombre, ennemis
+   non vus depuis 8 s alors que tu es avancé, vie basse au contact. ≥ 62 % pendant 2 s, hors des 15 s avant une
+   mort : moment **« Placement risqué sans mort »** (confiance basse, marqué estimé), avec zone dangereuse, ennemis
+   vus, repli conseillé et trajets réels.
+5. **Morts** : trajets **réels** (au lieu d'estimés) sur le schéma, et ce que le suivi a vu avant la mort ; l'IA
+   (Claude) reçoit les positions seconde par seconde (distance et direction de chaque ennemi) en plus des images.
+6. **Motion design** (lecteur + clips exportés, rendu identique) : traînée vive des 3 dernières secondes, ancien
+   trajet estompé, passages non vus en pointillés, nom qui suit chaque champion, « ? » quand il n'est plus visible,
+   anneau qui pulse autour de toi, zone de danger qui pulse.
+
+**Entraînement** : `npm run train:minimap` (PyTorch, `analysis/requirements-train.txt`, processeur seul, ~2 h).
+Images générées automatiquement (`vision/synth_minimap.py`) : minimap officielle retouchée ou texture peinte,
+brouillard de guerre, tours, sbires, balises, camps, objectifs (pièges sans anneau), signaux, cadre de la caméra,
+bordures, 0 à 10 icônes parfois superposées (combats), puis dégradations vidéo (basse résolution, flou, JPEG).
+
+**Banc d'essai du suivi** : `npm run bench:corpus -- dossier 21-suivi-1080p 22-suivi-720p-compresse
+23-suivi-petites-icones 24-suivi-grandes-icones-1440p 25-suivi-webcam` puis `npm run bench:track -- dossier`.
+10 champions qui se déplacent, ennemis cachés par le brouillard par moments, barre de vie qui varie.
+
+**Limites (honnêtes)** :
+- Entraîné et mesuré sur des minimaps **synthétiques** (vraies icônes, vraie carte, mais pas de vraie partie) : à
+  confirmer sur de vraies vidéos. Les skins changent parfois le portrait : l'identification peut alors se tromper.
+- La lecture de la vie suppose l'interface standard ; elle se désactive seule si aucune barre stable n'est trouvée.
+- **Flash et sorts** : pas encore lus (il faut de vraies vidéos pour caler la position des icônes de sorts).
+- Le danger est une **estimation** par règles pondérées, pas un fait mesuré par Riot.

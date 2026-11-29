@@ -92,6 +92,41 @@ def timed_progress(g: dict, t: float) -> float:
     return 1.0
 
 
+TRACK_GAP_MS = 1500   # plus de 1,5 s sans position : champion non vu (brouillard, icône cachée)
+TRAIL_TAIL_MS = 3000  # traînée vive : les 3 dernières secondes
+
+
+def timed_state(g: dict, t: float):
+    """Avancement, début de la traînée vive, champion hors de vue ? (identique au lecteur : geometry.ts timedState)."""
+    prog = timed_progress(g, t)
+    tail = timed_progress(g, t - TRAIL_TAIL_MS)
+    times = g.get("times", [])
+    hidden = False
+    if len(times) >= 2 and t > times[0]:
+        nxt = next((i for i, x in enumerate(times) if x >= t), None)
+        hidden = (t - times[-1] > TRACK_GAP_MS) if nxt is None else (nxt > 0 and times[nxt] > t and times[nxt] - times[nxt - 1] > TRACK_GAP_MS)
+    return prog, tail, hidden
+
+
+def length_fractions(pts) -> list[float]:
+    seg = [math.dist(pts[i - 1], pts[i]) for i in range(1, len(pts))]
+    total = sum(seg) or 1.0
+    out, acc = [0.0], 0.0
+    for s_ in seg:
+        acc += s_
+        out.append(acc / total)
+    return out
+
+
+def sub_polyline(pts, f0: float, f1: float):
+    if len(pts) < 2 or f1 <= f0:
+        return []
+    fr = length_fractions(pts)
+    a, _ = point_along(pts, f0)
+    b, _ = point_along(pts, f1)
+    return [a] + [p for p, f in zip(pts, fr) if f0 < f < f1] + [b]
+
+
 def fade(a: dict, t: float, fade_ms: float = 300) -> float:
     if t < a["startMs"] or t > a["endMs"]:
         return 0.0
@@ -183,6 +218,9 @@ def tag(d: ImageDraw.ImageDraw, xy, text, color, f, anchor="l"):
     w, h = bbox[2] - bbox[0] + 14, bbox[3] - bbox[1] + 10
     if anchor == "m":
         x -= w / 2
+    # Jamais coupée par le bord de l'image.
+    x = max(4, min(x, d.im.size[0] - w - 4))
+    y = max(h / 2 + 4, min(y, d.im.size[1] - h / 2 - 4))
     # Décale l'étiquette vers le bas tant qu'elle chevauche une étiquette déjà posée.
     for _ in range(12):
         box = (x, y - h / 2, x + w, y + h / 2)
@@ -201,7 +239,7 @@ def arrow_head(d, tip, frm, color, size=12):
     d.polygon([tip, p1, p2], fill=color + (255,))
 
 
-def draw_annotation(layer: Image.Image, a: dict, prog: float, alpha: float, sp: Space, f):
+def draw_annotation(layer: Image.Image, a: dict, prog: float, alpha: float, sp: Space, f, clock: float | None = None):
     d = ImageDraw.Draw(layer)
     style, space = a["style"], a.get("space", "FRAME")
     col = COLORS.get(style, (255, 255, 255))
@@ -212,6 +250,9 @@ def draw_annotation(layer: Image.Image, a: dict, prog: float, alpha: float, sp: 
     label = a.get("label") or (
         "Position conseillée" if a["type"] == "marker" else "Clic conseillé — non observé" if a["type"] == "click" else STYLE_LABEL.get(style, "")
     )
+    if a["type"] == "path" and "times" in g and clock is not None:
+        draw_timed_path(d, a, g, clock, alpha, sp, space, small, width, col, label, f)
+        return
     if a["type"] == "path":
         pts = [sp.pt(p, space) for p in g["points"]]
         head, drawn = point_along(pts, prog)
@@ -257,6 +298,10 @@ def draw_annotation(layer: Image.Image, a: dict, prog: float, alpha: float, sp: 
             ImageDraw.Draw(mask).ellipse(box, fill=255)
             layer.paste(hatch, (0, 0), mask)
             d.ellipse(box, outline=rgba, width=2)
+            if style == "danger" and clock is not None and prog >= 1:  # onde qui pulse vers l'extérieur
+                k = (clock % 1200) / 1200
+                rr = r * (1 + 0.35 * k)
+                d.ellipse([c[0] - rr, c[1] - rr, c[0] + rr, c[1] + rr], outline=col + (int(220 * alpha * (1 - k)),), width=2)
             if style == "danger":  # triangle « ! »
                 t = (c[0], c[1] - r)
                 d.polygon([(t[0], t[1] - 12), (t[0] + 11, t[1] + 8), (t[0] - 11, t[1] + 8)], fill=(8, 8, 18, 255), outline=rgba)
@@ -288,6 +333,47 @@ def draw_annotation(layer: Image.Image, a: dict, prog: float, alpha: float, sp: 
     elif a["type"] == "text":
         p = sp.pt(g["at"], space)
         tag(d, p, a.get("label") or "", col, f)
+
+
+def draw_timed_path(d, a, g, clock, alpha, sp, space, small, width, col, label, f):
+    """Trajet horodaté animé (identique au lecteur) : traînée vive des 3 dernières secondes, ancien trajet estompé,
+    passages non vus en pointillés, tête à la position exacte avec le nom ; « ? » si le champion n'est pas visible."""
+    prog, tail, hidden = timed_state(g, clock)
+    if prog <= 0:
+        return
+    pts = [sp.pt(p, space) for p in g["points"]]
+    fr = length_fractions([(p["x"], p["y"]) for p in g["points"]])
+    times = g["times"]
+    faded = col + (int(115 * alpha),)
+    for i in range(1, len(pts)):
+        if fr[i - 1] >= prog:
+            break
+        piece = sub_polyline(pts, fr[i - 1], min(fr[i], prog)) if fr[i] > fr[i - 1] else []
+        if len(piece) < 2:
+            continue
+        if times[i] - times[i - 1] > TRACK_GAP_MS:
+            dashed(d, piece, faded, max(1, width - 1), dash=4, gap=7)
+        else:
+            d.line(piece, fill=(0, 0, 0, int(80 * alpha)), width=width + 3, joint="curve")
+            d.line(piece, fill=faded, width=width, joint="curve")
+    if not hidden:
+        live = sub_polyline(pts, tail, prog)
+        if len(live) >= 2:
+            d.line(live, fill=col + (int(255 * alpha),), width=width + 1, joint="curve")
+    head, _ = point_along(pts, prog)
+    s = 6 if small else 9
+    if a["style"] == "actual" and not hidden:  # anneau qui pulse autour de « toi »
+        k = (clock % 1200) / 1200
+        rr = s * (1.3 + 0.9 * k)
+        d.ellipse([head[0] - rr, head[1] - rr, head[0] + rr, head[1] + rr], outline=col + (int(200 * alpha * (1 - k)),), width=2)
+    if hidden:
+        d.ellipse([head[0] - s, head[1] - s, head[0] + s, head[1] + s], fill=(8, 8, 18, int(200 * alpha)), outline=col + (int(255 * alpha),), width=2)
+        d.text((head[0] - 3, head[1] - 8), "?", font=f, fill=col + (int(255 * alpha),))
+    else:
+        d.ellipse([head[0] - s, head[1] - s, head[0] + s, head[1] + s], fill=col + (int(255 * alpha),), outline=(8, 8, 18, int(255 * alpha)), width=2)
+    name = (label or "").replace(" (trajet suivi)", "").replace(" (trajet estimé)", "")
+    if name and not small:
+        tag(d, (head[0] + 12, head[1] - 12), f"{name} (non vu)" if hidden else name, col, f)
 
 
 def wrap(d, text, f, max_w):
@@ -460,14 +546,16 @@ def render(spec: dict):
                 if alpha <= 0:
                     continue
                 prog = draw_progress(a, t)
+            clock = freeze["decisionMs"] if freeze else t
             if a["type"] == "path" and "times" in a["geometry"]:
-                prog = timed_progress(a["geometry"], freeze["decisionMs"] if freeze else t)
-            active.append((a, prog, alpha))
+                prog = timed_progress(a["geometry"], clock)
+            active.append((a, prog, alpha, clock))
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         # Schéma sur la minimap : minimap agrandie en encart, schéma redessiné en grand dessus.
         # Trajets reconstitués d'abord : repères et étiquettes restent lisibles par-dessus.
         active.sort(key=lambda x: 0 if (x[0]["type"] == "path" and "times" in x[0]["geometry"]) else 1)
         mm_active = [x for x in active if x[0].get("space") == "MINIMAP"]
+        tracked_paths = any("suivi" in (x[0].get("label") or "") for x in mm_active)
         if sp.mm and mm_active:
             crop, (ix, iy, side), (mx, my, mw, mh) = minimap_inset(img, sp)
             img = img.copy()
@@ -487,15 +575,15 @@ def render(spec: dict):
                     d.ellipse([lx, ly - 6, lx + 12, ly + 6], fill=colr + (255,))
                     d.text((lx + 17, ly - 9), name, font=fonts["small"], fill=(230, 233, 239, 255))
                     lx += 30 + int(d.textlength(name, font=fonts["small"]))
-                d.text((ix + 4, ly + 12), "Trajets estimés d'après la timeline Riot", font=fonts["small"], fill=(139, 149, 168, 255))
+                d.text((ix + 4, ly + 12), "Trajets lus sur la minimap (suivi CoachGG)" if tracked_paths else "Trajets estimés d'après la timeline Riot", font=fonts["small"], fill=(139, 149, 168, 255))
             inset = InsetSpace(out_w, out_h, sp.mm, (ix, iy, side, side))
-            for a, prog, alpha in mm_active:
-                draw_annotation(layer, a, prog, alpha, inset, fonts["tag"])
+            for a, prog, alpha, clock in mm_active:
+                draw_annotation(layer, a, prog, alpha, inset, fonts["tag"], clock)
         zoomed = bool(sp.mm and mm_active)
-        for a, prog, alpha in active:
+        for a, prog, alpha, clock in active:
             if zoomed and a.get("space") == "MINIMAP":
                 continue  # déjà dessinée en grand dans l'encart ; la vraie minimap est seulement encadrée
-            draw_annotation(layer, a, prog, alpha, sp, fonts["tag"])
+            draw_annotation(layer, a, prog, alpha, sp, fonts["tag"], clock)
         m = next((m for m in moments if m["contextStartMs"] <= t <= m["endMs"]), None)
         if freeze:
             banner(layer, f"Pause · moment de décision — {freeze['title']}", fonts["banner"], (251, 191, 36))

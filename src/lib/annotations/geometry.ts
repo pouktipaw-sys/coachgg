@@ -118,3 +118,47 @@ export function timedProgress(points: { x: number; y: number }[], times: number[
   }
   return 1;
 }
+
+/** Trou de suivi : au-delà de 1,5 s sans position, le champion n'était pas visible (brouillard, mort, icône cachée). */
+export const TRACK_GAP_MS = 1500;
+/** Traînée : les 3 dernières secondes d'un trajet horodaté sont dessinées en vif, le reste estompé. */
+export const TRAIL_TAIL_MS = 3000;
+
+/** Segments [i-1 → i] d'un trajet horodaté parcourus sans être vus (écart de temps > TRACK_GAP_MS). */
+export function gapSegments(times: number[]): Set<number> {
+  const gaps = new Set<number>();
+  for (let i = 1; i < times.length; i++) if (times[i]! - times[i - 1]! > TRACK_GAP_MS) gaps.add(i);
+  return gaps;
+}
+
+/**
+ * État animé d'un trajet horodaté à l'instant t : avancement, début de la traînée vive, et si le champion est
+ * « hors de vue » (entre deux positions trop espacées, ou après la dernière position connue).
+ */
+export function timedState(points: { x: number; y: number }[], times: number[], t: number) {
+  const progress = timedProgress(points, times, t);
+  const tail = timedProgress(points, times, t - TRAIL_TAIL_MS);
+  let hidden = false;
+  if (times.length >= 2 && t > times[0]!) {
+    const i = times.findIndex((x) => x >= t);
+    hidden = i === -1 ? t - times.at(-1)! > TRACK_GAP_MS : i > 0 && times[i]! > t && times[i]! - times[i - 1]! > TRACK_GAP_MS;
+  }
+  return { progress, tail, hidden };
+}
+
+/** Sous-polyligne entre deux fractions de longueur [f0, f1] (pour la traînée vive). */
+export function subPolyline(points: { x: number; y: number }[], f0: number, f1: number) {
+  if (points.length < 2 || f1 <= f0) return [] as { x: number; y: number }[];
+  const seg: number[] = [];
+  for (let i = 1; i < points.length; i++) seg.push(Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y));
+  const total = seg.reduce((a, b) => a + b, 0) || 1;
+  const out = [pointAlong(points, f0)];
+  let done = 0;
+  for (let i = 1; i < points.length; i++) {
+    done += seg[i - 1]!;
+    const f = done / total;
+    if (f > f0 && f < f1) out.push(points[i]!);
+  }
+  out.push(pointAlong(points, f1));
+  return out;
+}

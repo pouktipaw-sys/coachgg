@@ -25,6 +25,14 @@ export function momentChips(evidence: unknown): Chip[] {
     chips.push({ text: e.absence.kind === "FIGHT" ? "Combat perdu sans toi" : "Objectif perdu", tone: "bad" });
     return chips;
   }
+  const dg = ((evidence ?? {}) as { danger?: { score: number; enemiesNear: number; alliesNear: number; missing: number; hp: number | null } }).danger;
+  if (e.type === "tracked_risk" && dg) {
+    if (dg.enemiesNear > dg.alliesNear) chips.push({ text: `${dg.alliesNear + 1} contre ${dg.enemiesNear}`, tone: "bad" });
+    if (dg.missing >= 2) chips.push({ text: `${dg.missing} ennemis disparus`, tone: "warn" });
+    if (dg.hp != null && dg.hp < 0.35) chips.push({ text: `${Math.round(dg.hp * 100)} % de vie`, tone: "bad" });
+    chips.push({ text: `Danger estimé ${Math.round(dg.score * 100)} %`, tone: "warn" }, { text: "Sans mort", tone: "info" });
+    return chips;
+  }
   const mac = ((evidence ?? {}) as { type?: string; macro?: { kind: string; gold?: number; minutes?: number; csLost?: number; objective?: string; afterSec?: number } }).macro;
   if (e.type === "riot_macro" && mac) {
     if (mac.kind === "MISSED_BACK") chips.push({ text: `${fr(mac.gold ?? 0)} or gardé`, tone: "bad" }, { text: `${mac.minutes} min sans rentrer`, tone: "warn" });
