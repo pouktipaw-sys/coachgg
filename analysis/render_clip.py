@@ -21,6 +21,19 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 OUT_W = 1280
+# Les polices de la marque n'ont pas « ≈ » ni « → » : remplacés partout (dessin et mesure) pour éviter les carrés vides.
+_SUBST = {"≈": "~", "→": "›"}
+
+
+def _safe_text(t):
+    return "".join(_SUBST.get(c, c) for c in t) if isinstance(t, str) else t
+
+
+_orig_text, _orig_len, _orig_bbox = ImageDraw.ImageDraw.text, ImageDraw.ImageDraw.textlength, ImageDraw.ImageDraw.textbbox
+ImageDraw.ImageDraw.text = lambda self, xy, text, *a, **k: _orig_text(self, xy, _safe_text(text), *a, **k)  # type: ignore[method-assign]
+ImageDraw.ImageDraw.textlength = lambda self, text, *a, **k: _orig_len(self, _safe_text(text), *a, **k)  # type: ignore[method-assign]
+ImageDraw.ImageDraw.textbbox = lambda self, xy, text, *a, **k: _orig_bbox(self, xy, _safe_text(text), *a, **k)  # type: ignore[method-assign]
+
 FPS = 30
 FREEZE_SEC = 5.0
 ALT_DRAW_SEC = 1.8
@@ -46,6 +59,15 @@ STYLE_LABEL = {
 
 
 def font(size: int, bold: bool = False):
+    # Polices de la marque (Chakra Petch en gras, Inter sinon), comme les cartes et le site ; repli système.
+    if not os.environ.get("RENDER_FONT"):
+        try:
+            from motion_cards import fnt  # noqa: E402
+            f = fnt(size, "display", 600) if bold else fnt(size, "body", 400)
+            if getattr(f, "path", "") and "fontsource" in str(getattr(f, "path", "")):
+                return f
+        except Exception:
+            pass
     candidates = (
         os.environ.get("RENDER_FONT", ""),
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -210,6 +232,8 @@ def dashed(d: ImageDraw.ImageDraw, pts, color, width, dash=14, gap=9):
 
 
 PLACED: list = []  # étiquettes déjà posées sur l'image en cours (évite les chevauchements)
+PATH_NAMES: set = set()
+PENDING: list = []  # étiquettes à dessiner en dernier  # noms portés par la tête d'un trajet suivi (pas de doublon d'étiquette)
 
 
 def tag(d: ImageDraw.ImageDraw, xy, text, color, f, anchor="l"):
@@ -218,18 +242,33 @@ def tag(d: ImageDraw.ImageDraw, xy, text, color, f, anchor="l"):
     w, h = bbox[2] - bbox[0] + 14, bbox[3] - bbox[1] + 10
     if anchor == "m":
         x -= w / 2
-    # Jamais coupée par le bord de l'image.
-    x = max(4, min(x, d.im.size[0] - w - 4))
-    y = max(h / 2 + 4, min(y, d.im.size[1] - h / 2 - 4))
-    # Décale l'étiquette vers le bas tant qu'elle chevauche une étiquette déjà posée.
-    for _ in range(12):
-        box = (x, y - h / 2, x + w, y + h / 2)
-        if not any(box[0] < b[2] and box[2] > b[0] and box[1] < b[3] and box[3] > b[1] for b in PLACED):
+    W, H = d.im.size
+    clamp = lambda xx, yy: (max(4, min(xx, W - w - 4)), max(h / 2 + 4, min(yy, H - h / 2 - 4)))  # noqa: E731
+    free = lambda xx, yy: not any(xx < b[2] and xx + w > b[0] and yy - h / 2 < b[3] and yy + h / 2 > b[1] for b in PLACED)  # noqa: E731
+    # Plusieurs places autour du point (droite, au-dessus, gauche, dessous…) : la première libre, jamais hors de l'image.
+    cands = [(x, y), (x, y - h - 4), (x - w - 28, y), (x - w - 28, y - h - 4), (x, y + h + 4), (x - w - 28, y + h + 4),
+             (x, y - 2 * h - 8), (x, y + 2 * h + 8)]
+    for cx, cy in cands:
+        cx, cy = clamp(cx, cy)
+        if free(cx, cy):
+            x, y = cx, cy
             break
-        y += h + 2
+    else:
+        x, y = clamp(x, y)
+        for _ in range(12):  # en dernier recours : vers le bas
+            if free(x, y):
+                break
+            y += h + 2
     PLACED.append((x, y - h / 2, x + w, y + h / 2))
-    d.rounded_rectangle([x, y - h / 2, x + w, y + h / 2], radius=5, fill=(8, 8, 18, 225), outline=color + (255,), width=1)
-    d.text((x + 7, y - h / 2 + 4), text, font=f, fill=(255, 255, 255, 255))
+    # Dessinées à la fin de l'image (flush_tags), par-dessus toutes les formes : jamais masquées.
+    PENDING.append((d, (x, y - h / 2, x + w, y + h / 2), text, color, f))
+
+
+def flush_tags():
+    for d, (x0, y0, x1, y1), text, color, f in PENDING:
+        d.rounded_rectangle([x0, y0, x1, y1], radius=5, fill=(8, 8, 18, 230), outline=color + (255,), width=1)
+        d.text((x0 + 7, y0 + 4), text, font=f, fill=(255, 255, 255, 255))
+    PENDING.clear()
 
 
 def arrow_head(d, tip, frm, color, size=12):
@@ -314,7 +353,7 @@ def draw_annotation(layer: Image.Image, a: dict, prog: float, alpha: float, sp: 
                 for ang in (0, 90, 180, 270):
                     rad = math.radians(ang)
                     d.line([(c[0] + (r - 6) * math.sin(rad), c[1] - (r - 6) * math.cos(rad)), (c[0] + (r + 6) * math.sin(rad), c[1] - (r + 6) * math.cos(rad))], fill=rgba, width=3)
-            if prog >= 1:
+            if prog >= 1 and label not in PATH_NAMES:
                 tag(d, (c[0], c[1] - r - 16), label, col, f, anchor="m")
     elif a["type"] == "marker":
         p = sp.pt(g["at"], space)
@@ -493,10 +532,24 @@ def phase_bar(layer, m, t, fonts, w, h):
 
 
 def banner(layer, text, f, color=(196, 139, 255)):
+    """Bandeau du haut : pastille de phase colorée (CONTEXTE, RALENTI, PAUSE, CONSÉQUENCE) + titre du moment."""
     d = ImageDraw.Draw(layer)
-    bbox = d.textbbox((0, 0), text, font=f)
-    d.rounded_rectangle([16, 14, 16 + bbox[2] + 24, 14 + bbox[3] + 16], radius=8, fill=(8, 8, 18, 215), outline=color + (255,), width=1)
-    d.text((28, 20), text, font=f, fill=(255, 255, 255, 255))
+    phase, _, title = text.partition(" — ")
+    if not title:
+        phase, title = "", text
+    pf = font(max(10, f.size - 3), True)
+    x, y = 16, 14
+    pb = d.textbbox((0, 0), phase.upper(), font=pf) if phase else (0, 0, 0, 0)
+    tb = d.textbbox((0, 0), title, font=f)
+    h = max(tb[3], pb[3]) + 16
+    total = (pb[2] + 22 if phase else 0) + tb[2] + 26
+    d.rounded_rectangle([x, y, x + total, y + h], radius=h // 2, fill=(8, 8, 18, 220), outline=color + (160,), width=1)
+    cx = x + 6
+    if phase:
+        d.rounded_rectangle([cx, y + 5, cx + pb[2] + 16, y + h - 5], radius=(h - 10) // 2, fill=color + (255,))
+        d.text((cx + 8, y + (h - pb[3]) / 2 - 1), phase.upper(), font=pf, fill=(8, 8, 18, 255))
+        cx += pb[2] + 24
+    d.text((cx, y + (h - tb[3]) / 2 - 1), title, font=f, fill=(255, 255, 255, 255))
 
 
 def footer(layer, text, f):
@@ -536,6 +589,7 @@ def render(spec: dict):
     def emit(img: Image.Image, t: float, freeze=None):
         nonlocal written
         PLACED.clear()
+        PENDING.clear()
         active = []
         for a in anns:
             if freeze and a.get("recommendationId") == freeze["id"] and a["startMs"] <= freeze["decisionMs"] + 50 and a["endMs"] >= freeze["decisionMs"] - 50:
@@ -555,6 +609,9 @@ def render(spec: dict):
         # Trajets reconstitués d'abord : repères et étiquettes restent lisibles par-dessus.
         active.sort(key=lambda x: 0 if (x[0]["type"] == "path" and "times" in x[0]["geometry"]) else 1)
         mm_active = [x for x in active if x[0].get("space") == "MINIMAP"]
+        # Un champion déjà nommé par la tête de son trajet n'est pas étiqueté une 2e fois par son repère.
+        PATH_NAMES.clear()
+        PATH_NAMES.update((x[0].get("label") or "") for x in active if x[0]["type"] == "path" and "times" in x[0]["geometry"])
         tracked_paths = any("suivi" in (x[0].get("label") or "") for x in mm_active)
         if sp.mm and mm_active:
             crop, (ix, iy, side), (mx, my, mw, mh) = minimap_inset(img, sp)
@@ -563,19 +620,24 @@ def render(spec: dict):
             d = ImageDraw.Draw(layer)
             d.rectangle([mx - 2, my - 2, mx + mw + 2, my + mh + 2], outline=(146, 46, 255, 230), width=2)
             d.rounded_rectangle([ix - 3, iy - 3, ix + side + 3, iy + side + 3], radius=6, outline=(196, 139, 255, 255), width=3)
-            tag(d, (ix + 8, iy + side + 18), "Minimap agrandie", (196, 139, 255), fonts["tag"])
-            # Légende des trajets reconstitués (seulement s'il y en a)
+            # Zone réservée (barre de déroulé du bas) : aucune étiquette ne s'y pose.
+            PLACED.append((0, out_h - 52, int(out_w * 0.42) + 30, out_h))
+            # Légende sous l'encart : titre + couleurs des trajets.
             styles = {x[0]["style"] for x in mm_active if x[0]["type"] == "path" and "times" in x[0]["geometry"]}
+            ly0 = iy + side + 8
+            lh = 44 if styles else 24
+            d.rounded_rectangle([ix - 3, ly0, ix + side + 3, ly0 + lh], radius=6, fill=(8, 8, 18, 225), outline=(196, 139, 255, 120), width=1)
+            PLACED.append((ix - 3, ly0, ix + side + 3, ly0 + lh))  # les étiquettes évitent la légende
+            d.text((ix + 6, ly0 + 4), "MINIMAP AGRANDIE", font=font(12, True), fill=(196, 139, 255, 255))
             if styles:
-                lx, ly = ix + 4, iy + side + 44
-                d.rounded_rectangle([ix - 3, ly - 14, ix + side + 3, ly + 30], radius=6, fill=(8, 8, 18, 225))
+                lx = ix + 6 + int(d.textlength("MINIMAP AGRANDIE", font=font(12, True))) + 14
                 for st, name, colr in (("actual", "Toi", (251, 191, 36)), ("enemy", "Ennemis", COLORS["enemy"]), ("ally", "Alliés", COLORS["ally"])):
                     if st not in styles:
                         continue
-                    d.ellipse([lx, ly - 6, lx + 12, ly + 6], fill=colr + (255,))
-                    d.text((lx + 17, ly - 9), name, font=fonts["small"], fill=(230, 233, 239, 255))
-                    lx += 30 + int(d.textlength(name, font=fonts["small"]))
-                d.text((ix + 4, ly + 12), "Trajets lus sur la minimap (suivi CoachGG)" if tracked_paths else "Trajets estimés d'après la timeline Riot", font=fonts["small"], fill=(139, 149, 168, 255))
+                    d.ellipse([lx, ly0 + 7, lx + 10, ly0 + 17], fill=colr + (255,))
+                    d.text((lx + 14, ly0 + 3), name, font=fonts["small"], fill=(230, 233, 239, 255))
+                    lx += 26 + int(d.textlength(name, font=fonts["small"]))
+                d.text((ix + 6, ly0 + 24), "Trajets lus sur la minimap (suivi CoachGG)" if tracked_paths else "Trajets estimés d'après la timeline Riot", font=fonts["small"], fill=(139, 149, 168, 255))
             inset = InsetSpace(out_w, out_h, sp.mm, (ix, iy, side, side))
             for a, prog, alpha, clock in mm_active:
                 draw_annotation(layer, a, prog, alpha, inset, fonts["tag"], clock)
@@ -584,22 +646,27 @@ def render(spec: dict):
             if zoomed and a.get("space") == "MINIMAP":
                 continue  # déjà dessinée en grand dans l'encart ; la vraie minimap est seulement encadrée
             draw_annotation(layer, a, prog, alpha, sp, fonts["tag"], clock)
+        flush_tags()
         m = next((m for m in moments if m["contextStartMs"] <= t <= m["endMs"]), None)
         if freeze:
-            banner(layer, f"Pause · moment de décision — {freeze['title']}", fonts["banner"], (251, 191, 36))
+            banner(layer, f"Pause · décision — {freeze['title']}", fonts["banner"], (251, 191, 36))
             if freeze["elapsed"] >= 0.6:
                 explanation_panel(layer, freeze, fonts, out_w, out_h)
             phase_bar(layer, freeze, freeze["decisionMs"], fonts, out_w, out_h)
         elif m:
             if t < m["slowdownStartMs"]:
-                banner(layer, f"Contexte avant l'action — {m['title']}", fonts["banner"])
+                banner(layer, f"Contexte — {m['title']}", fonts["banner"], (89, 213, 255))
             elif t < m["decisionMs"]:
-                banner(layer, f"Ralenti ×{str(m['slowdownRate']).replace('.', ',')} — {m['title']}", fonts["banner"])
+                banner(layer, f"Ralenti ×{str(m['slowdownRate']).replace('.', ',')} — {m['title']}", fonts["banner"], (196, 139, 255))
             else:
-                banner(layer, f"Conséquence — {m['title']}", fonts["banner"])
+                banner(layer, f"Conséquence — {m['title']}", fonts["banner"], (248, 113, 113))
             phase_bar(layer, m, t, fonts, out_w, out_h)
         footer(layer, spec.get("footer", "CoachGG"), fonts["small"])
         out = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+        # Fondu d'entrée (8 premières images) et de sortie (300 dernières ms) : enchaînement doux avec les cartes.
+        fk = min(1.0, (written + 1) / 8, (end - t) / 300 if not freeze else 1.0)
+        if fk < 1:
+            out = Image.blend(Image.new("RGB", out.size, (8, 8, 18)), out, max(0.0, fk))
         enc.stdin.write(out.tobytes())
         written += 1
 
@@ -637,8 +704,12 @@ def out_size(src_w: int, src_h: int):
 
 
 def render_card(spec: dict):
-    """Carte fixe (titre, sections) encodée comme les clips : même taille, même format → concaténable."""
+    """Carte animée (intro, chapitre, bilan) encodée comme les clips : même taille, même format → concaténable.
+    RENDER_CARDS=static : ancienne carte fixe (repli)."""
     out_w, out_h = out_size(spec["width"], spec["height"])
+    if os.environ.get("RENDER_CARDS") != "static":
+        from motion_cards import render_animated_card  # noqa: E402
+        return render_animated_card(spec, out_w, out_h, lambda layer, text: footer(layer, text, font(13)))
     img = Image.new("RGB", (out_w, out_h), (11, 14, 21))
     d = ImageDraw.Draw(img)
     scale = out_w / 1280

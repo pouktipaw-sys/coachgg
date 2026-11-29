@@ -79,11 +79,20 @@ export async function renderRecap(job: AnalysisJob) {
   const items: object[] = [
     {
       mode: "card",
-      seconds: 4,
-      title: `Récap de la partie — ${rec.title}`,
+      seconds: 5,
+      title: rec.title,
+      // Tuiles animées de la carte d'intro (champion, résultat, K/D/A, durée), seulement si la partie est connue.
+      stats: me
+        ? [
+            { label: "Champion", value: me.championName, color: [240, 240, 250] },
+            { label: "Résultat", value: me.win ? "Victoire" : "Défaite", color: me.win ? [52, 211, 153] : [248, 113, 113] },
+            ...(me.statistics ? [{ label: "K / D / A", value: `${me.statistics.kills} / ${me.statistics.deaths} / ${me.statistics.assists}`, color: [89, 213, 255] }] : []),
+            { label: "Durée", value: `${Math.round(me.match.durationSec / 60)} min`, color: [240, 240, 250] },
+          ]
+        : undefined,
       subtitle: `${moments.length} moment(s) à revoir · ${ai ? "analysés par l'IA (Claude)" : measured ? "faits mesurés par la timeline Riot" : "détection automatique et tes annotations"}`,
       sections: [
-        ...(gameLine ? [{ label: "La partie", color: [52, 211, 153], lines: [gameLine] }] : []),
+        ...(gameLine && !me ? [{ label: "La partie", color: [52, 211, 153], lines: [gameLine] }] : []),
         ...(costly.length ? [{ label: "Les erreurs les plus coûteuses", color: [248, 113, 113], lines: costly.map((m) => `${formatMs(m.decisionMs)} — ${m.title}`) }] : []),
         { label: all.length > moments.length ? `Au programme (${moments.length} sur ${all.length}, les plus importants)` : "Au programme", lines: moments.slice(0, costly.length ? 4 : 6).map((m, i) => `${i + 1}. ${formatMs(m.decisionMs)} — ${m.title}`) },
       ],
@@ -147,7 +156,11 @@ export async function renderRecap(job: AnalysisJob) {
   if (report)
     items.push({
       mode: "card",
-      seconds: 8,
+      layout: "report",
+      seconds: 9,
+      summary: report.summary,
+      priorities: report.priorities.map((p) => ({ title: p.title, drill: p.drill })),
+      goal: report.nextGameGoal,
       title: "Bilan de la partie",
       subtitle: report.source === "ai" ? "Rédigé par l'IA (Claude) à partir des moments analysés" : "Établi à partir des moments détectés",
       sections: [
