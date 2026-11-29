@@ -1,0 +1,17 @@
+{
+ "input": 256,
+ "stride": 4,
+ "teams": [
+  "self",
+  "ally",
+  "enemy"
+ ],
+ "eval_synthetique": {
+  "précision": 0.9888,
+  "rappel": 0.9915,
+  "équipe_correcte": 0.9981,
+  "erreur_position_pct": 0.187,
+  "icônes": 2589
+ },
+ "steps": 8000
+}

@@ -228,6 +228,16 @@ bordures, 0 à 10 icônes parfois superposées (combats), puis dégradations vid
 23-suivi-petites-icones 24-suivi-grandes-icones-1440p 25-suivi-webcam` puis `npm run bench:track -- dossier`.
 10 champions qui se déplacent, ennemis cachés par le brouillard par moments, barre de vie qui varie.
 
+| Mesure (5 vidéos, 6 136 positions vérifiées) | Résultat |
+|---|---|
+| Icônes trouvées (images seules, 2 589 icônes) | **99,2 %**, 1,1 % de fausses détections, bonne équipe **99,8 %** |
+| Positions retrouvées dans les vidéos | **99,3 %** |
+| Champion bien nommé | **98,7 %** |
+| Fausses positions | **0,4 %** |
+| Erreur de position | **0,9 % de la minimap** (~130 unités de jeu) |
+| Vie lue sur l'interface | **0,7 point** d'erreur moyenne |
+| Vitesse | 40 s de vidéo 1080p suivies en ~5 s (processeur, 2 fils) |
+
 **Limites (honnêtes)** :
 - Entraîné et mesuré sur des minimaps **synthétiques** (vraies icônes, vraie carte, mais pas de vraie partie) : à
   confirmer sur de vraies vidéos. Les skins changent parfois le portrait : l'identification peut alors se tromper.
