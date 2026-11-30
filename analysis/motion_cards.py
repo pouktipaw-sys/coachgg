@@ -441,13 +441,87 @@ def render_animated_card(spec: dict, out_w: int, out_h: int, footer_fn=None):
                     d.rounded_rectangle([xa, yy, xa + sw * fill, yy + int(6 * s)], radius=3, fill=col)
         if footer_layer is not None:
             img = Image.alpha_composite(img.convert("RGBA"), footer_layer).convert("RGB")
-        # Fondu d'entrée et de sortie (enchaînement doux entre les parties).
-        fade = min(1.0, t / 0.25, (seconds - t) / 0.3)
-        if fade < 1:
-            img = Image.blend(Image.new("RGB", img.size, BG), img, max(0.0, fade))
+        # Raccords en mouvement dans la récap (seamIn / seamOut) ; carte seule : fondu.
+        s_in, s_out = spec.get("seamIn"), spec.get("seamOut")
+        if s_in and t < SEAM_SEC:
+            img = seam(img, s_in, "in", t / SEAM_SEC)
+        elif s_out and seconds - t < SEAM_SEC:
+            img = seam(img, s_out, "out", 1 - (seconds - t) / SEAM_SEC)
+        elif not s_in and not s_out:
+            fade = min(1.0, t / 0.25, (seconds - t) / 0.3)
+            if fade < 1:
+                img = Image.blend(Image.new("RGB", img.size, BG), img, max(0.0, fade))
         enc.stdin.write(img.tobytes())
     enc.stdin.close()
     enc.wait()
     if enc.returncode != 0:
         raise RuntimeError("Encodage de la carte échoué.")
-    return {"frames": frames, "durationSec": round(frames / fps, 2), "width": out_w, "height": out_h}
+    cues = [("chime", 1.35)] if layout == "report" and spec.get("goal") else []  # objectif de la prochaine partie
+    return {"frames": frames, "durationSec": round(frames / fps, 2), "width": out_w, "height": out_h, "cues": cues}
+
+
+# ───────────────── raccords (doctrine de Kenzo : « la loi du vecteur ») ─────────────────
+# Un seul sens dominant pour le film (vers la GAUCHE = « la suite ») ; la scène qui sort accélère (puissance 4),
+# la suivante entre dans le même sens à la même vitesse (décélération), coupe en plein mouvement : jamais de fondu.
+# Sens réservés : ZOOM (on s'enfonce dans le même moment : chapitre → extrait), HAUT (la conclusion s'élève : bilan).
+SEAM_SEC = 0.27
+
+
+def ease_in4(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return x ** 4
+
+
+def seam(img: Image.Image, mode: str, phase: str, k: float, bg=BG) -> Image.Image:
+    """Image d'un raccord. phase « out » : k de 0 (début de la sortie) à 1 (coupe) ; « in » : k de 0 (coupe) à 1 (posé)."""
+    if not mode or k >= 1 and phase == "in" or k <= 0 and phase == "out":
+        return img
+    W, H = img.size
+    # Sortie : distance parcourue (accélération) ; entrée : distance restante (décélération), vitesses égales à la coupe.
+    e = ease_in4(k) if phase == "out" else (1 - k) ** 4
+    canvas = Image.new("RGB", (W, H), bg)
+    if mode == "zoom":
+        # Caméra qui avance : la sortie grossit (1 → 1,3), l'entrée arrive de plus loin (0,82 → 1), même sens.
+        sc = 1 + 0.3 * e if phase == "out" else 1 - 0.18 * e
+        w, h = max(1, int(W * sc)), max(1, int(H * sc))
+        z = img.resize((w, h), Image.BILINEAR)
+        canvas.paste(z, ((W - w) // 2, (H - h) // 2))
+        return canvas
+    dist = (0.32 * W) if mode == "left" else (0.32 * H)
+    off = -dist * e if phase == "out" else dist * e
+    # Petit flou de mouvement : deux positions mélangées le long du déplacement.
+    trail = 0.18 * dist * e
+    frames = []
+    for d in (off, off + (trail if phase == "out" else -trail)):
+        c = canvas.copy()
+        c.paste(img, (int(d), 0) if mode == "left" else (0, int(-d if phase == "out" else d)))
+        frames.append(c)
+    return Image.blend(frames[0], frames[1], 0.35)
+
+
+def karaoke(layer: Image.Image, text: str, t: float, s: float = 1.0, wps: float = 3.2):
+    """Sous-titre karaoké de Kenzo (rail en bas) : le mot dit est blanc et souligné, les suivants grisés, les passés blanc cassé."""
+    words = safe(text).split()
+    if not words:
+        return
+    W, H = layer.size
+    f = fnt(int(26 * s), "display", 700)
+    d = ImageDraw.Draw(layer)
+    cur = int(t * wps)
+    # Fenêtre de 9 mots maximum autour du mot courant (une ligne lisible).
+    start = max(0, min(cur - 3, len(words) - 9))
+    shown = words[start:start + 9]
+    space = width_of(" ", f)
+    total = sum(width_of(w_, f) for w_ in shown) + space * (len(shown) - 1)
+    x = (W - total) / 2
+    y = H - int(118 * s)
+    pad = int(14 * s)
+    d.rounded_rectangle([x - pad, y - pad // 2, x + total + pad, y + f.size + pad], radius=int(12 * s), fill=(8, 8, 18, 200))
+    for i, w_ in enumerate(shown):
+        gi = start + i
+        col = (255, 255, 255) if gi == cur else (230, 228, 240) if gi < cur else (118, 118, 140)
+        d.text((x, y), w_, font=f, fill=col + (255,))
+        ww = width_of(w_, f)
+        if gi == cur:
+            d.rounded_rectangle([x, y + f.size + int(5 * s), x + ww, y + f.size + int(9 * s)], radius=2, fill=MAGENTA + (255,))
+        x += ww + space

@@ -585,11 +585,26 @@ def render(spec: dict):
     seen: set[str] = set()
     n = 0
     written = 0
+    cues: list[tuple[str, float]] = []  # bruitages (nom, seconde dans cette partie)
+    seam_in, seam_out = spec.get("seamIn"), spec.get("seamOut")
+    from motion_cards import SEAM_SEC, ease_out as _ease, karaoke, seam  # noqa: E402
+    s_ui = out_w / 1280
 
     def emit(img: Image.Image, t: float, freeze=None):
         nonlocal written
         PLACED.clear()
         PENDING.clear()
+        src = img
+        if freeze:
+            # Pause sur la décision : petit coup de zoom de caméra (Kenzo), puis immobilité avant l'explication.
+            z = 1 + 0.06 * _ease(freeze["elapsed"] / 0.6)
+            if z > 1.001:
+                zw, zh = int(out_w * z), int(out_h * z)
+                img = src.resize((zw, zh), Image.BILINEAR).crop(((zw - out_w) // 2, (zh - out_h) // 2, (zw - out_w) // 2 + out_w, (zh - out_h) // 2 + out_h))
+            if freeze["elapsed"] == 0:
+                cues.append(("hit", written / FPS))
+            if abs(freeze["elapsed"] - 0.9) < 0.5 / FPS and freeze.get("advice"):
+                cues.append(("click", written / FPS))
         active = []
         for a in anns:
             if freeze and a.get("recommendationId") == freeze["id"] and a["startMs"] <= freeze["decisionMs"] + 50 and a["endMs"] >= freeze["decisionMs"] - 50:
@@ -614,11 +629,12 @@ def render(spec: dict):
         PATH_NAMES.update((x[0].get("label") or "") for x in active if x[0]["type"] == "path" and "times" in x[0]["geometry"])
         tracked_paths = any("suivi" in (x[0].get("label") or "") for x in mm_active)
         if sp.mm and mm_active:
-            crop, (ix, iy, side), (mx, my, mw, mh) = minimap_inset(img, sp)
+            crop, (ix, iy, side), (mx, my, mw, mh) = minimap_inset(src, sp)
             img = img.copy()
             img.paste(crop, (ix, iy))
             d = ImageDraw.Draw(layer)
-            d.rectangle([mx - 2, my - 2, mx + mw + 2, my + mh + 2], outline=(146, 46, 255, 230), width=2)
+            if not freeze:  # pendant le zoom de la pause, la vraie minimap bouge : pas de cadre à côté
+                d.rectangle([mx - 2, my - 2, mx + mw + 2, my + mh + 2], outline=(146, 46, 255, 230), width=2)
             d.rounded_rectangle([ix - 3, iy - 3, ix + side + 3, iy + side + 3], radius=6, outline=(196, 139, 255, 255), width=3)
             # Zone réservée (barre de déroulé du bas) : aucune étiquette ne s'y pose.
             PLACED.append((0, out_h - 52, int(out_w * 0.42) + 30, out_h))
@@ -653,6 +669,9 @@ def render(spec: dict):
             if freeze["elapsed"] >= 0.6:
                 explanation_panel(layer, freeze, fonts, out_w, out_h)
             phase_bar(layer, freeze, freeze["decisionMs"], fonts, out_w, out_h)
+            # Conseil en sous-titre karaoké (rail du bas, comme les reels de Kenzo).
+            if freeze.get("advice") and freeze["elapsed"] >= 0.9:
+                karaoke(layer, freeze["advice"], freeze["elapsed"] - 0.9, s_ui)
         elif m:
             if t < m["slowdownStartMs"]:
                 banner(layer, f"Contexte — {m['title']}", fonts["banner"], (89, 213, 255))
@@ -663,10 +682,17 @@ def render(spec: dict):
             phase_bar(layer, m, t, fonts, out_w, out_h)
         footer(layer, spec.get("footer", "CoachGG"), fonts["small"])
         out = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
-        # Fondu d'entrée (8 premières images) et de sortie (300 dernières ms) : enchaînement doux avec les cartes.
-        fk = min(1.0, (written + 1) / 8, (end - t) / 300 if not freeze else 1.0)
-        if fk < 1:
-            out = Image.blend(Image.new("RGB", out.size, (8, 8, 18)), out, max(0.0, fk))
+        # Raccords de la récap (loi du vecteur de Kenzo : même sens, coupe en plein mouvement) ;
+        # extrait seul : fondu d'entrée et de sortie.
+        seam_frames = SEAM_SEC * FPS
+        if seam_in and written < seam_frames:
+            out = seam(out, seam_in, "in", written / seam_frames)
+        elif seam_out and not freeze and end - t < SEAM_SEC * 1000:
+            out = seam(out, seam_out, "out", 1 - (end - t) / (SEAM_SEC * 1000))
+        elif not seam_in and not seam_out:
+            fk = min(1.0, (written + 1) / 8, (end - t) / 300 if not freeze else 1.0)
+            if fk < 1:
+                out = Image.blend(Image.new("RGB", out.size, (8, 8, 18)), out, max(0.0, fk))
         enc.stdin.write(out.tobytes())
         written += 1
 
@@ -695,7 +721,7 @@ def render(spec: dict):
     enc.wait()
     if n == 0 or enc.returncode != 0:
         raise RuntimeError("Rendu impossible (aucune image décodée ou encodage échoué).")
-    return {"frames": written, "durationSec": round(written / FPS, 2), "width": out_w, "height": out_h}
+    return {"frames": written, "durationSec": round(written / FPS, 2), "width": out_w, "height": out_h, "cues": cues}
 
 
 def out_size(src_w: int, src_h: int):
@@ -789,15 +815,54 @@ def encode_still(img, spec, out_w, out_h):
     return {"frames": frames, "durationSec": round(frames / FPS, 2), "width": out_w, "height": out_h}
 
 
+SFX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sfx")
+SFX_PEAK = {"whoosh": 0.24, "swish": 0.36, "hit": 0.13, "click": 0.01, "chime": 0.29}  # pic de chaque son (kit de Kenzo)
+SFX_VOL = {"whoosh": 0.22, "swish": 0.26, "hit": 0.38, "click": 0.3, "chime": 0.3}
+
+
+def seams_for(items: list[dict]):
+    """Sens des raccords : vers la gauche (« la suite »), zoom avant d'un chapitre vers son extrait (on s'enfonce dans le
+    moment), vers le haut avant le bilan (la conclusion s'élève). L'entrée reprend toujours le sens de la sortie."""
+    kinds = ["chapter" if it.get("layout") == "chapter" else "report" if it.get("layout") == "report" else "card" if it.get("mode") == "card" else "clip" for it in items]
+    out = []
+    for i, k in enumerate(kinds):
+        nxt = kinds[i + 1] if i + 1 < len(kinds) else None
+        mode_out = None if nxt is None else "zoom" if (k == "chapter" and nxt == "clip") else "up" if nxt == "report" else "left"
+        out.append(mode_out)
+    return [(out[i - 1] if i else None, out[i]) for i in range(len(kinds))]
+
+
+def mix_sfx(video: str, cues: list[tuple[str, float]], duration: float, ffmpeg: str, out: str) -> bool:
+    """Piste audio de bruitages (doux, rares) calée sur les temps forts ; la vidéo n'est pas réencodée."""
+    cues = [(n, t) for n, t in cues if os.path.exists(os.path.join(SFX_DIR, f"{n}.ogg"))]
+    if not cues:
+        return False
+    args = [ffmpeg, "-v", "error", "-y", "-i", video, "-f", "lavfi", "-t", f"{duration:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+    filters, mix = [], ["[1:a]"]
+    for k, (n, t) in enumerate(cues):
+        args += ["-i", os.path.join(SFX_DIR, f"{n}.ogg")]
+        ms = max(0, int(round((t - SFX_PEAK[n]) * 1000)))
+        filters.append(f"[{k + 2}:a]aresample=48000,aformat=channel_layouts=stereo,volume={SFX_VOL[n]},adelay={ms}|{ms}[s{k}]")
+        mix.append(f"[s{k}]")
+    filters.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:normalize=0,alimiter=limit=0.9[a]")
+    args += ["-filter_complex", ";".join(filters), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", out]
+    return subprocess.run(args, stderr=subprocess.DEVNULL).returncode == 0
+
+
 def render_recap(spec: dict):
-    """Récap : carte d'intro, chaque moment annoté (ralenti, pause, schéma, conseil), carte de bilan — un seul MP4."""
+    """Récap : carte d'intro, chaque moment annoté (ralenti, pause, schéma, conseil), carte de bilan — un seul MP4,
+    raccords en mouvement et bruitages aux temps forts (doctrine du monteur Kenzo)."""
     work = os.path.dirname(spec["out"])
     parts, total = [], 0.0
     items = spec.get("items", [])
-    for i, item in enumerate(items):
+    cues: list[tuple[str, float]] = []
+    for i, (item, (s_in, s_out)) in enumerate(zip(items, seams_for(items))):
         part = os.path.join(work, f"part-{i:03d}.mp4")
-        sub = {**item, "out": part, "width": spec["width"], "height": spec["height"], "ffmpeg": spec.get("ffmpeg", "ffmpeg")}
+        sub = {**item, "out": part, "width": spec["width"], "height": spec["height"], "ffmpeg": spec.get("ffmpeg", "ffmpeg"), "seamIn": s_in, "seamOut": s_out}
         r = render_card(sub) if item.get("mode") == "card" else render(sub)
+        if i:  # raccord : souffle au moment de la coupe (zoom et montée : « swish »)
+            cues.append(("swish" if s_in in ("zoom", "up") else "whoosh", total))
+        cues += [(n, total + t) for n, t in r.get("cues", [])]
         total += r["durationSec"]
         parts.append(part)
         progress(100 * (i + 1) / max(1, len(items)))
@@ -805,14 +870,20 @@ def render_recap(spec: dict):
     with open(lst, "w", encoding="utf-8") as fh:
         for p in parts:
             fh.write("file '" + p.replace("'", "'\\''") + "'\n")
-    r = subprocess.run([spec.get("ffmpeg", "ffmpeg"), "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags", "+faststart", spec["out"]],
+    silent = os.path.join(work, "recap-video.mp4")
+    r = subprocess.run([spec.get("ffmpeg", "ffmpeg"), "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags", "+faststart", silent],
                        stderr=subprocess.PIPE)
     if r.returncode != 0:
         raise RuntimeError("Assemblage du récap échoué : " + r.stderr.decode(errors="replace")[-300:])
     for p in parts:
         os.remove(p)
+    with_sound = spec.get("sfx", True) and mix_sfx(silent, cues, total, spec.get("ffmpeg", "ffmpeg"), spec["out"])
+    if with_sound:
+        os.remove(silent)
+    else:
+        os.replace(silent, spec["out"])
     w, h = out_size(spec["width"], spec["height"])
-    return {"parts": len(parts), "durationSec": round(total, 2), "width": w, "height": h}
+    return {"parts": len(parts), "durationSec": round(total, 2), "width": w, "height": h, "sfx": len(cues) if with_sound else 0}
 
 
 if __name__ == "__main__":

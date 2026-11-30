@@ -244,3 +244,18 @@ bordures, 0 à 10 icônes parfois superposées (combats), puis dégradations vid
 - La lecture de la vie suppose l'interface standard ; elle se désactive seule si aucune barre stable n'est trouvée.
 - **Flash et sorts** : pas encore lus (il faut de vraies vidéos pour caler la position des icônes de sorts).
 - Le danger est une **estimation** par règles pondérées, pas un fait mesuré par Riot.
+
+
+## Montage de la récap : la méthode de Kenzo
+
+La récap suit les règles du monteur **Kenzo** (son agent de montage : doctrine de mouvement, sous-titres karaoké,
+bruitages du kit Earshot, MIT — `analysis/sfx/README.md`) :
+- **Loi du vecteur** : un seul sens pour tout le film (vers la gauche = « la suite ») ; la partie qui sort accélère,
+  la suivante entre dans le même sens à la même vitesse, coupe en plein mouvement, jamais de fondu au noir. Sens
+  réservés : **zoom avant** d'un chapitre vers son extrait (on s'enfonce dans le moment), **montée** vers le bilan
+  (la conclusion s'élève). `motion_cards.seam`, `render_clip.seams_for`.
+- **Pause sur la décision** : petit coup de zoom de caméra (+6 %), puis immobilité avant l'explication.
+- **Conseil en karaoké** (rail du bas) : le mot dit est blanc et souligné, les suivants grisés.
+- **Bruitages rares et doux**, calés sur leur pic : souffle à chaque raccord, impact à la pause, clic à l'arrivée du
+  conseil, carillon sur l'objectif du bilan. Pas de musique. `"sfx": false` dans la spec pour une récap muette.
+- Récap de démonstration : `python analysis/bench/demo_recap.py <dossier_banc> sortie.mp4 --frames dossier`.
