@@ -78,7 +78,7 @@ affichée comme telle ; rien n'est affiché sans assez de parties.
 
 ## Ce qui n'est volontairement pas fait
 
-- **Aucune aide pendant la partie** (minuteurs de jungle, sorts ennemis, superposition sur le jeu) : interdit par les
-  règles de Riot pour les applications tierces. La page « Partie en cours » ne montre que des informations publiques
-  disponibles avant de jouer.
+- **Aucune information sur les ennemis pendant la partie** (minuteurs de jungle, sorts ennemis) : interdit par les
+  règles de Riot pour les applications tierces. La fenêtre en jeu de l'application PC n'affiche que TES informations
+  (sort à monter, prochain objet, sbires/min), comme Blitz.
 - Import automatique des runes dans le client : nécessite l'application PC (en test) et l'accord des règles de Riot.

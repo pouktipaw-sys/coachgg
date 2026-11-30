@@ -90,4 +90,9 @@ Ce n'est pas encore un installateur `.exe` : Node.js et le dossier du projet res
 - **Compagnon de partie** : pendant la partie, l'interface locale affiche **tes** statistiques en direct (sbires par
   minute, sbires, KDA, or, niveau) via l'API locale du jeu en lecture seule. Rien sur les ennemis, rien par-dessus le
   jeu : à ouvrir sur un 2e écran ou un téléphone (même réseau).
+- **Fenêtre par-dessus le jeu** (comme Blitz, `overlay.enabled`, **désactivée par défaut**, case dans l'interface
+  locale) : le sort à monter à chaque niveau (ordre conseillé), le prochain objet de ton build, tes sbires/min face à
+  l'objectif de ton rang. **Tes infos seulement** : rien sur les ennemis, aucune information que le jeu ne te donne
+  pas, aucun clic. Fenêtre Electron transparente qui laisse passer les clics (`desktop/overlay/main.cjs`), téléchargée
+  à la première utilisation ; jeu en « fenêtré sans bordure ». Non testée sur un vrai PC avec le jeu : à vérifier.
 - **Jamais** : bannissement, choix ou verrouillage automatiques.

@@ -78,7 +78,7 @@ export class CoachApi {
   }
 
   metaBuild(championId: number, role?: string | null) {
-    return this.call<{ build: { patch: string; role: string; games: number; winrate: number; runes: { primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] } | null; items: { itemId: number; name: string | null }[]; spells?: number[] | null; skillOrder?: string | null } | null }>(
+    return this.call<{ build: { patch: string; role: string; games: number; winrate: number; runes: { primaryStyleId: number; subStyleId: number; selectedPerkIds: number[] } | null; items: { itemId: number; name: string | null }[]; spells?: number[] | null; skillOrder?: string | null; csTarget?: { perMin: number; tier: string | null; games: number } | null; ddVersion?: string | null } | null }>(
       `/api/meta/build?championId=${championId}${role ? `&role=${role}` : ""}`,
     );
   }

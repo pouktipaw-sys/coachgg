@@ -1,6 +1,8 @@
 // Orchestration de l'agent :
 // partie détectée → enregistrement de la fenêtre du jeu → fin de partie →
 // (découpage) → file d'envoi persistante → envoi reprenable → nettoyage.
+import type { ChildProcess } from "node:child_process";
+import { launchOverlay, overlayData, type OverlayData } from "./overlay";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -63,6 +65,10 @@ export class Agent {
   loadingScreen: Awaited<ReturnType<CoachApi["liveGame"]>>["game"] = null;
   /** Compagnon de partie : tes statistiques en direct (API locale du jeu, lecture seule), pour un 2e écran. */
   companion: MyStats | null = null;
+  /** Fenêtre en jeu (tes infos seulement) : données affichées, adresse locale, processus Electron. */
+  overlay: OverlayData | null = null;
+  overlayUrl: string | null = null;
+  private overlayProc: ChildProcess | null = null;
   private probe: GameProbe;
   private api: CoachApi;
   private markerPath: string;
@@ -83,6 +89,7 @@ export class Agent {
       champSelect: this.champSelect.snapshot(),
       loadingScreen: this.loadingScreen,
       companion: this.companion,
+      overlay: this.overlay,
     };
   }
 
@@ -115,6 +122,7 @@ export class Agent {
     const ev = await this.watcher.tick();
     // Pendant la partie : tes stats en direct pour le compagnon (aucune donnée ennemie).
     this.companion = this.current && this.probe.myStats ? await this.probe.myStats().catch(() => null) : null;
+    await this.updateOverlay();
     if (ev?.type === "start") await this.onGameStart(ev.gameTimeSec);
     else if (ev?.type === "end") await this.onGameEnd();
     else if (!this.current && this.state !== "uploading" && this.state !== "processing") this.setState("waiting_game", "En attente d'une partie.");
@@ -147,6 +155,24 @@ export class Agent {
       if (this.loadingScreen) this.log("écran de chargement : joueurs de la partie récupérés");
     } catch {
       this.loadingScreen = null;
+    }
+  }
+
+  /** Fenêtre en jeu : données à jour pendant la partie ; fenêtre ouverte au début, fermée à la fin. */
+  private async updateOverlay() {
+    if (!this.current || !this.cfg.overlay.enabled) {
+      this.overlay = null;
+      if (this.overlayProc) {
+        this.overlayProc.kill();
+        this.overlayProc = null;
+      }
+      return;
+    }
+    const loadout = this.probe.myLoadout ? await this.probe.myLoadout().catch(() => null) : null;
+    this.overlay = overlayData(this.companion, loadout, this.champSelect.build);
+    if (!this.overlayProc && this.overlayUrl) {
+      this.overlayProc = launchOverlay(this.overlayUrl, this.log);
+      this.overlayProc?.on("exit", () => (this.overlayProc = null));
     }
   }
 

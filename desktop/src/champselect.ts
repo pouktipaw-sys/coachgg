@@ -11,6 +11,8 @@ export class ChampSelectAssistant {
   status: "client_closed" | "idle" | "in_champ_select" = "client_closed";
   message = "";
   advice: Advice = null;
+  /** Dernier build importé (fenêtre en jeu : ordre des sorts, prochain objet, objectif de sbires). */
+  build: Awaited<ReturnType<CoachApi["metaBuild"]>>["build"] = null;
   private applied: number | null = null; // champion pour lequel l'import a déjà été fait dans cette sélection
   private adviceKey = "";
   private adviceAt = 0;
@@ -69,6 +71,7 @@ export class ChampSelectAssistant {
     if (this.applied === info.championId) return;
     this.applied = info.championId;
     const b = (await this.api.metaBuild(info.championId, info.role).catch(() => ({ build: null }))).build;
+    this.build = b;
     if (!b) {
       this.message = "Pas encore de statistiques méta pour ce champion : runes non importées.";
       return;
