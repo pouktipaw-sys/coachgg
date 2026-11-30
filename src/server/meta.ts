@@ -57,6 +57,34 @@ export async function applyMetaRows(riotMatchId: string, platform: string, r: Me
         await tx.$executeRaw`INSERT INTO "MetaMatchup" ("patch","championId","role","opponentId","games","wins") VALUES ${v(r.matchups, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.opponentId}, 1, ${x.win ? 1 : 0})`)}
           ON CONFLICT ("patch","championId","role","opponentId") DO UPDATE SET "games" = "MetaMatchup"."games" + 1, "wins" = "MetaMatchup"."wins" + EXCLUDED."wins"`;
     }
+    // Moyennes de performance : par champion, et tous champions du rôle (championId 0), dans chaque seau.
+    if (r.perf?.length)
+      for (const patch of bucketKeys(r.patch, tier, platform)) {
+        // Regroupées par (rôle, champion) avant l'insertion : deux joueurs du même rôle ne peuvent pas viser la même ligne
+        // dans une seule requête « ON CONFLICT ».
+        const agg = new Map<string, { role: string; championId: number; n: number; s: Record<string, number> }>();
+        for (const x of r.perf)
+          for (const championId of [x.championId, 0]) {
+            const k = `${x.role}|${championId}`;
+            const a = agg.get(k) ?? { role: x.role, championId, n: 0, s: {} };
+            a.n++;
+            for (const st of ["cs", "gold", "dmg", "vision", "kp", "deaths"] as const) {
+              a.s[`${st}Sum`] = (a.s[`${st}Sum`] ?? 0) + x[st];
+              a.s[`${st}Sq`] = (a.s[`${st}Sq`] ?? 0) + x[st] * x[st];
+            }
+            agg.set(k, a);
+          }
+        const rows = [...agg.values()];
+        await tx.$executeRaw`INSERT INTO "MetaBenchmark" ("patch","role","championId","games","csSum","csSq","goldSum","goldSq","dmgSum","dmgSq","visionSum","visionSq","kpSum","kpSq","deathsSum","deathsSq")
+          VALUES ${v(rows, (x) => Prisma.sql`(${patch}, ${x.role}, ${x.championId}, ${x.n}, ${x.s.csSum}, ${x.s.csSq}, ${x.s.goldSum}, ${x.s.goldSq}, ${x.s.dmgSum}, ${x.s.dmgSq}, ${x.s.visionSum}, ${x.s.visionSq}, ${x.s.kpSum}, ${x.s.kpSq}, ${x.s.deathsSum}, ${x.s.deathsSq})`)}
+          ON CONFLICT ("patch","role","championId") DO UPDATE SET "games" = "MetaBenchmark"."games" + EXCLUDED."games",
+            "csSum" = "MetaBenchmark"."csSum" + EXCLUDED."csSum", "csSq" = "MetaBenchmark"."csSq" + EXCLUDED."csSq",
+            "goldSum" = "MetaBenchmark"."goldSum" + EXCLUDED."goldSum", "goldSq" = "MetaBenchmark"."goldSq" + EXCLUDED."goldSq",
+            "dmgSum" = "MetaBenchmark"."dmgSum" + EXCLUDED."dmgSum", "dmgSq" = "MetaBenchmark"."dmgSq" + EXCLUDED."dmgSq",
+            "visionSum" = "MetaBenchmark"."visionSum" + EXCLUDED."visionSum", "visionSq" = "MetaBenchmark"."visionSq" + EXCLUDED."visionSq",
+            "kpSum" = "MetaBenchmark"."kpSum" + EXCLUDED."kpSum", "kpSq" = "MetaBenchmark"."kpSq" + EXCLUDED."kpSq",
+            "deathsSum" = "MetaBenchmark"."deathsSum" + EXCLUDED."deathsSum", "deathsSq" = "MetaBenchmark"."deathsSq" + EXCLUDED."deathsSq"`;
+      }
     if (r.players.length)
       await tx.$executeRaw`INSERT INTO "MetaPlayerChampion" ("puuid","championId","platform","riotId","games","wins","lastPlayed") VALUES ${v(r.players, (x) => Prisma.sql`(${x.puuid}, ${x.championId}, ${platform}, ${x.riotId}, 1, ${x.win ? 1 : 0}, now())`)}
         ON CONFLICT ("puuid","championId") DO UPDATE SET "games" = "MetaPlayerChampion"."games" + 1, "wins" = "MetaPlayerChampion"."wins" + EXCLUDED."wins", "riotId" = COALESCE(EXCLUDED."riotId", "MetaPlayerChampion"."riotId"), "lastPlayed" = now()`;
@@ -304,4 +332,34 @@ export async function metaSynergies(championId: number, role: string, patch: str
     byRole.set(allyRole, [...(byRole.get(allyRole) ?? []), { allyId: Number(r.key), games: r.games, winrate: pct(r.wins, r.games), score: (r.wins + 10) / (r.games + 20) }]);
   }
   return [...byRole.entries()].map(([allyRole, list]) => ({ role: allyRole, best: list.sort((a, b) => b.score - a.score).slice(0, 3) }));
+}
+
+/**
+ * Moyennes de comparaison pour une partie : le seau le plus précis qui a assez de parties
+ * (champion à ton rang → rôle à ton rang → champion tous rangs → rôle tous rangs), patch courant puis précédent.
+ */
+export async function metaBenchmark(opts: { role: string; championId: number | null; tier: string | null; patch?: string; minGames?: number }) {
+  const min = opts.minGames ?? 30;
+  // Les deux derniers patchs (classée, tous rangs et serveurs) : le plus récent d'abord, le précédent s'il manque de parties.
+  const patches = opts.patch
+    ? [opts.patch]
+    : (await prisma.metaPatch.findMany())
+        .map((p) => p.patch)
+        .filter((k) => { const m = parseMetaKey(k); return m.mode === "RANKED" && m.tier === "ALL" && m.platform === "ALL"; })
+        .sort((a, b) => patchOfKey(b).localeCompare(patchOfKey(a), undefined, { numeric: true }))
+        .slice(0, 2);
+  for (const base of patches) {
+    const tierKey = opts.tier ? bucketKeys(base, opts.tier, "ALL").find((k) => k.includes("~T:")) ?? null : null;
+    const tries: { key: string; championId: number; scope: string }[] = [
+      ...(tierKey && opts.championId ? [{ key: tierKey, championId: opts.championId, scope: "champion_tier" }] : []),
+      ...(tierKey ? [{ key: tierKey, championId: 0, scope: "role_tier" }] : []),
+      ...(opts.championId ? [{ key: base, championId: opts.championId, scope: "champion" }] : []),
+      { key: base, championId: 0, scope: "role" },
+    ];
+    for (const t of tries) {
+      const b = await prisma.metaBenchmark.findUnique({ where: { patch_role_championId: { patch: t.key, role: opts.role, championId: t.championId } } });
+      if (b && b.games >= min) return { ...b, scope: t.scope, base };
+    }
+  }
+  return null;
 }

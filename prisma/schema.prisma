@@ -1079,3 +1079,26 @@ model RankSnapshot {
 
   @@index([identityId, queue, at])
 }
+
+/// Moyennes de performance par seau (patch/mode/rang/serveur), rôle et champion (0 = tous les champions du rôle) :
+/// sommes et sommes des carrés, pour comparer une partie à « ton rang » (moyenne et position estimée).
+model MetaBenchmark {
+  patch      String
+  role       String
+  championId Int
+  games      Int    @default(0)
+  csSum      Float  @default(0)
+  csSq       Float  @default(0)
+  goldSum    Float  @default(0)
+  goldSq     Float  @default(0)
+  dmgSum     Float  @default(0)
+  dmgSq      Float  @default(0)
+  visionSum  Float  @default(0)
+  visionSq   Float  @default(0)
+  kpSum      Float  @default(0)
+  kpSq       Float  @default(0)
+  deathsSum  Float  @default(0)
+  deathsSq   Float  @default(0)
+
+  @@id([patch, role, championId])
+}

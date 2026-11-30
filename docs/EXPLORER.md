@@ -60,6 +60,15 @@ Paliers par centile : S+ 5 %, S 15 %, A 35 %, B 65 %, C 85 %, D.
 - **Suivi des LP** : photo du rang à chaque actualisation où il change ; courbe sur une échelle continue
   (Fer IV 0 PL = 0, 100 par division, Maître et au-dessus = 2 800 + PL), gain ou perte total.
 
+### Toi contre ton rang (comme Blitz)
+
+Sur la page d'une partie : tes sbires, ton or, tes dégâts et ta vision **par minute**, ta participation aux kills et
+tes morts, face à la **moyenne des joueurs de ton rang au même rôle** (même champion s'il y a assez de parties).
+Moyennes collectées par la collecte méta (`MetaBenchmark` : sommes et sommes des carrés par seau). Seau choisi du plus
+précis au plus large : champion à ton rang → rôle à ton rang → champion tous rangs → rôle tous rangs, au moins
+30 parties, patch le plus récent puis le précédent. « Meilleur que ~X % » est une **estimation** (loi normale),
+affichée comme telle ; rien n'est affiché sans assez de parties.
+
 ## Honnêteté des chiffres
 
 - Tout est calculé sur des **parties réelles** ; le nombre de parties accompagne chaque pourcentage, grisé sous 3 parties.

@@ -50,7 +50,25 @@ export type MetaRows = {
   /** kind : spells, skills, core ; « rune@<adversaire> » et « core@<adversaire> » (build contre un champion) ; « ally:<rôle> » (synergie, key = champion allié). */
   choices: { championId: number; role: string; kind: string; key: string; win: boolean }[];
   players: { puuid: string; riotId: string | null; championId: number; win: boolean }[];
+  /** Performance par minute de chaque joueur (classée seulement) : base de la comparaison « toi contre ton rang ». */
+  perf?: PerfRow[];
 };
+
+export type PerfRow = { championId: number; role: string; cs: number; gold: number; dmg: number; vision: number; kp: number; deaths: number };
+
+/** Statistiques par minute d'un joueur (sbires, or, dégâts aux champions, vision), participation aux kills (0..1), morts. */
+export function perfOf(p: { kills: number; deaths: number; assists: number; totalMinionsKilled?: number; neutralMinionsKilled?: number; goldEarned?: number; totalDamageDealtToChampions?: number; visionScore?: number }, teamKills: number, minutes: number) {
+  if (minutes <= 0) return null;
+  const r = (x: number) => Math.round(x * 100) / 100;
+  return {
+    cs: r(((p.totalMinionsKilled ?? 0) + (p.neutralMinionsKilled ?? 0)) / minutes),
+    gold: r((p.goldEarned ?? 0) / minutes),
+    dmg: r((p.totalDamageDealtToChampions ?? 0) / minutes),
+    vision: r((p.visionScore ?? 0) / minutes),
+    kp: teamKills > 0 ? r((p.kills + p.assists) / teamKills) : 0,
+    deaths: p.deaths,
+  };
+}
 
 /** Page de runes complète, sous forme de clé : « principal|secondaire|6 runes|3 fragments ». */
 export function runePageKey(perks: NonNullable<RiotMatch["info"]["participants"][number]["perks"]>) {
@@ -94,6 +112,11 @@ export function metaRows(m: RiotMatch, mode: MetaMode = "RANKED"): MetaRows | nu
         if (key) rows.choices.push({ ...base, kind: `rune@${opp.championId}`, key });
       }
       for (const a of ps) if (a !== p && a.teamId === p.teamId && a.championId) rows.choices.push({ ...base, kind: `ally:${a.teamPosition}`, key: String(a.championId) });
+    }
+    if (ranked) {
+      const teamKills = ps.filter((o) => o.teamId === p.teamId).reduce((a, o) => a + o.kills, 0);
+      const pf = perfOf(p, teamKills, durationSec / 60);
+      if (pf) (rows.perf ??= []).push({ championId: p.championId!, role, ...pf });
     }
     if (ranked && p.puuid) rows.players.push({ puuid: p.puuid, riotId: p.riotIdGameName && p.riotIdTagline ? `${p.riotIdGameName}#${p.riotIdTagline}` : null, championId: p.championId!, win });
   }
@@ -179,4 +202,48 @@ export function tierList(stats: { championId: number; role: string; games: numbe
     r.tier = q < 0.05 ? "S+" : q < 0.15 ? "S" : q < 0.35 ? "A" : q < 0.65 ? "B" : q < 0.85 ? "C" : "D";
   });
   return rows;
+}
+
+// ───────────────────── comparaison « toi contre ton rang » ─────────────────────
+
+export const BENCH_STATS = ["cs", "gold", "dmg", "vision", "kp", "deaths"] as const;
+export type BenchStat = (typeof BENCH_STATS)[number];
+export type BenchRow = { games: number } & Record<`${BenchStat}Sum` | `${BenchStat}Sq`, number>;
+
+const BENCH_LABEL: Record<BenchStat, { label: string; unit: string; lowerIsBetter?: boolean; pct?: boolean }> = {
+  cs: { label: "Sbires par minute", unit: "/min" },
+  gold: { label: "Or par minute", unit: "/min" },
+  dmg: { label: "Dégâts aux champions par minute", unit: "/min" },
+  vision: { label: "Score de vision par minute", unit: "/min" },
+  kp: { label: "Participation aux kills", unit: "", pct: true },
+  deaths: { label: "Morts", unit: "", lowerIsBetter: true },
+};
+
+/** Fonction de répartition de la loi normale (approximation d'Abramowitz-Stegun, erreur < 1e-4). */
+function normCdf(z: number) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp((-z * z) / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+export type BenchComparison = { stat: BenchStat; label: string; me: number; avg: number; better: boolean; /** part des joueurs du seau que tu dépasses (estimée), 0..100 */ beats: number | null; display: { me: string; avg: string } };
+
+/**
+ * Ta partie contre la moyenne d'un seau (rang, rôle, champion). `beats` = part estimée des joueurs que tu dépasses,
+ * avec une loi normale (moyenne et écart-type du seau) : ESTIMATION, affichée comme telle. Rien sous `minGames`.
+ */
+export function compareToBench(me: Record<BenchStat, number>, b: BenchRow | null, minGames = 30): BenchComparison[] {
+  if (!b || b.games < minGames) return [];
+  const fmt = (st: BenchStat, v: number) => (BENCH_LABEL[st].pct ? `${Math.round(v * 100)} %` : st === "deaths" ? v.toFixed(1).replace(".", ",") : st === "gold" || st === "dmg" ? String(Math.round(v)) : v.toFixed(1).replace(".", ","));
+  return BENCH_STATS.map((st) => {
+    const avg = b[`${st}Sum`] / b.games;
+    const raw = Math.sqrt(Math.max(0, b[`${st}Sq`] / b.games - avg * avg));
+    const sd = raw > 1e-4 * Math.max(1, Math.abs(avg)) ? raw : 0; // erreurs d'arrondi des sommes : pas de dispersion réelle
+    const v = me[st];
+    const lower = !!BENCH_LABEL[st].lowerIsBetter;
+    const z = sd > 1e-9 ? (v - avg) / sd : 0;
+    const beats = sd > 1e-9 ? Math.round(100 * (lower ? 1 - normCdf(z) : normCdf(z))) : null;
+    return { stat: st, label: BENCH_LABEL[st].label, me: v, avg: Math.round(avg * 100) / 100, better: lower ? v <= avg : v >= avg, beats, display: { me: fmt(st, v), avg: fmt(st, avg) } };
+  });
 }

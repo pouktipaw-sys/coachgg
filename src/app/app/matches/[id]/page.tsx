@@ -16,6 +16,10 @@ import type { ComponentResult, Factor, ScoreResult } from "@/lib/scoring/engine"
 import { formatMs } from "@/lib/annotations/coaching";
 import { voteBoard } from "@/server/peerVotes";
 import { PeerVotePanel, type VoteBoard } from "@/components/votes/PeerVotePanel";
+import { BenchPanel } from "@/components/explore/BenchPanel";
+import { metaBenchmark } from "@/server/meta";
+import { compareToBench, perfOf } from "@/lib/riot/meta";
+import { ddChampions, findChampion } from "@/server/riot/ddragon";
 
 export const metadata = { title: "Rapport de match" };
 
@@ -55,6 +59,20 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
   const advice = score
     ? statAdvice({ components, overall: score.overall } as ScoreResult, (profile?.explanationLevel ?? "INTERMEDIATE") as Level)
     : [];
+  // Comparaison avec ton rang (moyennes collectées par CoachGG), seulement pour une partie classée Riot avec statistiques.
+  const bench = await (async () => {
+    if (!me?.statistics || !me.role || !match.durationSec) return null;
+    const st = me.statistics;
+    const teamKills = match.participants.filter((p) => p.teamSide === me.teamSide).reduce((a, p) => a + (p.statistics?.kills ?? 0), 0);
+    const perf = perfOf({ kills: st.kills, deaths: st.deaths, assists: st.assists, totalMinionsKilled: st.creepScore ?? 0, goldEarned: st.goldEarned ?? 0, totalDamageDealtToChampions: st.damageToChampions ?? 0, visionScore: st.visionScore ?? 0 }, teamKills, match.durationSec / 60);
+    if (!perf) return null;
+    const champ = await ddChampions().then((l) => findChampion(l, me.championName)).catch(() => undefined);
+    const snap = await prisma.rankSnapshot.findFirst({ where: { identity: { userId: user.id }, queue: "RANKED_SOLO_5x5" }, orderBy: { at: "desc" }, select: { tier: true } }).catch(() => null);
+    const b = await metaBenchmark({ role: me.role, championId: champ ? Number(champ.key) : null, tier: snap?.tier ?? null }).catch(() => null);
+    if (!b) return null;
+    const rows = compareToBench(perf, b);
+    return rows.length ? { rows, games: b.games, scope: b.scope, tier: snap?.tier ?? null, patch: b.base } : null;
+  })();
   const sides = [100, 200].map((s) => ({ side: s, players: match.participants.filter((p) => p.teamSide === s) })).filter((x) => x.players.length);
 
   return (
@@ -139,6 +157,8 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
           </section>
         </div>
       )}
+
+      {bench && <BenchPanel {...bench} />}
 
       {me && (
         <div className="grid gap-4 lg:grid-cols-2">
