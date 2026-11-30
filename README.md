@@ -43,6 +43,15 @@ Voir [docs/ROADMAP.md](docs/ROADMAP.md) pour l'avancement par phase.
 
 ---
 
+## Lancement en un clic
+
+- **Windows** : double-clique **`CoachGG.bat`**. Pour avoir une icône sur le Bureau, double-clique une fois **`Creer raccourci bureau.bat`**.
+- **macOS** : double-clique **`coachgg.command`** (Linux : `./coachgg.command`).
+
+Le lanceur (`scripts/start.mjs`) crée `.env` s'il manque, installe les dépendances si besoin, met à jour la base,
+démarre le serveur web et le worker, puis ouvre le navigateur. Si CoachGG tourne déjà, il ouvre juste la page.
+Garde la fenêtre ouverte ; ferme-la pour arrêter. PostgreSQL doit être démarré.
+
 ## Démarrage rapide
 
 Prérequis : **Node.js ≥ 22.12**, **PostgreSQL ≥ 14**, **FFmpeg** (avec `ffprobe`) dans le `PATH`, **Python ≥ 3.10** pour l'analyse assistée (facultatif).
