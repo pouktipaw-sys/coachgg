@@ -32,7 +32,7 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
     <div>
       <PageHeader eyebrow="Performance"
         title="Coach"
-        subtitle="Questions sur vos parties, réponses citant vos matchs, clips et objectifs."
+        subtitle="Ton coach : tes parties, tes champions, les matchups et le dernier patch — chaque fait cité."
         actions={<Link href="/app/coach" className="btn-ghost">Nouvelle conversation</Link>}
       />
       {!llm && (
@@ -65,7 +65,7 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
       </div>
       <p className="mt-4 text-xs text-muted">
         Le coach n&apos;utilise que ce que vous pouvez déjà voir : vos matchs, les moments validés de vos vidéos et de celles partagées avec vous, vos objectifs,
-        et les rapports de vos groupes. Il ne connaît pas vos communications vocales et ne garantit aucun résultat.
+        les rapports de vos groupes, et les données publiques du jeu (fiches officielles, statistiques méta, changements de patch). Il ne connaît pas vos communications vocales et ne garantit aucun résultat.
       </p>
     </div>
   );

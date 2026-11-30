@@ -22,8 +22,8 @@ export type CoachMessageDTO = {
   createdAt: string;
 };
 
-const KIND_ICON: Record<string, string> = { match: "▤", moment: "▶", goal: "◇", trend: "↗", team_match: "◎", profile: "☺" };
-const STARTERS = ["Pourquoi cette note ?", "Quelles erreurs de placement ?", "Quelle meilleure action ?", "Pourquoi cette trajectoire ?", "Que travailler ensuite ?", "Que doit améliorer notre groupe ?"];
+const KIND_ICON: Record<string, string> = { match: "▤", moment: "▶", goal: "◇", trend: "↗", team_match: "◎", profile: "☺", pool: "★", champion: "⚔", meta: "▦", patch: "✦" };
+const STARTERS = ["Que travailler ensuite ?", "Pourquoi cette note ?", "Qu'est-ce qui change au dernier patch ?", "Quelles erreurs de placement ?", "Quel est mon meilleur champion ?", "Que doit améliorer notre groupe ?"];
 
 export function CoachChat({ threadId, initial, llm }: { threadId: string | null; initial: CoachMessageDTO[]; llm: boolean }) {
   const router = useRouter();
@@ -76,10 +76,11 @@ export function CoachChat({ threadId, initial, llm }: { threadId: string | null;
       <div className="flex-1 space-y-4" aria-live="polite" data-testid="coach-messages">
         {messages.length === 0 && (
           <div className="rounded-xl border border-dashed border-line p-6 text-sm">
-            <p className="font-medium">Posez une question sur vos parties.</p>
+            <p className="font-medium">Pose une question sur tes parties… ou sur le jeu.</p>
             <p className="mt-1 text-muted">
-              Le coach répond uniquement à partir de vos données autorisées (matchs, moments vidéo validés, objectifs, groupes) et cite ses sources.
-              {llm ? "" : " Mode sans IA : réponses par règles aux questions ci-dessous."}
+              Le coach s&apos;appuie sur tes données (matchs, moments vidéo validés, objectifs, groupes) et sur les données à jour du jeu
+              (fiche officielle des champions, builds méta, matchups, dernier patch). Chaque fait est cité.
+              {llm ? "" : " Mode sans IA : réponses par règles aux questions ci-dessous et aux questions sur un champion (« Comment jouer Ahri contre Zed ? », « Quel build sur Jinx ? »)."}
             </p>
           </div>
         )}
@@ -100,7 +101,7 @@ export function CoachChat({ threadId, initial, llm }: { threadId: string | null;
         </div>
         {error && <p role="alert" className="text-sm text-loss">{error}</p>}
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
-          <input className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ex. Pourquoi ma note a baissé ?" maxLength={1000} aria-label="Question au coach" data-testid="coach-input" />
+          <input className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ex. Comment jouer Ahri contre Zed ? Pourquoi ma note a baissé ?" maxLength={1000} aria-label="Question au coach" data-testid="coach-input" />
           <button className="btn-primary" disabled={busy || input.trim().length < 2}>Envoyer</button>
         </form>
       </div>

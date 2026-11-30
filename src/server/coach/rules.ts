@@ -135,7 +135,7 @@ export function answerWithRules(question: string, ctx: CoachContext): CoachAnswe
     }
     default:
       return {
-        answer: "En mode sans IA, je réponds à des questions précises sur vos données : votre note, vos erreurs de placement analysées, les alternatives proposées, les trajectoires annotées, vos priorités, ou votre groupe.",
+        answer: "En mode sans IA, je réponds à des questions précises : votre note, vos erreurs de placement analysées, les alternatives proposées, les trajectoires annotées, vos priorités, votre groupe, ou un champion (« Comment jouer Ahri contre Zed ? », « Quel build sur Jinx ? », « Qu'est-ce qui change au dernier patch ? »).",
         citations: [],
         missingInformation: ["Question non reconnue par le mode sans IA (le mode IA n'est pas configuré ou a échoué)."],
         followUps: FOLLOW_UPS.slice(0, 4),

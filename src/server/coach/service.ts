@@ -6,7 +6,9 @@ import { HttpError, notFound } from "../errors";
 import { teamMembership } from "../permissions";
 import { rateLimit } from "../rateLimit";
 import { allSources, buildCoachContext } from "./context";
-import { answerWithRules, type CoachAnswer } from "./rules";
+import { answerWithRules, detectIntent, type CoachAnswer } from "./rules";
+import { answerWithKnowledgeRules } from "./rulesKnowledge";
+import type { Source } from "./context";
 import { answerWithLlm, CoachLlmError, llmConfigured, validateCitations, type HistoryTurn, type LlmUsage } from "./llm";
 import type Anthropic from "@anthropic-ai/sdk";
 
@@ -51,7 +53,18 @@ export async function ask(userId: string, threadId: string, raw: unknown, opts: 
 
   const t0 = Date.now();
   const ctx = await buildCoachContext(userId, { teamId });
-  const sources = allSources(ctx);
+  const sources: Source[] = allSources(ctx);
+  // Mode sans IA : questions de jeu (champion, build, matchup, patch) avant les règles sur les données du joueur.
+  const rulesAnswer = async () => {
+    if (detectIntent(content) === "unknown") {
+      const k = await answerWithKnowledgeRules(content, userId).catch(() => null);
+      if (k) {
+        sources.push(...k.sources.filter((x) => !sources.some((y) => y.id === x.id)));
+        return k.answer;
+      }
+    }
+    return answerWithRules(content, ctx);
+  };
   let answer: CoachAnswer;
   let mode: "llm" | "rules" | "llm_fallback_rules" = "rules";
   let usage: LlmUsage | null = null;
@@ -61,20 +74,21 @@ export async function ask(userId: string, threadId: string, raw: unknown, opts: 
   if (llmConfigured() || opts.client) {
     try {
       const history: HistoryTurn[] = previous.map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
-      const r = await answerWithLlm(content, sources, history, opts.client);
+      const r = await answerWithLlm(content, sources, history, { client: opts.client, userId });
       answer = r.answer;
+      sources.push(...r.toolSources);
       usage = r.usage;
       mode = "llm";
     } catch (e) {
       const err = e instanceof CoachLlmError ? e : new CoachLlmError("unavailable", "Erreur de l'IA.");
       usage = (e as { usage?: LlmUsage }).usage ?? null;
       console.error("[coach] repli sur le mode règles :", err.kind);
-      answer = answerWithRules(content, ctx);
+      answer = await rulesAnswer();
       mode = "llm_fallback_rules";
       warnings.push(`${err.message} Réponse produite par le mode sans IA.`);
     }
   } else {
-    answer = answerWithRules(content, ctx);
+    answer = await rulesAnswer();
   }
 
   const { valid, invalid } = validateCitations(answer.citations, sources);
