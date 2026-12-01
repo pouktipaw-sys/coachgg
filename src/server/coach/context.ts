@@ -51,6 +51,7 @@ export type CoachContext = {
   }[];
   goals: { source: Source; title: string; status: string }[];
   pool?: Source | null;
+  notebook?: Source | null;
   trend: { source: Source; items: { key: ComponentKey; label: string; recent: number; previous: number | null; delta: number | null; n: number }[] } | null;
   teams: { source: Source; teamName: string; mvpText: string; problem: string | null; goal: string | null; sequenceLink: string | null }[];
 };
@@ -231,8 +232,15 @@ export async function buildCoachContext(userId: string, opts: { teamId?: string 
   const games = await userGames([userId]);
   const pool = games.length ? poolSource(games) : null;
 
+  // ── Carnet de matchups (notes personnelles) ──
+  const notes = await prisma.matchupNote.findMany({ where: { userId }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 30 });
+  const notebook: Source | null = notes.length
+    ? { id: "notebook", kind: "pool", title: "Ton carnet de matchups", link: "/app/notebook", text: notes.map((n) => `${n.champion === "ANY" ? "Quel que soit le champion" : n.champion}${n.opponent ? ` contre ${n.opponent}` : " (général)"} : ${n.text.replace(/\s+/g, " ").slice(0, 300)}`).join("\n") }
+    : null;
+
   return {
     pool,
+    notebook,
     profile: { level: profile.explanationLevel, density: profile.explanationDensity, primaryRole: profile.primaryRole, goal: profile.progressGoal, source: profileSource },
     matches,
     moments,
@@ -243,7 +251,7 @@ export async function buildCoachContext(userId: string, opts: { teamId?: string 
 }
 
 export function allSources(ctx: CoachContext): Source[] {
-  return [ctx.profile.source, ...(ctx.pool ? [ctx.pool] : []), ...(ctx.trend ? [ctx.trend.source] : []), ...ctx.matches.map((m) => m.source), ...ctx.moments.map((m) => m.source), ...ctx.goals.map((g) => g.source), ...ctx.teams.map((t) => t.source)];
+  return [ctx.profile.source, ...(ctx.pool ? [ctx.pool] : []), ...(ctx.notebook ? [ctx.notebook] : []), ...(ctx.trend ? [ctx.trend.source] : []), ...ctx.matches.map((m) => m.source), ...ctx.moments.map((m) => m.source), ...ctx.goals.map((g) => g.source), ...ctx.teams.map((t) => t.source)];
 }
 
 /** Bloc de données transmis au modèle (texte stable et délimité). */

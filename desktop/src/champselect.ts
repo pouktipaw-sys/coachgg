@@ -6,11 +6,14 @@ import type { AgentConfig } from "./config";
 import { type Lcu, orderSpells, readChampSelect } from "./lcu";
 
 type Advice = Awaited<ReturnType<CoachApi["draftAdvice"]>>["advice"];
+type Notes = Awaited<ReturnType<CoachApi["matchupNotes"]>>["notes"];
 
 export class ChampSelectAssistant {
   status: "client_closed" | "idle" | "in_champ_select" = "client_closed";
   message = "";
   advice: Advice = null;
+  notes: Notes = [];
+  private notesKey = "";
   private applied: number | null = null; // champion pour lequel l'import a déjà été fait dans cette sélection
   private adviceKey = "";
   private adviceAt = 0;
@@ -23,7 +26,7 @@ export class ChampSelectAssistant {
   ) {}
 
   snapshot() {
-    return { status: this.status, message: this.message, advice: this.advice };
+    return { status: this.status, message: this.message, advice: this.advice, notes: this.notes };
   }
 
   async tick() {
@@ -47,6 +50,8 @@ export class ChampSelectAssistant {
       this.applied = null;
       this.advice = null;
       this.adviceKey = "";
+      this.notes = [];
+      this.notesKey = "";
       return;
     }
     this.status = "in_champ_select";
@@ -61,6 +66,18 @@ export class ChampSelectAssistant {
       this.adviceKey = key;
       this.adviceAt = Date.now();
       this.advice = (await this.api.draftAdvice(info.role, info.enemyLaner, info.taken).catch(() => ({ advice: null }))).advice;
+    }
+    // Carnet de matchups : dès que mon champion ou celui de mon adversaire de voie est connu.
+    const nk = `${info.championId}|${info.enemyLaner}`;
+    if (nk !== this.notesKey && (info.championId || info.enemyLaner)) {
+      this.notesKey = nk;
+      const before = this.notes.length;
+      try {
+        this.notes = (await this.api.matchupNotes(info.championId || null, info.enemyLaner)).notes;
+      } catch {
+        this.notes = [];
+      }
+      if (this.notes.some((n) => n.kind === "matchup") && before !== this.notes.length) this.log(`carnet : ${this.notes.length} note(s) pour ce matchup`);
     }
     if (!info.locked) {
       this.message = info.championId ? "Champion survolé : les runes seront importées quand tu le verrouilles." : "Choisis ton champion.";

@@ -49,6 +49,16 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
       ],
     },
     {
+      title: "Compétitif",
+      items: [
+        { href: "/app/scouting", label: "Scouting", icon: "target" },
+        { href: "/app/notebook", label: "Carnet de matchups", icon: "book" },
+        { href: "/app/benchmark", label: "Comparaison haut niveau", icon: "progress" },
+        { href: "/app/scrims", label: "Scrims & draft", icon: "trophy" },
+        { href: "/app/overlay", label: "Overlay stream", icon: "play" },
+      ],
+    },
+    {
       title: "Social",
       items: [
         { href: "/app/community", label: "Communauté", icon: "community" },

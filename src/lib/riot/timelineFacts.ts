@@ -12,7 +12,7 @@ export const COMPACT_VERSION = 2;
 export type CompactTimeline = {
   v: 1 | 2;
   participants: { pid: number; puuid: string; teamId: number; champion: string; role?: string | null }[];
-  frames: { t: number; pos: Record<string, Pos>; gold: Record<string, number>; level?: Record<string, number>; cur?: Record<string, number>; cs?: Record<string, number> }[];
+  frames: { t: number; pos: Record<string, Pos>; gold: Record<string, number>; level?: Record<string, number>; cur?: Record<string, number>; cs?: Record<string, number>; xp?: Record<string, number> }[];
   kills: { t: number; pos: Pos; killer: number; victim: number; assists: number[] }[];
   objectives: { t: number; kind: "DRAGON" | "BARON" | "HERALD" | "GRUBS" | "ATAKHAN" | "TOWER" | "INHIBITOR" | "OTHER"; team: number }[];
   wards: { t: number; pid: number }[];
@@ -35,7 +35,7 @@ type RawEvent = {
 };
 type RawTimeline = {
   metadata: { participants: string[] };
-  info: { frames: { timestamp: number; events: RawEvent[]; participantFrames?: Record<string, { position?: Pos; totalGold?: number; level?: number; currentGold?: number; minionsKilled?: number; jungleMinionsKilled?: number }> }[] };
+  info: { frames: { timestamp: number; events: RawEvent[]; participantFrames?: Record<string, { position?: Pos; totalGold?: number; level?: number; currentGold?: number; minionsKilled?: number; jungleMinionsKilled?: number; xp?: number }> }[] };
 };
 
 const MONSTERS: Record<string, CompactTimeline["objectives"][number]["kind"]> = {
@@ -56,14 +56,16 @@ export function compactTimeline(t: RawTimeline, players: { puuid: string; teamId
     const level: Record<string, number> = {};
     const cur: Record<string, number> = {};
     const cs: Record<string, number> = {};
+    const xp: Record<string, number> = {};
     for (const [pid, pf] of Object.entries(f.participantFrames ?? {})) {
       if (pf.position) pos[pid] = { x: pf.position.x, y: pf.position.y };
       if (pf.totalGold != null) gold[pid] = pf.totalGold;
       if (pf.level != null) level[pid] = pf.level;
       if (pf.currentGold != null) cur[pid] = pf.currentGold;
       if (pf.minionsKilled != null || pf.jungleMinionsKilled != null) cs[pid] = (pf.minionsKilled ?? 0) + (pf.jungleMinionsKilled ?? 0);
+      if (pf.xp != null) xp[pid] = pf.xp;
     }
-    out.frames.push({ t: f.timestamp, pos, gold, level, cur, cs });
+    out.frames.push({ t: f.timestamp, pos, gold, level, cur, cs, ...(Object.keys(xp).length ? { xp } : {}) });
     for (const e of f.events) {
       if (e.type === "CHAMPION_KILL" && e.position && e.victimId)
         out.kills.push({ t: e.timestamp, pos: e.position, killer: e.killerId ?? 0, victim: e.victimId, assists: e.assistingParticipantIds ?? [] });

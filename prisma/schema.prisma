@@ -61,6 +61,9 @@ model User {
   communityReports CommunityReport[]
   friendRequestsSent Friendship[] @relation("FriendRequester")
   friendRequestsRecv Friendship[] @relation("FriendAddressee")
+  scoutReports    ScoutReport[]
+  matchupNotes    MatchupNote[]
+  streamOverlay   StreamOverlay?
 }
 
 // ─────────────────────────── Coach conversationnel ───────────────────────────
@@ -671,6 +674,9 @@ model Team {
   reports     TeamMatchReport[]
   shares      SharePermission[]
   goals       Goal[]
+  scrims      Scrim[]
+  draftPlans  DraftPlan[]
+  scoutReports ScoutReport[]
 }
 
 model TeamMembership {
@@ -1078,4 +1084,103 @@ model RankSnapshot {
   at         DateTime     @default(now())
 
   @@index([identityId, queue, at])
+}
+
+// ───────────────────────────── Outils compétitifs ─────────────────────────────
+
+// Rapport de scouting d'une équipe adverse (Riot ID publics) : calculé une fois, consultable ensuite.
+model ScoutReport {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId    String? // partagé avec un groupe (facultatif)
+  team      Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  name      String
+  platform  String
+  riotIds   String[]
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([teamId])
+}
+
+// Carnet de matchups : note personnelle par champion et adversaire (opponent "" = note générale sur le champion).
+model MatchupNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  champion  String // identifiant Data Dragon (ex. « Ahri »)
+  opponent  String   @default("")
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, champion, opponent])
+}
+
+// Scrim d'un groupe : résultat, draft, objectifs.
+model Scrim {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdById String?
+  opponent    String
+  playedAt    DateTime
+  side        String // BLUE | RED
+  result      String // WIN | LOSS
+  ourPicks    String[] // identifiants Data Dragon, dans l'ordre haut, jungle, milieu, tireur, soutien
+  ourBans     String[]
+  theirPicks  String[]
+  theirBans   String[]
+  stats       Json // { durationMin, kills, deaths, firstBlood, firstTower, firstDragon, dragons, oppDragons, barons, heralds, grubs, towers, oppTowers }
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([teamId, playedAt])
+}
+
+// Draft préparée par un groupe (planificateur).
+model DraftPlan {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdById String?
+  name        String
+  side        String // BLUE | RED
+  picks       String[] // 5 emplacements (haut → soutien), "" si vide
+  bans        String[]
+  enemyBans   String[]
+  notes       String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@index([teamId])
+}
+
+// Overlay OBS : page publique (jeton secret) qui affiche rang et bilan du jour.
+model StreamOverlay {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  options   Json? // { theme, show: [...] }
+  createdAt DateTime @default(now())
+}
+
+// Repères de phase de voie (parties collectées) : sommes à 5, 10, 15 et 20 min, par champion et rôle.
+// Moyennes = somme / parties. Écarts = joueur − adversaire direct.
+model MetaLaneStat {
+  patch      String
+  championId Int
+  role       String
+  minute     Int
+  games      Int @default(0)
+  gold       Int @default(0)
+  cs         Int @default(0)
+  xp         Int @default(0)
+  goldDiff   Int @default(0)
+  csDiff     Int @default(0)
+  xpDiff     Int @default(0)
+
+  @@id([patch, championId, role, minute])
 }

@@ -89,6 +89,12 @@ export class CoachApi {
     );
   }
 
+  /** Carnet de matchups : notes pour mon champion et/ou mon adversaire de voie (identifiants numériques Riot). */
+  matchupNotes(championId: number | null, opponentId: number | null) {
+    const q = [championId ? `champion=${championId}` : "", opponentId ? `opponent=${opponentId}` : ""].filter(Boolean).join("&");
+    return this.call<{ notes: { id: string; kind: "matchup" | "champion" | "opponent"; champion: string; opponent: string; championName: string; opponentName: string; text: string }[] }>(`/api/notebook/lookup?${q}`);
+  }
+
   /** Partie en cours du compte Riot principal (écran de chargement). */
   liveGame() {
     return this.call<{ account: { gameName: string; tagLine: string }; game: null | { mode: string; teams: { teamId: number; bans: string[]; players: { riotId: string | null; isMe: boolean; champion: string; spells: { name: string }[]; rank: { tier: string; division: string; lp: number; wins: number; losses: number } | null; winrate: number | null; mastery: { level: number; points: number } | null }[] }[] } }>("/api/live");
