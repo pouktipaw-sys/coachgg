@@ -71,7 +71,13 @@ export async function ask(userId: string, threadId: string, raw: unknown, opts: 
   const warnings: string[] = [];
   if (thread.teamId && !teamId) warnings.push("Vous n'êtes plus membre du groupe lié à cette conversation : ses données ne sont plus utilisées.");
 
-  if (llmConfigured() || opts.client) {
+  // Plafond mensuel de dépense IA par joueur : au-delà, réponses du mode sans IA jusqu'au mois suivant.
+  const budget = await monthlyBudget(userId);
+  if ((llmConfigured() || opts.client) && budget.exceeded) {
+    answer = await rulesAnswer();
+    mode = "llm_fallback_rules";
+    warnings.push(`Budget IA du mois atteint (${(budget.spentMicros / 1e6).toFixed(2)} $ sur ${(budget.limitMicros! / 1e6).toFixed(2)} $) : réponse du mode sans IA jusqu'au 1er du mois prochain.`);
+  } else if (llmConfigured() || opts.client) {
     try {
       const history: HistoryTurn[] = previous.map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
       const r = await answerWithLlm(content, sources, history, { client: opts.client, userId });
@@ -120,6 +126,23 @@ export async function ask(userId: string, threadId: string, raw: unknown, opts: 
     data: { updatedAt: new Date(), ...(previous.length === 0 ? { title: content.slice(0, 80) } : {}) },
   });
   return msg;
+}
+
+/** Limite mensuelle par joueur, en dollars (COACH_MONTHLY_BUDGET_USD ; 0 ou vide = illimité). */
+export function coachBudgetMicros(): number | null {
+  const v = Number(process.env.COACH_MONTHLY_BUDGET_USD ?? "");
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 1e6) : null;
+}
+
+/** Dépense IA du joueur depuis le 1er du mois (UTC), comparée à la limite. */
+export async function monthlyBudget(userId: string, now = new Date()) {
+  const limitMicros = coachBudgetMicros();
+  const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const agg = limitMicros
+    ? await prisma.coachMessage.aggregate({ where: { role: "assistant", createdAt: { gte: since }, thread: { userId } }, _sum: { costMicros: true } })
+    : null;
+  const spentMicros = agg?._sum.costMicros ?? 0;
+  return { limitMicros, spentMicros, exceeded: limitMicros != null && spentMicros >= limitMicros };
 }
 
 export async function reportMessage(userId: string, messageId: string, comment?: string) {

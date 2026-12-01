@@ -185,6 +185,29 @@ describe("conversation avec le coach", () => {
     expect(m2.warning).toMatch(/indisponible/);
   });
 
+  it("budget mensuel atteint : plus d'appel à l'IA, mode sans IA signalé ; illimité sans réglage", async () => {
+    const ana = await makeUser("Ana");
+    await createManualMatch(ana.id, match());
+    const { client, calls } = fakeClaude(() => ({ json: messageJson({ answer: "Réponse IA.", citations: [], missingInformation: [], followUps: [] }) }));
+    const t = await createThread(ana.id, {});
+    process.env.COACH_MONTHLY_BUDGET_USD = "0.02"; // 1 réponse coûte 0,01 $ (800×4 + 300×20 + 4000×0,2 micro-dollars)
+    try {
+      expect((await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+      expect((await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+      const capped = await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client });
+      expect(capped.mode).toBe("llm_fallback_rules");
+      expect(capped.warning).toMatch(/Budget IA du mois atteint \(0,02|0\.02/);
+      expect(calls).toHaveLength(2);
+      // Un autre joueur n'est pas concerné
+      const bob = await makeUser("Bob");
+      const tb = await createThread(bob.id, {});
+      expect((await ask(bob.id, tb.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+    } finally {
+      delete process.env.COACH_MONTHLY_BUDGET_USD;
+    }
+    expect((await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+  });
+
   it("n'utilise plus les données d'un groupe quitté", async () => {
     const ana = await makeUser("Ana");
     const bob = await makeUser("Bob");

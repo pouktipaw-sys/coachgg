@@ -3,7 +3,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { CoachChat, type CoachMessageDTO } from "@/components/coach/CoachChat";
 import { IntegrationNotice, PageHeader } from "@/components/ui";
 import { requirePageUser } from "@/server/auth/page";
-import { getThread, listThreads } from "@/server/coach/service";
+import { getThread, listThreads, monthlyBudget } from "@/server/coach/service";
 import { llmConfigured, COACH_MODEL } from "@/server/coach/llm";
 import { HttpError } from "@/server/errors";
 
@@ -28,6 +28,7 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
     }
   }
   const llm = llmConfigured();
+  const budget = llm ? await monthlyBudget(user.id) : null;
   return (
     <div>
       <PageHeader eyebrow="Performance"
@@ -43,6 +44,13 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
             contraintes (données autorisées uniquement, citations vérifiées, information manquante signalée).
           </IntegrationNotice>
         </div>
+      )}
+      {budget?.limitMicros != null && (
+        <p className={`mb-4 text-xs ${budget.exceeded ? "text-warn" : "text-muted"}`} data-testid="coach-budget">
+          {budget.exceeded
+            ? `Budget IA du mois atteint : le coach répond en mode sans IA jusqu'au 1er du mois prochain.`
+            : `Budget IA du mois : ${(budget.spentMicros / 1e6).toFixed(2)} $ utilisés sur ${(budget.limitMicros / 1e6).toFixed(2)} $.`}
+        </p>
       )}
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <aside className="space-y-1 text-sm" aria-label="Conversations">
