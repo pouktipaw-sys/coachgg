@@ -1,7 +1,7 @@
 // Lanceur en un clic (CoachGG.bat sous Windows, coachgg.command / coachgg.sh sous macOS / Linux) :
 //  1. crée .env à partir de .env.example s'il manque ;
 //  2. installe les dépendances si besoin (première fois, ou package-lock.json modifié par une mise à jour) ;
-//  3. applique les migrations de la base de données ;
+//  3. applique les migrations de la base de données, puis la sauvegarde (une fois par jour, ./backups) ;
 //  4. démarre le serveur web et le worker (scripts/dev.mjs) ;
 //  5. ouvre le navigateur dès que le site répond.
 // Si CoachGG tourne déjà, il ouvre simplement le navigateur.
@@ -82,6 +82,17 @@ if (run(process.execPath, [prisma, "migrate", "deploy"]) !== 0)
       "  • Vérifie que PostgreSQL est démarré (Windows : Services → postgresql, ou relance-le).\n" +
       "  • Vérifie DATABASE_URL dans le fichier .env (utilisateur, mot de passe, nom de la base).",
   );
+
+// ── 3 bis. Sauvegarde de la base (une par jour au plus, 14 jours gardés dans ./backups) ──
+try {
+  const { loadDotEnv, runBackup } = await import("./backup.mjs");
+  loadDotEnv();
+  const b = runBackup({ ifOlderThanHours: 20, quiet: true });
+  if (b.ok && !b.skipped) say(`Sauvegarde de la base : ${path.basename(b.file)} (dossier backups).`);
+  else if (!b.ok) say(`Sauvegarde automatique impossible (${b.reason}). Le site démarre quand même.`);
+} catch {
+  /* la sauvegarde ne doit jamais empêcher le démarrage */
+}
 
 // ── 4. Serveur web + worker ──
 say("Démarrage de CoachGG… (garde cette fenêtre ouverte ; ferme-la pour arrêter)");

@@ -7,7 +7,10 @@ Toutes les variables sont lues côté serveur. Copiez `.env.example` en `.env`. 
 | `DATABASE_URL` | — | PostgreSQL (lu par `prisma.config.ts` et `src/server/db.ts`). |
 | `DATABASE_POOL_MAX` | 10 | Connexions max. du pool (adaptateur pg). |
 | `APP_URL` | `http://localhost:3000` | Origine publique (contrôle CSRF, liens). |
-| `STORAGE_DIR` | `./storage` | Stockage privé des vidéos (driver disque). |
+| `STORAGE_DIR` | `./storage` | Stockage privé des vidéos (disque ; cache si un stockage externe est configuré). |
+| `STORAGE_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | vide | Stockage externe compatible S3 des vidéos (voir docs/DEPLOY.md). |
+| `STORAGE_CACHE_DAYS` | `2` | Jours de conservation sur le disque des vidéos déjà copiées dans le stockage externe. |
+| `BACKUP_KEEP_DAYS` / `BACKUP_REMOTE_KEEP_DAYS` | `14` / `30` | Sauvegardes de la base gardées sur le serveur (ou le PC) / dans le stockage externe. |
 | `MAX_UPLOAD_BYTES` | 4 Go | Taille max d'un fichier. |
 | `USER_STORAGE_QUOTA_BYTES` | 20 Go | Quota par utilisateur. |
 | `MAX_VIDEO_DURATION_SEC` | 10800 | Durée max acceptée. |
