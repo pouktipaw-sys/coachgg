@@ -1,0 +1,39 @@
+# Mise en ligne gratuite sur Render (sans PC) : https://render.com → New → Blueprint → ce dépôt.
+# Un seul service (site + tâches de fond dans le même conteneur) et une base Postgres gratuite.
+# Limites du plan gratuit : le site s'endort après 15 min sans visite (réveil ~1 min), pas de disque permanent
+# (les vidéos envoyées sont perdues au redémarrage), base gratuite supprimée après 30 jours.
+databases:
+  - name: coachgg-db
+    plan: free
+    databaseName: coachgg
+    user: coachgg
+
+services:
+  - type: web
+    name: coachgg
+    runtime: docker
+    plan: free
+    branch: claude/peaceful-pasteur-j5bzj9
+    dockerfilePath: ./Dockerfile
+    # Migrations, worker (analyses, imports) en arrière-plan, puis le site sur le port fourni par Render.
+    dockerCommand: sh -c "npx prisma migrate deploy && (npm run worker &) && npx next start -p $PORT"
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: coachgg-db
+          property: connectionString
+      - key: APP_URL
+        sync: false # à remplir : l'adresse donnée par Render, ex. https://coachgg.onrender.com
+      - key: STORAGE_DIR
+        value: /app/storage
+      - key: FFMPEG_THREADS
+        value: "1"
+      - key: DATABASE_POOL_MAX
+        value: "5"
+      - key: RIOT_API_KEY
+        sync: false # ta clé Riot (régénérée), saisie dans Render, jamais dans le code
+      - key: ANTHROPIC_API_KEY
+        sync: false # facultatif
+      - key: SMTP_URL
+        sync: false # facultatif
