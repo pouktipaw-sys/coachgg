@@ -2,6 +2,12 @@
 
 Ce document **liste des questions**, il ne constitue pas un avis juridique. Chaque point doit être validé par une personne qualifiée avant une ouverture publique.
 
+**Déjà en place** (à faire relire) : mentions légales, conditions d'utilisation, politique de confidentialité et page cookies
+(`/legal/…`, identité de l'éditeur à renseigner dans `.env` : `LEGAL_*`, rappel dans l'administration) ; acceptation obligatoire
+à l'inscription avec date et version enregistrées (`TERMS_VERSION` dans `src/lib/legal.ts`, à changer à chaque modification
+importante des textes) ; mention Riot Games sur toutes les pages ; un seul cookie, strictement nécessaire (pas de bandeau) ;
+journaux techniques limités en taille.
+
 ## Riot Games
 - Politiques développeurs et conditions de l'API : enregistrement du produit, clé de production, usage autorisé des données, mentions obligatoires (« non approuvé par Riot Games »), règles sur la monétisation.
 - Politique sur les outils tiers : un coaching **après match** est généralement envisageable, mais **n'est pas une approbation**. Vérifier en particulier toute détection d'état de partie par l'application PC.

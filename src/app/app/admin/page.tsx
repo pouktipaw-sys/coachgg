@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/ActionButton";
-import { Badge, PageHeader, formatDate } from "@/components/ui";
+import { Badge, IntegrationNotice, PageHeader, formatDate } from "@/components/ui";
+import { missingLegalFields } from "@/lib/legal";
+import { localBackups } from "@/server/backups";
+import { env } from "@/lib/env";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
 import { integrationStatus } from "@/lib/env";
@@ -36,6 +39,15 @@ export default async function AdminPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Administration" />
+      {missingLegalFields().length > 0 && (
+        <div className="mb-4">
+          <IntegrationNotice title="Mentions légales incomplètes">
+            Avant d&apos;ouvrir le site au public, renseigne dans le fichier .env : {missingLegalFields().join(", ")} (identité et contact de l&apos;éditeur,
+            obligatoires). Vérifie le résultat sur <Link href="/legal/mentions" className="underline">la page des mentions légales</Link>.
+          </IntegrationNotice>
+        </div>
+      )}
+      <BackupStatus />
       <div className="grid gap-4 md:grid-cols-4">
         <div className="card"><p className="text-xs uppercase text-muted">Utilisateurs</p><p className="text-2xl font-semibold">{users}</p></div>
         <div className="card"><p className="text-xs uppercase text-muted">Vidéos</p><p className="text-2xl font-semibold">{recordings}</p></div>
@@ -165,5 +177,18 @@ export default async function AdminPage() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Dernière sauvegarde de la base et stockage externe (exploitation). */
+async function BackupStatus() {
+  const list = await localBackups();
+  const last = list[0];
+  const old = last ? Date.now() - last.date.getTime() > 36 * 3600_000 : true;
+  return (
+    <p className={`mb-4 text-xs ${old ? "text-warn" : "text-muted"}`} data-testid="backup-status">
+      Sauvegardes de la base : {last ? `dernière le ${last.date.toLocaleString("fr-FR")} (${(last.size / 1e6).toFixed(1)} Mo), ${list.length} conservée(s)` : "aucune trouvée dans le dossier backups"}
+      {old ? " — vérifie le service de sauvegarde." : "."} Stockage externe des vidéos : {env.s3 ? "configuré" : "non configuré (disque local)"}.
+    </p>
   );
 }

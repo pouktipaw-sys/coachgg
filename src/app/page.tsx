@@ -1,3 +1,4 @@
+import { LegalFooter } from "@/components/legal/LegalFooter";
 import Link from "next/link";
 import { getCurrentUser } from "@/server/auth/session";
 import { Logo } from "@/components/Logo";
@@ -75,10 +76,8 @@ export default async function Home() {
           <li>🧪 Analyse vidéo assistée : propositions automatiques à valider (expérimental)</li>
           <li>🧪 Application PC : enregistrement automatique (agent expérimental, capture Windows à valider)</li>
         </ul>
-        <p className="mt-4 text-xs text-muted">
-          CoachGG n&apos;est ni approuvé ni sponsorisé par Riot Games. League of Legends est une marque de Riot Games, Inc.
-        </p>
       </section>
+      <div className="mt-10"><LegalFooter /></div>
     </main>
   );
 }

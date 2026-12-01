@@ -27,6 +27,9 @@ model User {
   passwordHash String
   displayName  String
   role         UserRole  @default(USER)
+  // Conditions d'utilisation et politique de confidentialité acceptées à l'inscription (preuve du consentement).
+  termsAcceptedAt DateTime?
+  termsVersion    String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
