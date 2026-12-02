@@ -89,6 +89,11 @@ export class CoachApi {
     );
   }
 
+  /** Partie en cours : habitudes du jungler adverse (scouting automatique, rapport enregistré). */
+  liveScout() {
+    return this.call<{ inGame: boolean; reportId?: string | null; jungler?: { riotId: string; champion: string; summary: string[]; games: number } | null }>("/api/live/scout", { method: "POST" });
+  }
+
   /** Bilan de la partie qui vient de se terminer (importe d'abord les dernières parties depuis Riot). */
   postGame(since: string) {
     return this.call<{ postgame: { matchId: string; champion: string; win: boolean; score: number | null; playedAt: string; links: { match: string; video: string | null } } | null; text: { title: string; body: string } | null }>(

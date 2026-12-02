@@ -50,6 +50,8 @@ function fakeRiot(calls: { timeline: number; match: number }) {
     const acc = /\/by-riot-id\/([^/]+)\/EUW$/.exec(url);
     if (acc) return acc[1] === "Inconnu" ? j({}, 404) : j({ puuid: acc[1] === "Jungle" ? "JG" : "MID", gameName: acc[1], tagLine: "EUW" });
     if (url.includes("/league/v4/entries/by-puuid/")) return j([{ queueType: "RANKED_SOLO_5x5", tier: "DIAMOND", rank: "I", leaguePoints: 75, wins: 120, losses: 100 }]);
+    if (url.includes("/active-games/by-summoner/ME")) // partie en cours : moi (équipe 100) contre JG (Châtiment = 11) en équipe 200
+      return j({ gameId: 777, gameMode: "CLASSIC", gameStartTime: Date.now(), gameLength: 0, platformId: "EUW1", participants: [{ puuid: "ME", riotId: "Moi#EUW", championId: 103, teamId: 100, spell1Id: 4, spell2Id: 14 }, { puuid: "MID", riotId: "Milieu#EUW", championId: 105, teamId: 200, spell1Id: 4, spell2Id: 12 }, { puuid: "JG", riotId: "Jungle#EUW", championId: 106, teamId: 200, spell1Id: 11, spell2Id: 4 }] });
     if (url.includes("/ids?")) return j(["EUW1_11", "EUW1_12", "EUW1_13", "EUW1_14"]);
     const tl = /\/matches\/(EUW1_\d+)\/timeline$/.exec(url);
     if (tl) return (calls.timeline++, j(timeline(tl[1]!)));
@@ -106,6 +108,23 @@ describe("scouting", () => {
     await expect(deleteScoutReport(bob.id, shared.id)).rejects.toMatchObject({ status: 404 });
     await deleteScoutReport(ana.id, shared.id);
     expect(await listScoutReports(bob.id)).toEqual([]);
+  });
+});
+
+describe("scouting de la partie en cours", () => {
+  it("jungler adverse repéré par Châtiment, analysé, un seul rapport par partie", async () => {
+    const ana = await makeUser("Ana");
+    await prisma.gameIdentity.create({ data: { userId: ana.id, gameName: "Moi", tagLine: "EUW", platform: "EUW1", puuid: "ME" } });
+    const calls = { timeline: 0, match: 0 };
+    const c = fakeRiot(calls);
+    const { scoutLiveGame } = await import("@/server/scouting");
+    const r = await scoutLiveGame(ana.id, { client: c });
+    expect(r).toMatchObject({ inGame: true, jungler: { riotId: "Jungle#EUW", champion: "Vi", games: 4 } });
+    expect((r as { jungler: { summary: string[] } }).jungler.summary[0]).toMatch(/buff rouge/);
+    const again = await scoutLiveGame(ana.id, { client: c });
+    expect(again).toMatchObject({ reportId: (r as { reportId: string }).reportId });
+    expect(await prisma.scoutReport.count({ where: { userId: ana.id } })).toBe(1);
+    expect(calls.timeline).toBe(4);
   });
 });
 

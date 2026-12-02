@@ -14,6 +14,7 @@ journaux techniques limités en taille.
 - **Application PC** : l'agent lit l'API locale du client (Live Client Data, lecture seule) pour détecter la partie, synchroniser la vidéo et mémoriser les événements, exploités uniquement après le match. Faire confirmer par Riot que cet usage (sans aucun affichage ni conseil en partie) est conforme à leurs règles sur les applications tierces, et que la capture de fenêtre ne pose pas de problème vis-à-vis de Vanguard.
 - **Licences de distribution de l'agent** : FFmpeg (LGPL/GPL selon la build), libx264 (GPL) — choisir la build et les obligations associées avant toute distribution.
 - Riot Sign On : demande d'accès pour vérifier les identités.
+- **Scouting en écran de chargement** (application PC) : habitudes du jungler adverse tirées de ses parties publiques, affichées dans l'interface locale de l'agent (jamais sur le jeu), comme le font les sites de statistiques. Faire confirmer la conformité aux règles des applications tierces ; les joueurs dont le Riot ID est masqué ne sont pas analysés.
 - Utilisation des noms, images de champions, icônes : conditions de la politique « Legal Jibber Jabber » / contenus de fans à vérifier. L'interface actuelle n'utilise aucune image de Riot.
 
 ## Données personnelles (RGPD si utilisateurs dans l'UE)

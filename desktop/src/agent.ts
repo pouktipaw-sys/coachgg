@@ -64,6 +64,8 @@ export class Agent {
   loadingScreen: Awaited<ReturnType<CoachApi["liveGame"]>>["game"] = null;
   /** Compagnon de partie : tes statistiques en direct (API locale du jeu, lecture seule), pour un 2e écran. */
   companion: MyStats | null = null;
+  /** Écran de chargement : habitudes du jungler adverse. */
+  liveScout: { champion: string; riotId: string; summary: string[]; link: string | null } | null = null;
   /** Bilan d'après-partie : demandé au serveur quelques minutes après la fin (le temps que Riot publie la partie). */
   postGame: { title: string; body: string; link: string; at: string } | null = null;
   private postGameWait: { since: string; nextAt: number; tries: number } | null = null;
@@ -89,6 +91,7 @@ export class Agent {
       loadingScreen: this.loadingScreen,
       companion: this.companion,
       postGame: this.postGame,
+      liveScout: this.liveScout,
     };
   }
 
@@ -170,6 +173,13 @@ export class Agent {
     try {
       this.loadingScreen = (await this.api.liveGame()).game;
       if (this.loadingScreen) this.log("écran de chargement : joueurs de la partie récupérés");
+      if (this.loadingScreen) {
+        const s = await this.api.liveScout().catch(() => null);
+        if (s?.jungler) {
+          this.liveScout = { ...s.jungler, link: s.reportId ? new URL(`/app/scouting/${s.reportId}`, this.cfg.serverUrl).toString() : null };
+          this.log(`jungler adverse analysé : ${s.jungler.champion}`);
+        }
+      }
     } catch {
       this.loadingScreen = null;
     }
@@ -177,6 +187,7 @@ export class Agent {
 
   private async onGameEnd() {
     this.loadingScreen = null;
+    this.liveScout = null;
     const cur = this.current;
     // Bilan : Riot publie la partie 1 à 3 min après la fin. « since » = début de partie (marge de 10 min).
     if (this.cfg.deviceToken) {
