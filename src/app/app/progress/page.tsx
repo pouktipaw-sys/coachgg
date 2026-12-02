@@ -9,6 +9,7 @@ import { impactProfile, progressProfile, reviewSummary, weeklyReview } from "@/s
 import { RadarChart } from "@/components/RadarChart";
 import { IMPACT_LABELS, type ImpactKind } from "@/lib/impact";
 import { CURRENT_SCORE_CONFIG } from "@/lib/scoring/config";
+import { compareWeeks, seasonStart, seasonWeeks } from "@/lib/season";
 
 export const metadata = { title: "Progression" };
 
@@ -28,6 +29,17 @@ export default async function ProgressPage() {
     const deltas = lpDeltas(snaps);
     return { queue: q, label: q === "RANKED_SOLO_5x5" ? "Classée solo/duo" : "Classée flexible", snaps, points, ticks: vals.length ? ladderTicks(Math.min(...vals), Math.max(...vals)) : [], deltas };
   }).filter((x) => x.snaps.length);
+  // Saison : parties classées depuis le début de la saison, semaine par semaine.
+  const ranked = await prisma.matchParticipant.findMany({
+    where: { userId: user.id, match: { isDemo: false, gameMode: { in: ["RANKED_SOLO", "RANKED_FLEX"] }, gameStartAt: { gte: seasonStart() } } },
+    include: { statistics: { select: { deaths: true, creepScore: true } }, match: { select: { gameStartAt: true, durationSec: true } }, scores: { where: { scoreVersionId: CURRENT_SCORE_CONFIG.version }, select: { overall: true } } },
+    take: 2000,
+  });
+  const weeks = seasonWeeks(
+    ranked.map((r) => ({ date: r.match.gameStartAt!, win: r.win, champion: r.championName, role: r.role, deaths: r.statistics?.deaths ?? null, csMin: r.statistics?.creepScore != null ? r.statistics.creepScore / (r.match.durationSec / 60) : null, score: r.scores[0]?.overall ?? null })),
+    (identity?.rankSnapshots ?? []).filter((x) => x.queue === "RANKED_SOLO_5x5"),
+  );
+  const seasonCompare = compareWeeks(weeks);
   if (p.total === 0)
     return (
       <div>
@@ -61,6 +73,41 @@ export default async function ProgressPage() {
               </div>
             );
           })
+        )}
+      </section>
+
+      <section className="card space-y-3" data-testid="season">
+        <h2 className="h2">Ta saison, semaine par semaine</h2>
+        {weeks.length === 0 ? (
+          <p className="text-sm text-muted">Aucune partie classée depuis le début de la saison ({seasonStart().toLocaleDateString("fr-FR")}).</p>
+        ) : (
+          <>
+            <div className="flex h-28 items-end gap-1" role="list" aria-label="Semaines de la saison">
+              {weeks.map((w) => {
+                const max = Math.max(...weeks.map((x) => x.games));
+                return (
+                  <div key={w.start.toISOString()} role="listitem" className="group flex flex-1 flex-col items-center justify-end gap-1" title={`Semaine du ${w.start.toLocaleDateString("fr-FR")} : ${w.games} parties, ${w.winrate} % de victoires${w.lpDelta != null ? `, ${w.lpDelta >= 0 ? "+" : ""}${w.lpDelta} PL` : ""}`}>
+                    <span className={`text-[9px] tabular-nums ${w.lpDelta == null ? "text-muted" : w.lpDelta >= 0 ? "text-win" : "text-loss"}`}>{w.lpDelta == null ? "" : `${w.lpDelta >= 0 ? "+" : ""}${w.lpDelta}`}</span>
+                    <span className="w-full rounded-t" style={{ height: `${(w.games / max) * 70}%`, background: `linear-gradient(to top, rgb(52 211 153 / ${w.winrate / 100}), rgb(248 113 113 / ${1 - w.winrate / 100}))` }} />
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted">Hauteur = nombre de parties classées ; couleur = taux de victoire (vert : beaucoup de victoires) ; chiffre = PL gagnés ou perdus dans la semaine (si ton rang a été relevé).</p>
+            {seasonCompare && (
+              <div className="grid gap-3 md:grid-cols-[auto_1fr]">
+                <div className="space-y-1 text-sm">
+                  <p><span className="text-win">▲ Meilleure semaine</span> : {seasonCompare.best.start.toLocaleDateString("fr-FR")} — {seasonCompare.best.wins}V/{seasonCompare.best.games - seasonCompare.best.wins}D{seasonCompare.best.lpDelta != null ? `, ${seasonCompare.best.lpDelta >= 0 ? "+" : ""}${seasonCompare.best.lpDelta} PL` : ""}</p>
+                  <p><span className="text-loss">▼ Pire semaine</span> : {seasonCompare.worst.start.toLocaleDateString("fr-FR")} — {seasonCompare.worst.wins}V/{seasonCompare.worst.games - seasonCompare.worst.wins}D{seasonCompare.worst.lpDelta != null ? `, ${seasonCompare.worst.lpDelta >= 0 ? "+" : ""}${seasonCompare.worst.lpDelta} PL` : ""}</p>
+                </div>
+                <div>
+                  <p className="label">Ce qui a changé entre les deux</p>
+                  {seasonCompare.changes.length ? <ul className="space-y-1 text-sm">{seasonCompare.changes.map((c, i) => <li key={i}>• {c}</li>)}</ul> : <p className="text-sm text-muted">Pas de différence nette dans tes habitudes : l&apos;écart vient sans doute d&apos;ailleurs (adversaires, coéquipiers, forme).</p>}
+                  <p className="mt-1 text-[11px] text-muted">Des constats, pas des causes certaines.</p>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 
