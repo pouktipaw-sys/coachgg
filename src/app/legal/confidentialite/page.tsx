@@ -16,7 +16,7 @@ const DATA: [string, string, string, string][] = [
   ["Scouting", "Données publiques de parties de joueurs dont le Riot ID est saisi (champions, résultats, positions)", "Préparation de parties (intérêt légitime)", "Jusqu'à la suppression du rapport"],
   ["Application PC", "Nom de l'appareil, état de capture, événements de partie lus localement après coup", "Capture et synchronisation (contrat)", "Jusqu'à la révocation de l'appareil"],
   ["Notifications push", "Adresse d'abonnement fournie par votre navigateur (aucun numéro de téléphone), si vous activez les notifications", "Vous prévenir sur votre appareil (consentement)", "Jusqu'à la désactivation, ou l'expiration de l'abonnement"],
-  ["Sécurité", "Adresse IP (en mémoire, pour limiter les tentatives de connexion), journaux techniques", "Sécurité du service (intérêt légitime)", "Quelques heures en mémoire ; journaux limités en taille et effacés automatiquement (quelques jours)"],
+  ["Sécurité", "Adresse IP (en mémoire, pour limiter les tentatives de connexion), journaux techniques, rapports d'erreurs (message technique et page concernée, sans contenu ni paramètre)", "Sécurité du service (intérêt légitime)", "Quelques heures en mémoire ; journaux limités en taille et effacés automatiquement (quelques jours)"],
   ["Sauvegardes", "Copie de la base de données", "Restauration en cas d'incident (intérêt légitime)", "14 jours sur le serveur, 30 jours dans le stockage externe"],
 ];
 

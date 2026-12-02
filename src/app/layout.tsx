@@ -5,6 +5,7 @@ import "@fontsource/chakra-petch/600.css";
 import "@fontsource/chakra-petch/700.css";
 import "./globals.css";
 import { PwaRegister } from "@/components/PwaRegister";
+import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 
 export const metadata: Metadata = {
   title: { default: "CoachGG", template: "%s · CoachGG" },
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen">
         {children}
         <PwaRegister />
+        <ClientErrorReporter />
       </body>
     </html>
   );

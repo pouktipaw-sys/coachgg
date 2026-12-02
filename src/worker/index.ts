@@ -8,6 +8,7 @@ import { markRecordingFailed, processRecording } from "../server/video/process";
 import { purgeExpiredRecordings } from "../server/retention";
 import { storage } from "../server/storage";
 import { offsiteBackups } from "../server/backups";
+import { reportError } from "../server/errorReports";
 import { env } from "../lib/env";
 import { sendWeeklyReviews } from "../server/progress";
 import { exportClip, markExportFailed } from "../server/clipExport";
@@ -124,6 +125,7 @@ async function main() {
     }
     const n = await drain(10).catch((e) => {
       console.error("[worker] erreur de boucle :", e instanceof Error ? e.message : e);
+      void reportError("worker", e, { path: "boucle du worker" });
       return 0;
     });
     if (n === 0) await new Promise((r) => setTimeout(r, 1500));

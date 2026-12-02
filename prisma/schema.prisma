@@ -1271,3 +1271,20 @@ model WatchSession {
 
   @@index([recordingId])
 }
+
+// Erreurs serveur (et navigateur) regroupées par empreinte : vues par les administrateurs, qui sont prévenus.
+model ErrorEvent {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
+  source      String // server | client | worker
+  message     String
+  stack       String?
+  path        String?
+  count       Int       @default(1)
+  firstSeen   DateTime  @default(now())
+  lastSeen    DateTime  @default(now())
+  notifiedAt  DateTime?
+  resolvedAt  DateTime?
+
+  @@index([lastSeen])
+}
