@@ -173,15 +173,20 @@ export class Agent {
     try {
       this.loadingScreen = (await this.api.liveGame()).game;
       if (this.loadingScreen) this.log("écran de chargement : joueurs de la partie récupérés");
-      if (this.loadingScreen) {
-        const s = await this.api.liveScout().catch(() => null);
-        if (s?.jungler) {
-          this.liveScout = { ...s.jungler, link: s.reportId ? new URL(`/app/scouting/${s.reportId}`, this.cfg.serverUrl).toString() : null };
-          this.log(`jungler adverse analysé : ${s.jungler.champion}`);
-        }
-      }
     } catch {
       this.loadingScreen = null;
+      return;
+    }
+    // Analyse du jungler adverse : indépendante, un échec n'efface jamais l'écran de chargement.
+    if (!this.loadingScreen) return;
+    try {
+      const s = await this.api.liveScout();
+      if (s?.jungler) {
+        this.liveScout = { ...s.jungler, link: s.reportId ? new URL(`/app/scouting/${s.reportId}`, this.cfg.serverUrl).toString() : null };
+        this.log(`jungler adverse analysé : ${s.jungler.champion}`);
+      }
+    } catch {
+      this.liveScout = null;
     }
   }
 
