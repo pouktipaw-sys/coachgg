@@ -231,6 +231,8 @@ model PlayerProfile {
   autoClipDeaths        Boolean          @default(true)
   autoClipFights        Boolean          @default(false)
   onboardingCompletedAt DateTime?
+  // Tableau de bord : « PROGRESS » (je veux progresser) ou « COMPETITIVE » (joueur avancé, équipe) ; null = selon le niveau.
+  dashboardMode         String?
   updatedAt             DateTime         @updatedAt
 }
 

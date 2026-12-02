@@ -12,6 +12,12 @@ import { goalProgress } from "@/server/goals";
 import { COMPONENT_LABELS, CURRENT_SCORE_CONFIG, type ComponentKey } from "@/lib/scoring/config";
 import { formatMs } from "@/lib/annotations/coaching";
 import { KIND_LABELS } from "@/lib/annotations/schema";
+import { competitiveSummary, dashboardModeOf, gettingStarted } from "@/server/dashboard";
+import { latestPostGame, POSTGAME_WINDOW_MS } from "@/server/postgame";
+import { PostGameCard } from "@/components/PostGameCard";
+import { GettingStarted } from "@/components/dashboard/GettingStarted";
+import { ModeSwitch } from "@/components/dashboard/ModeSwitch";
+import { CompetitivePanel } from "@/components/dashboard/CompetitivePanel";
 
 export const metadata = { title: "Tableau de bord" };
 
@@ -43,6 +49,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     }),
   ]);
   const goalProg = goal ? await goalProgress(goal) : null;
+  const mode = dashboardModeOf(profile);
+  const [start, postgame, competitive] = await Promise.all([
+    gettingStarted(user.id),
+    latestPostGame(user.id, { since: new Date(Date.now() - POSTGAME_WINDOW_MS - 3600_000) }).catch(() => null),
+    mode === "COMPETITIVE" ? competitiveSummary(user.id) : Promise.resolve(null),
+  ]);
   const drafts = await prisma.recommendation.groupBy({
     by: ["recordingId"],
     where: { recording: { ownerId: user.id }, provenance: "AUTOMATIC", status: "DRAFT" },
@@ -148,15 +160,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </nav>
       )}
 
-      {!profile?.onboardingCompletedAt && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 border-accent/40">
-          <div>
-            <p className="font-display font-semibold">Termine ton profil</p>
-            <p className="text-sm text-muted">Rôle, champions, objectif et niveau d&apos;explication adaptent les conseils.</p>
-          </div>
-          <Link href="/app/onboarding" className="btn-primary">Configurer</Link>
-        </div>
-      )}
+      <GettingStarted steps={start.steps} done={start.done} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted">{mode === "COMPETITIVE" ? "Vue compétitive : tes outils de préparation en premier." : "Vue progression : tes priorités et tes conseils en premier."}</p>
+        <ModeSwitch mode={mode} />
+      </div>
+
+      {postgame && <PostGameCard b={postgame} compact />}
+
+      {competitive && <CompetitivePanel s={competitive} />}
 
       {/* ───────── Indicateurs (parties réelles uniquement) ───────── */}
       <section aria-label="Indicateurs" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
