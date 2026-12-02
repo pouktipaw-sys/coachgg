@@ -1,0 +1,56 @@
+// Carte « Bilan d'après-partie » : résultat et note, ce qui a marché, ce qui a coûté, phase de voie, erreurs de macro,
+// vidéo (moments clés, récap). Utilisée sur le tableau de bord et en haut du rapport de match.
+import Link from "next/link";
+import type { PostGame } from "@/server/postgame";
+
+const n1 = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
+
+export function PostGameCard({ b, compact = false }: { b: PostGame; compact?: boolean }) {
+  return (
+    <section id="bilan" className="card-glow space-y-3" data-testid="postgame">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">Bilan d&apos;après-partie</p>
+          <h2 className="font-display text-xl font-bold">
+            {b.champion} · <span className={b.win ? "text-win" : "text-loss"}>{b.win ? "Victoire" : "Défaite"}</span>
+            {b.kda && <span className="text-base font-normal text-muted"> · {b.kda} · {b.durationMin} min</span>}
+          </h2>
+        </div>
+        {b.score != null && (
+          <div className="text-right">
+            <p className="font-display text-3xl font-bold text-white">{n1(b.score)}<span className="text-base text-muted">/10</span></p>
+            <p className="text-[11px] text-muted">note CoachGG{b.reliability && b.reliability !== "high" ? " (fiabilité limitée)" : ""}</p>
+          </div>
+        )}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div>
+          <p className="label">Ce qui a marché</p>
+          {b.strengths.length ? <ul className="space-y-1 text-sm">{b.strengths.map((s, i) => <li key={i}>✅ {s}</li>)}</ul> : <p className="text-sm text-muted">Rien de marquant mesuré.</p>}
+        </div>
+        <div>
+          <p className="label">Ce qui a coûté</p>
+          {b.weaknesses.length ? <ul className="space-y-1 text-sm">{b.weaknesses.map((s, i) => <li key={i}>⚠️ {s}</li>)}</ul> : <p className="text-sm text-muted">Aucun point faible net.</p>}
+        </div>
+      </div>
+      {!compact && (b.lane || b.macro.length > 0) && (
+        <div className="space-y-1 text-sm">
+          {b.lane && <p>🛣️ {b.lane}</p>}
+          {b.macro.map((m, i) => <p key={i}>⏱ <b>{m.t}</b> — {m.title}. <span className="text-muted">{m.advice}</span></p>)}
+        </div>
+      )}
+      {b.recording ? (
+        <div className="rounded-xl border border-line/70 bg-panel-2/40 p-3 text-sm">
+          <p className="font-medium">🎬 {b.recording.recapReady ? "Ta vidéo récap est prête" : b.recording.status === "READY" ? "Vidéo prête" : "Vidéo en cours de traitement"}</p>
+          {b.recording.moments.length > 0 && (
+            <ul className="mt-1 text-xs text-muted">{b.recording.moments.map((m, i) => <li key={i}>{m.at} — {m.title}</li>)}</ul>
+          )}
+          <Link href={`${b.links.video}${b.recording.recapReady ? "#recap" : ""}`} className="mt-2 inline-block text-xs text-accent-2 hover:underline">Voir la vidéo →</Link>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">Pas de vidéo pour cette partie : avec l&apos;application PC, chaque partie est enregistrée et découpée automatiquement.</p>
+      )}
+      {compact && <Link href={b.links.match} className="text-xs text-accent-2 hover:underline">Rapport complet →</Link>}
+    </section>
+  );
+}

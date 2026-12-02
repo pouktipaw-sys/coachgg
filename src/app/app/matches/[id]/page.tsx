@@ -7,6 +7,8 @@ import { ComponentBars, DiffChart, MinuteChart, MODE_LABELS, RELIABILITY, ROLE_L
 import { requirePageUser } from "@/server/auth/page";
 import { HttpError } from "@/server/errors";
 import { getMatchReport } from "@/server/matches/service";
+import { buildPostGame } from "@/server/postgame";
+import { PostGameCard } from "@/components/PostGameCard";
 import { progressionFor } from "@/server/scores";
 import { prisma } from "@/server/db";
 import { visibleRecordingWhere } from "@/server/permissions";
@@ -55,6 +57,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
   const advice = score
     ? statAdvice({ components, overall: score.overall } as ScoreResult, (profile?.explanationLevel ?? "INTERMEDIATE") as Level)
     : [];
+  const postgame = me && me.userId === user.id ? await buildPostGame(user.id, id).catch(() => null) : null;
   const sides = [100, 200].map((s) => ({ side: s, players: match.participants.filter((p) => p.teamSide === s) })).filter((x) => x.players.length);
 
   return (
@@ -77,6 +80,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
           </>
         }
       />
+      {postgame && <PostGameCard b={postgame} />}
 
       {!me && <p className="card text-sm text-muted">Vous consultez ce match via un groupe : vous n&apos;y apparaissez pas.</p>}
 

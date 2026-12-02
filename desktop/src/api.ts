@@ -89,6 +89,14 @@ export class CoachApi {
     );
   }
 
+  /** Bilan de la partie qui vient de se terminer (importe d'abord les dernières parties depuis Riot). */
+  postGame(since: string) {
+    return this.call<{ postgame: { matchId: string; champion: string; win: boolean; score: number | null; playedAt: string; links: { match: string; video: string | null } } | null; text: { title: string; body: string } | null }>(
+      "/api/postgame/refresh",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ since }) },
+    );
+  }
+
   /** Carnet de matchups : notes pour mon champion et/ou mon adversaire de voie (identifiants numériques Riot). */
   matchupNotes(championId: number | null, opponentId: number | null) {
     const q = [championId ? `champion=${championId}` : "", opponentId ? `opponent=${opponentId}` : ""].filter(Boolean).join("&");
