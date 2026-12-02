@@ -69,6 +69,8 @@ model User {
   streamOverlay   StreamOverlay?
   pushSubscriptions PushSubscription[]
   challenges      Challenge[]
+  videoComments   VideoComment[]
+  watchSessions   WatchSession[]
   quizResults     QuizResult[]
 }
 
@@ -390,6 +392,8 @@ model Recording {
   @@unique([deviceId, clientUploadId])
   @@index([ownerId, createdAt])
   @@index([matchId])
+  comments      VideoComment[]
+  watchSessions WatchSession[]
 }
 
 enum MomentKind {
@@ -1235,4 +1239,35 @@ model QuizResult {
   createdAt DateTime @default(now())
 
   @@index([userId, score])
+}
+
+// Relecture en équipe : commentaire horodaté sur une vidéo (visible par tous ceux qui voient la vidéo).
+model VideoComment {
+  id          String   @id @default(cuid())
+  recordingId String
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  atMs        Int
+  text        String
+  createdAt   DateTime @default(now())
+
+  @@index([recordingId, atMs])
+}
+
+// Relecture pilotée : un joueur (le « coach ») contrôle la lecture ; les autres suivent (lecture, pause, position).
+model WatchSession {
+  id          String    @id @default(cuid())
+  recordingId String
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  leaderId    String
+  leader      User      @relation(fields: [leaderId], references: [id], onDelete: Cascade)
+  playing     Boolean   @default(false)
+  positionMs  Int       @default(0)
+  rate        Float     @default(1)
+  updatedAt   DateTime  @updatedAt
+  endedAt     DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recordingId])
 }
