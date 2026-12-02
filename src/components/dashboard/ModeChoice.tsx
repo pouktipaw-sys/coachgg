@@ -12,12 +12,15 @@ const CHOICES = [
 export function ModeChoice({ current }: { current: string | null }) {
   const router = useRouter();
   const [mode, setMode] = useState(current);
+  const [saved, setSaved] = useState(false);
   const pick = async (m: string) => {
     setMode(m);
-    await api("/api/profile", { method: "PUT", json: { dashboardMode: m } }).catch(() => {});
+    setSaved(false);
+    await api("/api/profile", { method: "PUT", json: { dashboardMode: m } }).then(() => setSaved(true)).catch(() => {});
     router.refresh();
   };
   return (
+    <div className="space-y-2">
     <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Ce que tu attends de CoachGG">
       {CHOICES.map((c) => (
         <button key={c.mode} type="button" role="radio" aria-checked={mode === c.mode} onClick={() => pick(c.mode)}
@@ -26,6 +29,8 @@ export function ModeChoice({ current }: { current: string | null }) {
           <p className="mt-1 text-sm text-muted">{c.text}</p>
         </button>
       ))}
+    </div>
+    {saved && <p className="text-xs text-win" role="status">Enregistré : ton tableau de bord est adapté.</p>}
     </div>
   );
 }
