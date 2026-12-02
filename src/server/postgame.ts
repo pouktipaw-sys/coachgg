@@ -8,6 +8,7 @@ import { notify } from "./notifications";
 import { COMPONENT_LABELS, CURRENT_SCORE_CONFIG, type ComponentKey } from "@/lib/scoring/config";
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import type { CompactTimeline } from "@/lib/riot/timelineFacts";
+import { challengeForMatch } from "./challenges";
 
 export const POSTGAME_WINDOW_MS = 12 * 3600_000; // au-delà, une partie importée est de l'historique : pas de notification
 
@@ -27,6 +28,7 @@ export type PostGame = {
   weaknesses: string[];
   lane: string | null;
   macro: { t: string; title: string; advice: string }[];
+  challenge: Awaited<ReturnType<typeof challengeForMatch>>;
   recording: { id: string; status: string; moments: { title: string; at: string; kind: string }[]; recapReady: boolean } | null;
   links: { match: string; video: string | null };
 };
@@ -83,6 +85,7 @@ export async function buildPostGame(userId: string, matchId: string): Promise<Po
     weaknesses,
     lane,
     macro,
+    challenge: await challengeForMatch(userId, matchId).catch(() => null),
     recording: rec
       ? {
           id: rec.id,
@@ -104,6 +107,7 @@ export function postGameText(b: PostGame) {
     b.weaknesses[0] ? `⚠️ ${b.weaknesses[0]}` : null,
     b.lane,
     b.macro[0] ? `⏱ ${b.macro[0].t} — ${b.macro[0].title}` : null,
+    b.challenge ? `🎯 Défi « ${b.challenge.label} » : ${String(b.challenge.value).replace(".", ",")} ${b.challenge.met ? "✓" : "✗"} (${b.challenge.done}/${b.challenge.games})` : null,
     b.recording ? (b.recording.recapReady ? "🎬 Ta vidéo récap est prête." : "🎬 Ta vidéo est en cours d'analyse.") : null,
   ].filter((x): x is string => !!x);
   return { title, body: lines.join("\n") };

@@ -18,6 +18,8 @@ import { PostGameCard } from "@/components/PostGameCard";
 import { GettingStarted } from "@/components/dashboard/GettingStarted";
 import { ModeSwitch } from "@/components/dashboard/ModeSwitch";
 import { CompetitivePanel } from "@/components/dashboard/CompetitivePanel";
+import { ChallengeCard } from "@/components/dashboard/ChallengeCard";
+import { activeChallenge, suggestChallenge } from "@/server/challenges";
 
 export const metadata = { title: "Tableau de bord" };
 
@@ -50,6 +52,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const goalProg = goal ? await goalProgress(goal) : null;
   const mode = dashboardModeOf(profile);
+  const [activeDefi, suggestedDefi, lastDefi] = await Promise.all([
+    activeChallenge(user.id),
+    suggestChallenge(user.id).catch(() => null),
+    prisma.challenge.findFirst({ where: { userId: user.id, status: { in: ["SUCCEEDED", "FAILED"] } }, orderBy: { closedAt: "desc" }, select: { kind: true, target: true, status: true } }),
+  ]);
   const [start, postgame, competitive] = await Promise.all([
     gettingStarted(user.id),
     latestPostGame(user.id, { since: new Date(Date.now() - POSTGAME_WINDOW_MS - 3600_000) }).catch(() => null),
@@ -168,6 +175,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
 
       {postgame && <PostGameCard b={postgame} compact />}
+
+      {(mode === "PROGRESS" || activeDefi) && <ChallengeCard active={activeDefi} suggestion={suggestedDefi} last={lastDefi} />}
 
       {competitive && <CompetitivePanel s={competitive} />}
 

@@ -33,6 +33,12 @@ export function PostGameCard({ b, compact = false }: { b: PostGame; compact?: bo
           {b.weaknesses.length ? <ul className="space-y-1 text-sm">{b.weaknesses.map((s, i) => <li key={i}>⚠️ {s}</li>)}</ul> : <p className="text-sm text-muted">Aucun point faible net.</p>}
         </div>
       </div>
+      {b.challenge && (
+        <p className={`rounded-lg border px-3 py-2 text-sm ${b.challenge.met ? "border-win/40 bg-win/10" : "border-loss/40 bg-loss/10"}`}>
+          🎯 Défi « {b.challenge.label} » : <b>{String(b.challenge.value).replace(".", ",")}</b> {b.challenge.met ? "— objectif atteint" : "— pas cette fois"} · partie {b.challenge.done}/{b.challenge.games}
+          {b.challenge.status === "SUCCEEDED" ? " · défi réussi 🎉" : b.challenge.status === "FAILED" ? " · défi manqué" : ""}
+        </p>
+      )}
       {!compact && (b.lane || b.macro.length > 0) && (
         <div className="space-y-1 text-sm">
           {b.lane && <p>🛣️ {b.lane}</p>}

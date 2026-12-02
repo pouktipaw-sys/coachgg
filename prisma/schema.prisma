@@ -68,6 +68,8 @@ model User {
   matchupNotes    MatchupNote[]
   streamOverlay   StreamOverlay?
   pushSubscriptions PushSubscription[]
+  challenges      Challenge[]
+  quizResults     QuizResult[]
 }
 
 // ─────────────────────────── Coach conversationnel ───────────────────────────
@@ -1204,4 +1206,33 @@ model PushSubscription {
   lastUsedAt DateTime?
 
   @@index([userId])
+}
+
+// Défi ciblé : un objectif chiffré sur les prochaines parties (ex. « 4 morts maximum »), vérifié automatiquement.
+model Challenge {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // deaths_max | cs_per_min | vision_per_min | cs_at_10
+  target    Float
+  games     Int       @default(3) // nombre de parties du défi
+  reason    String // pourquoi ce défi (mesure qui l'a motivé)
+  status    String    @default("ACTIVE") // ACTIVE | SUCCEEDED | FAILED | CANCELLED
+  results   Json      @default("[]") // [{ matchId, value, met }]
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+
+  @@index([userId, status])
+}
+
+// Quiz de connaissance : scores (record personnel).
+model QuizResult {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([userId, score])
 }

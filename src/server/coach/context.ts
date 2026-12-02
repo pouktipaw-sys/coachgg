@@ -17,6 +17,7 @@ import { CATEGORY_LABELS, CONFIDENCE_LABELS, KIND_LABELS } from "@/lib/annotatio
 import { formatMs, gameTimeMs } from "@/lib/annotations/coaching";
 import { userGames } from "../riot/explorer";
 import { poolSource } from "./knowledge";
+import { challengeLabel } from "../challenges";
 
 export type SourceKind = "profile" | "match" | "moment" | "goal" | "trend" | "team_match" | "pool" | "champion" | "meta" | "patch";
 export type Source = { id: string; kind: SourceKind; title: string; link: string | null; text: string };
@@ -52,6 +53,7 @@ export type CoachContext = {
   goals: { source: Source; title: string; status: string }[];
   pool?: Source | null;
   notebook?: Source | null;
+  challenge?: Source | null;
   trend: { source: Source; items: { key: ComponentKey; label: string; recent: number; previous: number | null; delta: number | null; n: number }[] } | null;
   teams: { source: Source; teamName: string; mvpText: string; problem: string | null; goal: string | null; sequenceLink: string | null }[];
 };
@@ -232,6 +234,12 @@ export async function buildCoachContext(userId: string, opts: { teamId?: string 
   const games = await userGames([userId]);
   const pool = games.length ? poolSource(games) : null;
 
+  // ── Défi ciblé en cours ──
+  const defi = await prisma.challenge.findFirst({ where: { userId, status: "ACTIVE" }, orderBy: { createdAt: "desc" } });
+  const challengeSource: Source | null = defi
+    ? { id: "challenge", kind: "goal", title: "Ton défi en cours", link: "/app#defi", text: `Défi « ${challengeLabel(defi)} » sur ${defi.games} parties (réussi si atteint dans la majorité). Motif : ${defi.reason} Résultats : ${(defi.results as { value: number; met: boolean }[]).map((r) => `${r.value} ${r.met ? "atteint" : "manqué"}`).join(", ") || "aucune partie jouée depuis"}.` }
+    : null;
+
   // ── Carnet de matchups (notes personnelles) ──
   const notes = await prisma.matchupNote.findMany({ where: { userId }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 30 });
   const notebook: Source | null = notes.length
@@ -241,6 +249,7 @@ export async function buildCoachContext(userId: string, opts: { teamId?: string 
   return {
     pool,
     notebook,
+    challenge: challengeSource,
     profile: { level: profile.explanationLevel, density: profile.explanationDensity, primaryRole: profile.primaryRole, goal: profile.progressGoal, source: profileSource },
     matches,
     moments,
@@ -251,7 +260,7 @@ export async function buildCoachContext(userId: string, opts: { teamId?: string 
 }
 
 export function allSources(ctx: CoachContext): Source[] {
-  return [ctx.profile.source, ...(ctx.pool ? [ctx.pool] : []), ...(ctx.notebook ? [ctx.notebook] : []), ...(ctx.trend ? [ctx.trend.source] : []), ...ctx.matches.map((m) => m.source), ...ctx.moments.map((m) => m.source), ...ctx.goals.map((g) => g.source), ...ctx.teams.map((t) => t.source)];
+  return [ctx.profile.source, ...(ctx.pool ? [ctx.pool] : []), ...(ctx.notebook ? [ctx.notebook] : []), ...(ctx.challenge ? [ctx.challenge] : []), ...(ctx.trend ? [ctx.trend.source] : []), ...ctx.matches.map((m) => m.source), ...ctx.moments.map((m) => m.source), ...ctx.goals.map((g) => g.source), ...ctx.teams.map((t) => t.source)];
 }
 
 /** Bloc de données transmis au modèle (texte stable et délimité). */
