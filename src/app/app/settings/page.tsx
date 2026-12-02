@@ -1,3 +1,4 @@
+import { PushToggle } from "@/components/settings/PushToggle";
 import { ActionButton } from "@/components/ActionButton";
 import { DeleteAccountForm, IdentityForm, ProfileForm } from "@/components/settings/ProfileForm";
 import { Badge, PageHeader } from "@/components/ui";
@@ -65,6 +66,11 @@ export default async function SettingsPage() {
         <ProfileForm displayName={user.displayName} profile={profile} />
       </section>
 
+      <section className="card space-y-3" id="notifications-push">
+        <h2 className="h2">Notifications sur ce téléphone ou ce navigateur</h2>
+        <p className="text-sm text-muted">Bilan d&apos;après-partie, vidéo prête, invitations… directement sur ton téléphone. Astuce : installe CoachGG comme une appli (menu du navigateur → « Ajouter à l&apos;écran d&apos;accueil »).</p>
+        <PushToggle />
+      </section>
       <section className="card space-y-3" id="confidentialite">
         <h2 className="h2">Confidentialité</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">

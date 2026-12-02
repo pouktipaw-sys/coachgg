@@ -67,6 +67,7 @@ model User {
   scoutReports    ScoutReport[]
   matchupNotes    MatchupNote[]
   streamOverlay   StreamOverlay?
+  pushSubscriptions PushSubscription[]
 }
 
 // ─────────────────────────── Coach conversationnel ───────────────────────────
@@ -1188,4 +1189,19 @@ model MetaLaneStat {
   xpDiff     Int @default(0)
 
   @@id([patch, championId, role, minute])
+}
+
+// Notifications push (téléphone, navigateur) : un abonnement par appareil.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
 }

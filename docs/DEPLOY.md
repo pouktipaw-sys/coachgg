@@ -154,6 +154,19 @@ docker compose exec worker npm run storage:sync
 
 Le bucket doit rester **privé** : les vidéos ne sont jamais publiques, les liens signés expirent après une heure.
 
+## Appli sur téléphone et notifications push
+
+Le site s'installe comme une appli (Android : menu → « Installer l'application » ; iPhone : Partager → « Sur l'écran
+d'accueil »). Pour que les bilans d'après-partie arrivent sur le téléphone, génère une fois des clés :
+
+```bash
+docker compose exec web npx web-push generate-vapid-keys
+```
+
+Copie-les dans `.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, et `VAPID_SUBJECT="mailto:ton@email"`), puis
+`docker compose up -d`. Chaque joueur active ensuite les notifications dans Paramètres. Ne change plus ces clés : les
+abonnements existants cesseraient de fonctionner.
+
 ## Ton nom de domaine (optionnel)
 
 Avec un domaine gratuit DuckDNS (`coachgg.duckdns.org`) ou acheté : fais-le pointer vers l'IP du serveur, puis dans `.env`
