@@ -2,6 +2,7 @@
 // (import Riot ou saisie), notifiés quand ils sont réussis ou manqués.
 import { z } from "zod";
 import { prisma } from "./db";
+import { forget, memo } from "./cache";
 import { badRequest, notFound } from "./errors";
 import { notify } from "./notifications";
 import { CHALLENGE_INFO, isMet, measure, proposeChallenge, verdictOf, type ChallengeKind, type ChallengeResult, type GameMeasure } from "@/lib/challenges";
@@ -39,8 +40,9 @@ export async function recentMeasures(userId: string) {
   return Promise.all(parts.map(participantMeasure));
 }
 
+/** Défi proposé (calcul sur 10 parties et leurs chronologies : gardé 1 min). */
 export async function suggestChallenge(userId: string) {
-  return proposeChallenge(await recentMeasures(userId));
+  return memo(`challenge-suggest:${userId}`, 60_000, async () => proposeChallenge(await recentMeasures(userId)));
 }
 
 export async function activeChallenge(userId: string) {
@@ -63,6 +65,7 @@ export async function startChallenge(userId: string, raw: unknown) {
     reason = s.reason;
   }
   await prisma.challenge.updateMany({ where: { userId, status: "ACTIVE" }, data: { status: "CANCELLED", closedAt: new Date() } });
+  forget(`challenge-suggest:${userId}`);
   return prisma.challenge.create({ data: { userId, kind, target, reason, games: input.games ?? 3 } });
 }
 
@@ -81,6 +84,7 @@ export async function evaluateChallengesForMatch(matchId: string) {
     include: { statistics: { select: { deaths: true, creepScore: true, visionScore: true } }, match: { select: { durationSec: true, timelineFacts: true, gameStartAt: true, createdAt: true, gameMode: true } } },
   });
   let updated = 0;
+  for (const p of parts) forget(`challenge-suggest:${p.userId}`); // nouvelle partie : proposition à recalculer
   for (const p of parts) {
     if (p.match.gameMode === "ARAM" || p.match.gameMode === "ARENA") continue;
     const c = await activeChallenge(p.userId!);
@@ -94,6 +98,7 @@ export async function evaluateChallengesForMatch(matchId: string) {
     const status = verdictOf(next, c.games);
     await prisma.challenge.update({ where: { id: c.id }, data: { results: next, status, ...(status !== "ACTIVE" ? { closedAt: new Date() } : {}) } });
     updated++;
+    forget(`challenge-suggest:${p.userId}`);
     if (status !== "ACTIVE") {
       const met = next.filter((r) => r.met).length;
       await notify(p.userId!, {

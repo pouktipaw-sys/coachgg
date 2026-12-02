@@ -6,6 +6,7 @@
 //   un produit public nécessite une clé « production » approuvée par Riot.
 // Documentation : https://developer.riotgames.com/apis
 import { env } from "@/lib/env";
+import { memo } from "../cache";
 
 export const PLATFORMS = ["EUW1", "EUN1", "NA1", "KR", "JP1", "BR1", "LA1", "LA2", "OC1", "TR1", "RU", "ME1", "SG2", "TW2", "VN2"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -68,7 +69,27 @@ export class RiotClient {
   /** maxWaitSec : attente maximale respectée sur un 429 (tâches de fond : jusqu'à 2 min). */
   constructor(private key: string, private fetcher: FetchLike = fetch, private maxRetries = 2, private maxWaitSec = 10) {}
 
-  private async get<T>(url: string): Promise<T> {
+  /**
+   * Durée de cache des réponses par type d'appel (production uniquement : un client de test, avec son propre accès
+   * réseau simulé, n'est jamais mis en cache). Les parties terminées sont déjà conservées en base (RiotMatchCache).
+   */
+  private ttlFor(url: string) {
+    if (this.fetcher !== fetch) return 0;
+    if (url.includes("/spectator/")) return 20_000;
+    if (url.includes("/league/v4/entries/")) return 5 * 60_000;
+    if (url.includes("/matches/by-puuid/")) return 2 * 60_000;
+    if (url.includes("/champion-masteries/")) return 30 * 60_000;
+    if (url.includes("/accounts/")) return 24 * 3600_000;
+    if (/leagues\/by-queue|league-exp/.test(url)) return 10 * 60_000;
+    return 0;
+  }
+
+  private get<T>(url: string): Promise<T> {
+    const ttl = this.ttlFor(url);
+    return ttl ? memo(`riot:${url}`, ttl, () => this.fetchJson<T>(url)) : this.fetchJson<T>(url);
+  }
+
+  private async fetchJson<T>(url: string): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const wait = (pauseUntil.get(this.key) ?? 0) - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, this.maxWaitSec * 1000)));
