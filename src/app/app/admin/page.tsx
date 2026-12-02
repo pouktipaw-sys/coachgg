@@ -5,6 +5,7 @@ import { Badge, IntegrationNotice, PageHeader, formatDate } from "@/components/u
 import { missingLegalFields } from "@/lib/legal";
 import { localBackups } from "@/server/backups";
 import { listErrors } from "@/server/errorReports";
+import { GrantPlanForm } from "@/components/admin/GrantPlanForm";
 import { env } from "@/lib/env";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
@@ -50,6 +51,11 @@ export default async function AdminPage() {
       )}
       <BackupStatus />
       <ErrorList />
+      <section className="card mb-6 space-y-2">
+        <h2 className="h2">Offres</h2>
+        <p className="text-xs text-muted">Aucun paiement intégré : l&apos;offre Premium (limites élargies : coach IA, stockage, scouting) s&apos;attribue ici, par exemple aux testeurs ou à une équipe partenaire.</p>
+        <GrantPlanForm />
+      </section>
       <div className="grid gap-4 md:grid-cols-4">
         <div className="card"><p className="text-xs uppercase text-muted">Utilisateurs</p><p className="text-2xl font-semibold">{users}</p></div>
         <div className="card"><p className="text-xs uppercase text-muted">Vidéos</p><p className="text-2xl font-semibold">{recordings}</p></div>

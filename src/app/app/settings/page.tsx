@@ -1,4 +1,6 @@
 import { PushToggle } from "@/components/settings/PushToggle";
+import { userPlan } from "@/server/plans";
+import { PLAN_LABELS } from "@/lib/plans";
 import { ActionButton } from "@/components/ActionButton";
 import { DeleteAccountForm, IdentityForm, ProfileForm } from "@/components/settings/ProfileForm";
 import { Badge, PageHeader } from "@/components/ui";
@@ -14,6 +16,7 @@ export const metadata = { title: "Paramètres" };
 
 export default async function SettingsPage() {
   const user = await requirePageUser();
+  const offer = await userPlan(user.id);
   const [profile, identities] = await Promise.all([
     prisma.playerProfile.upsert({ where: { userId: user.id }, update: {}, create: { userId: user.id } }),
     prisma.gameIdentity.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
@@ -66,6 +69,15 @@ export default async function SettingsPage() {
         <ProfileForm displayName={user.displayName} profile={profile} />
       </section>
 
+      <section className="card space-y-2" id="offre">
+        <h2 className="h2">Ton offre : {PLAN_LABELS[offer.plan]}</h2>
+        <ul className="text-sm text-muted">
+          <li>Coach IA : {offer.limits.aiMonthlyUsd ? `jusqu'à ${offer.limits.aiMonthlyUsd.toFixed(2)} $ de réponses IA par mois` : "sans plafond mensuel"}</li>
+          <li>Stockage vidéo : {Math.round(offer.limits.storageBytes / 1024 ** 3)} Go</li>
+          <li>Scouting : {offer.limits.scoutReportsPerHour} rapports par heure</li>
+        </ul>
+        {offer.until && <p className="text-xs text-muted">Premium jusqu&apos;au {offer.until.toLocaleDateString("fr-FR")}.</p>}
+      </section>
       <section className="card space-y-3" id="notifications-push">
         <h2 className="h2">Notifications sur ce téléphone ou ce navigateur</h2>
         <p className="text-sm text-muted">Bilan d&apos;après-partie, vidéo prête, invitations… directement sur ton téléphone. Astuce : installe CoachGG comme une appli (menu du navigateur → « Ajouter à l&apos;écran d&apos;accueil »).</p>

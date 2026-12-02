@@ -11,6 +11,7 @@ import { rateLimit } from "./rateLimit";
 import { type RiotClient, type RiotMatch, RiotApiError, riotClient } from "./riot/client";
 import { cachedMatch, checkPlatform, parseRiotId, pool, rowFromMatch } from "./riot/explorer";
 import { ddChampions } from "./riot/ddragon";
+import { userLimits } from "./plans";
 import { byChampion, byRole, summarize } from "@/lib/riot/insights";
 import { compactTimeline, type CompactTimeline } from "@/lib/riot/timelineFacts";
 import { jungleGame, jungleProfile, type JungleProfile } from "@/lib/riot/proStats";
@@ -115,7 +116,7 @@ export async function createScoutReport(userId: string, raw: unknown, opts: { cl
   const ids = [...new Set(input.riotIds.map((s) => s.trim()).filter(Boolean))];
   if (!ids.length) throw new HttpError(400, "bad_request", "Ajoute au moins un Riot ID.");
   if (input.teamId && !(await teamMembership(userId, input.teamId))) throw notFound("Groupe");
-  if (!rateLimit(`scout:${userId}`, 10, 3600_000)) throw new HttpError(429, "rate_limited", "Trop de rapports récents, réessaie dans un moment.");
+  if (!rateLimit(`scout:${userId}`, (await userLimits(userId)).scoutReportsPerHour, 3600_000)) throw new HttpError(429, "rate_limited", "Trop de rapports récents, réessaie dans un moment.");
   let c: RiotClient;
   try {
     c = opts.client ?? riotClient();

@@ -11,6 +11,7 @@ import { answerWithKnowledgeRules } from "./rulesKnowledge";
 import type { Source } from "./context";
 import { answerWithLlm, CoachLlmError, llmConfigured, validateCitations, type HistoryTurn, type LlmUsage } from "./llm";
 import type Anthropic from "@anthropic-ai/sdk";
+import { userLimits } from "../plans";
 
 export const askSchema = z.object({ content: z.string().trim().min(2).max(1000) });
 
@@ -136,7 +137,9 @@ export function coachBudgetMicros(): number | null {
 
 /** Dépense IA du joueur depuis le 1er du mois (UTC), comparée à la limite. */
 export async function monthlyBudget(userId: string, now = new Date()) {
-  const limitMicros = coachBudgetMicros();
+  // Limite de l'offre de l'utilisateur (gratuite : COACH_MONTHLY_BUDGET_USD ; premium : plus élevée).
+  const usd = (await userLimits(userId)).aiMonthlyUsd;
+  const limitMicros = usd ? Math.round(usd * 1e6) : coachBudgetMicros();
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const agg = limitMicros
     ? await prisma.coachMessage.aggregate({ where: { role: "assistant", createdAt: { gte: since }, thread: { userId } }, _sum: { costMicros: true } })
