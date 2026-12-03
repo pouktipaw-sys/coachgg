@@ -1,0 +1,19 @@
+# Codespaces : l'appli + une base Postgres, sans PC (lien temporaire ouvert depuis le téléphone).
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
+    volumes:
+      - ../..:/workspaces:cached
+    command: sleep infinity
+    depends_on: [db]
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: coachgg
+      POSTGRES_PASSWORD: coachgg
+      POSTGRES_DB: coachgg
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
