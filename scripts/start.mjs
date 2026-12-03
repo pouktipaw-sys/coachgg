@@ -36,6 +36,7 @@ async function isUp() {
 }
 
 function openBrowser() {
+  if (process.env.COACHGG_NO_BROWSER) return; // lancé par « Partager en ligne » : l'adresse publique est affichée à la place
   const cmd = win ? ["cmd", ["/c", "start", "", URL_APP]] : process.platform === "darwin" ? ["open", [URL_APP]] : ["xdg-open", [URL_APP]];
   const manual = () => say(`Ouvre ${URL_APP} dans ton navigateur.`);
   try {

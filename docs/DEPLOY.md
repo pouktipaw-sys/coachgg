@@ -51,7 +51,7 @@ icacls C:\Users\Vega\Downloads\ssh-key.key /inheritance:r /grant:r "%USERNAME%:R
 Puis, sur le serveur :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/vibrant-babbage-jlrlcv/deploy/install.sh | bash
 ```
 
 À la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.
@@ -181,19 +181,18 @@ Le localhost sert de terrain de test sans risque pour les vrais comptes.
 
 # Alternative la plus simple : partager depuis son PC (tunnel Cloudflare)
 
-Gratuit, sans compte ni carte, 5 minutes. Limite : le site n'est accessible que **pendant que ton PC est allumé**
-avec l'appli lancée, et l'adresse change à chaque lancement du tunnel.
+Gratuit, sans compte ni carte. Limite : le site n'est accessible que **pendant que ton PC est allumé** avec la fenêtre
+ouverte, et l'adresse change à chaque lancement.
+
+Double-clique sur **`Partager en ligne.bat`** : il installe `cloudflared` la première fois (via winget), démarre CoachGG
+et affiche l'adresse publique `https://xxxx.trycloudflare.com`, utilisable depuis n'importe quel téléphone ou PC.
+
+À la main (même résultat) :
 
 ```bash
 winget install Cloudflare.cloudflared
 ```
 
-Terminal 1 (l'appli, comme d'habitude) : `npm run dev:all`
-
-Terminal 2 :
-
 ```bash
 cloudflared tunnel --url http://localhost:3000
 ```
-
-L'adresse `https://xxxx.trycloudflare.com` affichée est utilisable depuis n'importe quel téléphone ou PC.
