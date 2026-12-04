@@ -23,8 +23,19 @@ function resolvePython(configured: string | null): string {
 }
 
 export const env = {
+  /**
+   * Adresse publique du site, toujours une URL complète sans « / » final. Tolère une valeur saisie
+   * sans « https:// » (ex. « monsite.vercel.app ») ; vide ou illisible : adresse locale par défaut.
+   */
   get appUrl() {
-    return process.env.APP_URL ?? "http://localhost:3000";
+    const raw = process.env.APP_URL?.trim().replace(/\/+$/, "");
+    if (!raw) return "http://localhost:3000";
+    const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    try {
+      return new URL(withScheme).origin;
+    } catch {
+      return "http://localhost:3000";
+    }
   },
   get storageDir() {
     return process.env.STORAGE_DIR ?? "./storage";
