@@ -23,8 +23,7 @@ services:
         fromDatabase:
           name: coachgg-db
           property: connectionString
-      - key: APP_URL
-        sync: false # à remplir : l'adresse donnée par Render, ex. https://coachgg.onrender.com
+      # APP_URL : inutile, l'adresse Render (RENDER_EXTERNAL_URL) est utilisée automatiquement.
       - key: STORAGE_DIR
         value: /app/storage
       - key: FFMPEG_THREADS

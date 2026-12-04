@@ -28,7 +28,8 @@ export const env = {
    * sans « https:// » (ex. « monsite.vercel.app ») ; vide ou illisible : adresse locale par défaut.
    */
   get appUrl() {
-    const raw = process.env.APP_URL?.trim().replace(/\/+$/, "");
+    // Hébergeurs : Render fournit RENDER_EXTERNAL_URL tout seul, rien à saisir.
+    const raw = (process.env.APP_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim() || "").replace(/\/+$/, "");
     if (!raw) return "http://localhost:3000";
     const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
     try {

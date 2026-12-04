@@ -27,6 +27,10 @@ describe("protection CSRF (origine)", () => {
         expect((await post({ origin: "http://localhost:3000", host: "localhost:3000" })).status).toBe(200);
         expect((await post({ origin: "https://site-pirate.com", host: "localhost:3000" })).status).toBe(403);
       }
+      process.env.APP_URL = "";
+      process.env.RENDER_EXTERNAL_URL = "https://coachgg.onrender.com";
+      expect(env.appUrl).toBe("https://coachgg.onrender.com");
+      delete process.env.RENDER_EXTERNAL_URL;
       process.env.APP_URL = "coachgg.vercel.app/";
       expect(env.appUrl).toBe("https://coachgg.vercel.app");
       expect((await post({ origin: "https://coachgg.vercel.app", host: "localhost:3000" })).status).toBe(200);
