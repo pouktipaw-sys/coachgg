@@ -312,6 +312,7 @@ MATCH_BLOCK = 24         # taille des blocs de vérification (image de 480 px)
 MATCH_MIN_VAR = 9.0      # bloc assez détaillé (variance) pour compter
 CUT_SHARE = 0.45         # part de l'image différente même caméra retirée au-delà : saut de caméra → ignoré
                          # (banc : combat ≤ 0,34 ; saut de caméra ≥ 0,55)
+OWN_FLOOR = 0.015         # normale minimale du mouvement propre inhabituel (1,5 % de l'image ; combat : 3-10 %)
 FIGHT_MOTION = 1.8       # mouvement propre ≥ 1,8 × la normale de la vidéo …
 FIGHT_CLOSE = 0.30       # … avec un ennemi à moins de 30 % de la largeur d'un allié
 FIGHT_MOTION_ALONE = 3.0 # sans barres de vie lisibles : mouvement propre ≥ 3 × la normale ET ennemi visible
@@ -486,7 +487,7 @@ def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tu
     if finite.sum() < 3:
         return [], info
     med = float(np.median(own[finite]))
-    base = max(med, 0.004)  # vidéo très calme : plancher (0,4 % de l'image)
+    base = max(med, OWN_FLOOR)  # vidéo très calme : plancher (bruit de compression, petits mouvements)
     info["ownMedian"] = round(med, 4)
     ratio = np.where(finite, own / base, 0.0)
     ratio = np.convolve(ratio, np.ones(3) / 3, mode="same") if n >= 3 else ratio  # lisse 1,5 s

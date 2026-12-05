@@ -245,14 +245,16 @@ le farm aux sorts. Maintenant, par image analysée (2 i/s, lecture en 960 px) :
    haut en 1080p, cadre sombre ; barres de sbires (trop fines) et décor coloré sans cadre écartés. Donne le nombre
    d'ennemis / alliés visibles et leur distance.
 
-**Combat** = mouvement propre inhabituel ≥ 1,8 × la normale **et** ennemi et allié au contact (≤ 30 % de la largeur),
+**Combat** = mouvement propre inhabituel ≥ 1,8 × la normale de la vidéo (normale comptée au moins 1,5 % de l'image :
+le bruit de compression d'une vidéo très calme ne suffit pas) **et** ennemi et allié au contact (≤ 30 % de la largeur),
 ou ≥ 3 × avec un ennemi visible. Caméra impossible à retirer pendant un combat (balayage très rapide) : seules des
 barres clairement mêlées (≥ 2 ennemis et un allié à ≤ 15 %) pendant ≥ 3 s font un combat, en confiance faible.
 
-| Banc synthétique (10 vidéos de combat et pièges) | auto-0.2.0 (« forte activité ») | auto-0.3.0 |
+| Banc synthétique (48 vidéos, dont 10 de combat et pièges) | auto-0.2.0 (« forte activité ») | auto-0.3.0 |
 |---|---|---|
 | Combats trouvés | — (signal non distinctif) | **7/7** (webcam + chat + compression, caméra qui bouge, 1440p 60 i/s, 720p, 3 s, combat + mort) |
-| Fausses alertes | — | **0** |
+| Fausses alertes (48 vidéos, webcams et morts comprises) | — | **0** |
+| Morts (non-régression) | 43/43 | **44/44**, 0 fausse alerte, écart moyen 46 ms |
 | Pièges déjoués | — | **6/6** (caméra très rapide, sauts de caméra, ennemi calme à côté, farm aux sorts, balayages autour des combats) |
 | Glissement de caméra (comparé à la vraie caméra) | — | 0 erreur pendant les combats ; trop rapide / saut → image ignorée |
 

@@ -143,10 +143,10 @@ def camera(t: float, sc: dict, W: int, H: int) -> tuple[int, int]:
     return int(np.clip(cx, W / 2 + 1, 2.5 * W - 1)), int(np.clip(cy, H / 2 + 1, 2.5 * H - 1))
 
 
-def hp_bar(frame, x: int, y: int, color, frac: float, champion: bool = True) -> None:
+def hp_bar(frame, x: int, y: int, color, frac: float, champion: bool = True, k: float = 1.0) -> None:
     """Barre de vie au-dessus d'une unité : cadre noir, partie vide sombre, remplissage coloré (comme dans LoL).
     Champion : ~108 × 9 px en 1080p ; sbire : ~36 × 3 px."""
-    bw, bh = (36, 3) if champion else (12, 1)
+    bw, bh = (round(36 * k), round(3 * k)) if champion else (round(12 * k), max(1, round(k)))  # k : échelle (rendu > 640 px)
     x0, y0 = int(x - bw / 2), int(y)
     cv2.rectangle(frame, (x0 - 1, y0 - 1), (x0 + bw, y0 + bh), (12, 12, 12), -1)
     fill = max(1, int(bw * min(1.0, max(0.0, frac))))
@@ -165,15 +165,16 @@ def draw_entities(frame, t: float, i: int, sc: dict, cx: int, cy: int, W: int, H
     to_screen = lambda wx, wy: (int(wx - cx + W / 2), int(wy - cy + H / 2))  # noqa: E731
     on = lambda p: -40 < p[0] < W + 40 and -40 < p[1] < H + 40  # noqa: E731
     r_ch = H // 30
+    sk = H / 360  # tailles (barres, sorts) proportionnelles à la résolution du rendu, comme dans le jeu
     # Voie : 10 sbires qui avancent et reculent le long d'une diagonale de la carte.
-    for k in range(10):
-        u = 0.15 + 0.07 * k + 0.05 * math.sin(t * 0.4 + k)
+    for j in range(10):
+        u = 0.15 + 0.07 * j + 0.05 * math.sin(t * 0.4 + j)
         wx, wy = 0.5 * W + u * 2 * W, 2.5 * H - u * 2 * H
         p = to_screen(wx, wy)
         if on(p):
-            col = RED if k >= 5 else BLUE
-            cv2.circle(frame, p, 4, tuple(int(c * 0.8) for c in col), -1)
-            hp_bar(frame, p[0], p[1] - 9, col, 0.4 + 0.6 * (0.5 + 0.5 * math.sin(t + k)), champion=False)
+            col = RED if j >= 5 else BLUE
+            cv2.circle(frame, p, max(4, int(4 * sk)), tuple(int(c * 0.8) for c in col), -1)
+            hp_bar(frame, p[0], p[1] - int(9 * sk), col, 0.4 + 0.6 * (0.5 + 0.5 * math.sin(t + j)), champion=False, k=sk)
     fight = in_windows(t, sc.get("fights"))
     calm = in_windows(t, sc.get("calm"))
     farm = in_windows(t, sc.get("farm"))
@@ -197,9 +198,9 @@ def draw_entities(frame, t: float, i: int, sc: dict, cx: int, cy: int, W: int, H
     for x, y, col, hp in champs:
         if on((x, y)):
             cv2.circle(frame, (x, y), r_ch, tuple(int(c * 0.85) for c in col), -1)
-            hp_bar(frame, x, y - r_ch - 8, col, hp)
+            hp_bar(frame, x, y - r_ch - int(8 * sk), col, hp, k=sk)
     cv2.circle(frame, (W // 2, H // 2), r_ch, (40, 150, 60), -1)  # toi
-    hp_bar(frame, W // 2, H // 2 - r_ch - 8, GREEN, 0.85 - (0.5 * (t - fight[0]) / max(0.1, fight[1] - fight[0]) if fight else 0))
+    hp_bar(frame, W // 2, H // 2 - r_ch - int(8 * sk), GREEN, 0.85 - (0.5 * (t - fight[0]) / max(0.1, fight[1] - fight[0]) if fight else 0), k=sk)
     if fight or farm:
         # Sorts : cercles qui grandissent, éclairs, projectiles — renouvelés plusieurs fois par seconde.
         rr = np.random.default_rng(s * 100_000 + int(t * 6))
@@ -212,13 +213,13 @@ def draw_entities(frame, t: float, i: int, sc: dict, cx: int, cy: int, W: int, H
                 u = rr.uniform(0.15, 0.85)
                 ox, oy = to_screen(0.5 * W + u * 2 * W, 2.5 * H - u * 2 * H)
             col = VFX[int(rr.integers(len(VFX)))]
-            rad = int(4 + ph * rr.uniform(10, 30))
-            cv2.circle(frame, (int(ox), int(oy)), rad, col, int(rr.integers(1, 4)) if rr.random() < 0.6 else -1)
+            rad = int((4 + ph * rr.uniform(10, 30)) * sk)
+            cv2.circle(frame, (int(ox), int(oy)), rad, col, max(1, int(rr.integers(1, 4) * sk)) if rr.random() < 0.6 else -1)
         if fight:
             for x, y, col, _ in champs:  # projectiles vers toi
                 a = (t * 5 + x) % 1
                 px, py = int(x + (W / 2 - x) * a), int(y + (H / 2 - y) * a)
-                cv2.line(frame, (px, py), (int(px + 8 * math.cos(t * 13)), int(py + 8 * math.sin(t * 13))), (200, 255, 255), 2)
+                cv2.line(frame, (px, py), (int(px + 8 * sk * math.cos(t * 13)), int(py + 8 * sk * math.sin(t * 13))), (200, 255, 255), max(2, int(2 * sk)))
 
 
 def render(path: str, sc: dict) -> dict:
