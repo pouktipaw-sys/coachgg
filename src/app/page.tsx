@@ -125,8 +125,13 @@ export default async function Home() {
           </Link>
         </section>
 
-        <footer className="py-10 text-center text-xs text-muted">
-          CoachGG n&apos;est ni approuvé ni sponsorisé par Riot Games. League of Legends est une marque de Riot Games, Inc.
+        <footer className="space-y-2 py-10 text-center text-xs text-muted">
+          <p>
+            <Link href="/legal/mentions" className="underline hover:text-text">Mentions légales</Link>
+            {" · "}
+            <Link href="/legal/confidentialite" className="underline hover:text-text">Confidentialité</Link>
+          </p>
+          <p>CoachGG n&apos;est ni approuvé ni sponsorisé par Riot Games. League of Legends est une marque de Riot Games, Inc.</p>
         </footer>
       </div>
     </main>
