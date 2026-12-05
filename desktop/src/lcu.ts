@@ -151,7 +151,10 @@ export function readChampSelect(s: ChampSelect) {
   const locked = !!myPick?.completed && championId > 0;
   const taken = [...s.myTeam.map((p) => p.championId), ...s.theirTeam.map((p) => p.championId), ...(s.bans?.myTeamBans ?? []), ...(s.bans?.theirTeamBans ?? [])].filter((id) => id > 0 && id !== championId);
   const enemyLaner = role ? s.theirTeam.find((p) => p.assignedPosition && POSITIONS[p.assignedPosition.toLowerCase()] === role && p.championId > 0)?.championId ?? null : null;
-  return { role, championId, locked, taken: [...new Set(taken)], enemyLaner };
+  // Composition : champions choisis (ou survolés, pour ton équipe) de chaque côté.
+  const allies = [...new Set(s.myTeam.map((p) => p.championId).filter((id) => id > 0))];
+  const enemies = [...new Set(s.theirTeam.map((p) => p.championId).filter((id) => id > 0))];
+  return { role, championId, locked, taken: [...new Set(taken)], enemyLaner, allies, enemies };
 }
 
 /**

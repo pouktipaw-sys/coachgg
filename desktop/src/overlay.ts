@@ -1,13 +1,16 @@
-// Fenêtre par-dessus le jeu (comme Blitz), TES informations uniquement :
+// Fenêtre par-dessus le jeu (comme Blitz) :
 //  • le sort à monter maintenant, selon l'ordre conseillé (au passage de niveau) ;
 //  • le prochain objet du build conseillé que tu n'as pas encore ;
-//  • tes sbires par minute face à l'objectif de ton rang.
-// Rien sur les ennemis, aucune information que le jeu ne te donne pas déjà, aucune action à ta place.
+//  • tes sbires par minute face à l'objectif de ton rang ;
+//  • minuteurs (objectifs annoncés à tous, sorts et buffs ennemis SAISIS par toi) et écart d'or estimé d'après les
+//    objets visibles dans le tableau des scores (voir ingame.ts).
+// Aucune information que le jeu ne te donne pas déjà, aucune action à ta place.
 // Fenêtre transparente qui ne capte pas les clics (Electron, téléchargé à la première utilisation).
 // DÉSACTIVÉE par défaut (overlay.enabled dans config.json, ou la case dans l'interface locale).
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import type { MyStats } from "./liveclient";
+import type { GoldDiff, Timer } from "./ingame";
 
 export type Skill = "Q" | "W" | "E" | "R";
 export type AbilityLevels = Record<Skill, number>;
@@ -47,10 +50,17 @@ export type OverlayData = {
   nextItem: { itemId: number; name: string | null; icon: string | null } | null;
   cs: { perMin: number; target: number | null; tier: string | null; ahead: boolean | null } | null;
   kda: string | null;
+  gold?: GoldDiff | null;
+  timers?: Timer[];
 };
 
-export function overlayData(stats: MyStats | null, live: { abilities: AbilityLevels; items: number[] } | null, build: OverlayBuild | null): OverlayData {
-  if (!stats) return { inGame: false, level: null, skillNow: null, skillOrder: build?.skillOrder ?? null, nextItem: null, cs: null, kda: null };
+export function overlayData(
+  stats: MyStats | null,
+  live: { abilities: AbilityLevels; items: number[] } | null,
+  build: OverlayBuild | null,
+  table: { gold: GoldDiff | null; timers: Timer[] } = { gold: null, timers: [] },
+): OverlayData {
+  if (!stats) return { inGame: false, level: null, skillNow: null, skillOrder: build?.skillOrder ?? null, nextItem: null, cs: null, kda: null, gold: null, timers: [] };
   const target = build?.csTarget?.perMin ?? null;
   return {
     inGame: true,
@@ -64,6 +74,9 @@ export function overlayData(stats: MyStats | null, live: { abilities: AbilityLev
     // Sbires par minute peu parlants avant 3 minutes.
     cs: stats.gameTimeSec >= 180 ? { perMin: stats.csPerMin, target, tier: build?.csTarget?.tier ?? null, ahead: target != null ? stats.csPerMin >= target : null } : null,
     kda: `${stats.kills}/${stats.deaths}/${stats.assists}`,
+    // Écart d'or peu parlant avant 2 minutes (objets de départ identiques).
+    gold: stats.gameTimeSec >= 120 ? table.gold : null,
+    timers: [...table.timers].sort((a, b) => a.remainingSec - b.remainingSec).slice(0, 8),
   };
 }
 

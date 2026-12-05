@@ -96,3 +96,18 @@ Ce n'est pas encore un installateur `.exe` : Node.js et le dossier du projet res
   pas, aucun clic. Fenêtre Electron transparente qui laisse passer les clics (`desktop/overlay/main.cjs`), téléchargée
   à la première utilisation ; jeu en « fenêtré sans bordure ». Non testée sur un vrai PC avec le jeu : à vérifier.
 - **Jamais** : bannissement, choix ou verrouillage automatiques.
+
+## Minuteurs, écart d'or, composition d'équipe
+
+- **Minuteurs d'objectifs** (fenêtre en jeu) : dragon, héraut, baron, inhibiteurs, calculés à partir des annonces
+  publiques de la partie (API locale, lecture seule). Durées regroupées dans `desktop/src/ingame.ts` (à ajuster si un
+  patch les change).
+- **Sorts et buffs ennemis** : **saisis par le joueur** quand il les voit (rien n'est deviné) — `Ctrl+Maj+1…5` :
+  Saut éclair de l'ennemi haut / jungle / milieu / tireur / support ; `Ctrl+Alt+1…5` : son autre sort ;
+  `Ctrl+Maj+B` / `Ctrl+Maj+R` : buff bleu / rouge ennemi tombé. Délais sans accélération de sort (approximatifs).
+- **Écart d'or** : estimé d'après les objets visibles par tous dans le tableau des scores (comme Blitz), équipe et
+  adversaire de voie ; affiché à partir de 2 minutes.
+- **Composition d'équipe** (sélection des champions, interface locale) : part de dégâts magiques des deux équipes,
+  manques (dégâts magiques / physiques, ligne de front, engagement, portée, protection), conseils contre l'équipe
+  adverse et champions de ton rôle qui comblent les manques (statistiques méta du rôle si collectées, sinon classes
+  officielles). Code : `src/lib/teamComp.ts`, `/api/meta/draft?allies=…&enemies=…`.

@@ -34,7 +34,7 @@ describe("client LoL : sélection des champions", () => {
   it("lockfile et lecture de la sélection (rôle, champion verrouillé, pris et bannis, adversaire de voie)", () => {
     expect(parseLockfile("LeagueClient:1234:54321:secret:https")).toEqual({ port: 54321, password: "secret", protocol: "https" });
     expect(parseLockfile("invalide")).toBeNull();
-    expect(readChampSelect(session(false))).toEqual({ role: "MIDDLE", championId: 103, locked: false, taken: [64, 238, 157], enemyLaner: 238 });
+    expect(readChampSelect(session(false))).toMatchObject({ role: "MIDDLE", championId: 103, locked: false, taken: [64, 238, 157], enemyLaner: 238, allies: [64, 103], enemies: [238] });
     expect(readChampSelect(session(true)).locked).toBe(true);
   });
 

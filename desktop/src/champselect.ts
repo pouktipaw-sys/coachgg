@@ -6,11 +6,14 @@ import type { AgentConfig } from "./config";
 import { type Lcu, orderSpells, readChampSelect } from "./lcu";
 
 type Advice = Awaited<ReturnType<CoachApi["draftAdvice"]>>["advice"];
+type Comp = Awaited<ReturnType<CoachApi["draftAdvice"]>>["comp"];
 
 export class ChampSelectAssistant {
   status: "client_closed" | "idle" | "in_champ_select" = "client_closed";
   message = "";
   advice: Advice = null;
+  /** Composition d'équipe : manques à combler, conseils contre l'équipe adverse, choix qui complètent l'équipe. */
+  comp: Comp = null;
   /** Dernier build importé (fenêtre en jeu : ordre des sorts, prochain objet, objectif de sbires). */
   build: Awaited<ReturnType<CoachApi["metaBuild"]>>["build"] = null;
   private applied: number | null = null; // champion pour lequel l'import a déjà été fait dans cette sélection
@@ -25,7 +28,7 @@ export class ChampSelectAssistant {
   ) {}
 
   snapshot() {
-    return { status: this.status, message: this.message, advice: this.advice };
+    return { status: this.status, message: this.message, advice: this.advice, comp: this.comp };
   }
 
   async tick() {
@@ -48,6 +51,7 @@ export class ChampSelectAssistant {
       this.message = "En attente d'une sélection des champions.";
       this.applied = null;
       this.advice = null;
+      this.comp = null;
       this.adviceKey = "";
       return;
     }
@@ -58,11 +62,13 @@ export class ChampSelectAssistant {
       return;
     }
     // Conseils : recalculés quand la sélection change (au plus toutes les 5 s).
-    const key = `${info.role}|${info.enemyLaner}|${info.taken.join(",")}`;
+    const key = `${info.role}|${info.enemyLaner}|${info.taken.join(",")}|${info.allies.join(",")}|${info.enemies.join(",")}`;
     if (info.role && key !== this.adviceKey && Date.now() - this.adviceAt > 5000) {
       this.adviceKey = key;
       this.adviceAt = Date.now();
-      this.advice = (await this.api.draftAdvice(info.role, info.enemyLaner, info.taken).catch(() => ({ advice: null }))).advice;
+      const r = await this.api.draftAdvice(info.role, info.enemyLaner, info.taken, { allies: info.allies, enemies: info.enemies }).catch(() => ({ advice: null, comp: null }));
+      this.advice = r.advice;
+      this.comp = r.comp ?? null;
     }
     if (!info.locked) {
       this.message = info.championId ? "Champion survolé : les runes seront importées quand tu le verrouilles." : "Choisis ton champion.";

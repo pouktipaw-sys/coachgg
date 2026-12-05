@@ -83,9 +83,12 @@ export class CoachApi {
     );
   }
 
-  draftAdvice(role: string, enemy: number | null, taken: number[]) {
-    return this.call<{ advice: { patch: string; counters: { championId: number; name?: string; winrate: number; games: number }[]; best: { championId: number; name?: string; winrate: number; tier: string }[]; bans: { championId: number; name?: string; winrate: number }[] } | null }>(
-      `/api/meta/draft?role=${role}${enemy ? `&enemy=${enemy}` : ""}${taken.length ? `&taken=${taken.join(",")}` : ""}`,
+  draftAdvice(role: string, enemy: number | null, taken: number[], team: { allies: number[]; enemies: number[] } = { allies: [], enemies: [] }) {
+    return this.call<{
+      advice: { patch: string; counters: { championId: number; name?: string; winrate: number; games: number }[]; best: { championId: number; name?: string; winrate: number; tier: string }[]; bans: { championId: number; name?: string; winrate: number }[] } | null;
+      comp?: { needs: { need: string; text: string }[]; enemyTips: string[]; picks: { championId: number; name: string; fills: string[]; winrate: number | null }[]; allies: { magicShare: number | null }; enemies: { magicShare: number | null } } | null;
+    }>(
+      `/api/meta/draft?role=${role}${enemy ? `&enemy=${enemy}` : ""}${taken.length ? `&taken=${taken.join(",")}` : ""}${team.allies.length ? `&allies=${team.allies.join(",")}` : ""}${team.enemies.length ? `&enemies=${team.enemies.join(",")}` : ""}`,
     );
   }
 

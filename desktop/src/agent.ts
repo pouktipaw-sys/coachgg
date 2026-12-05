@@ -3,6 +3,7 @@
 // (découpage) → file d'envoi persistante → envoi reprenable → nettoyage.
 import type { ChildProcess } from "node:child_process";
 import { launchOverlay, overlayData, type OverlayData } from "./overlay";
+import { addMark, flashSlot, goldDiff, markTimers, myTeamOf, objectiveTimers, type Mark, type Position, type ScoreboardPlayer } from "./ingame";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -68,6 +69,9 @@ export class Agent {
   /** Fenêtre en jeu (tes infos seulement) : données affichées, adresse locale, processus Electron. */
   overlay: OverlayData | null = null;
   overlayUrl: string | null = null;
+  /** Minuteurs saisis par le joueur pendant la partie (sorts et buffs ennemis vus). */
+  marks: Mark[] = [];
+  private board: { me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null = null;
   private overlayProc: ChildProcess | null = null;
   private probe: GameProbe;
   private api: CoachApi;
@@ -142,6 +146,7 @@ export class Agent {
     const backend = this.backend as "gdigrab" | "testsrc";
     const handle = startRecording(backend, this.cfg.capture, file, { maxBytes: availableForRecording(this.dir, this.cfg.storage.maxDiskBytes) });
     this.current = { file, startedAt, gameTimeAtStartSec: gameTimeSec, handle };
+    this.marks = [];
     writeFileSync(this.markerPath, JSON.stringify({ file, startedAt, gameTimeAtStartSec: gameTimeSec }));
     this.setState("recording", `Enregistrement en cours (fenêtre du jeu uniquement, sans micro ni webcam).`);
     // Écran de chargement : informations publiques des 10 joueurs (affichées dans l'interface locale, jamais sur le jeu).
@@ -169,15 +174,38 @@ export class Agent {
       return;
     }
     const loadout = this.probe.myLoadout ? await this.probe.myLoadout().catch(() => null) : null;
-    this.overlay = overlayData(this.companion, loadout, this.champSelect.build);
+    this.board = this.probe.scoreboard ? await this.probe.scoreboard().catch(() => null) : null;
+    const t = this.companion?.gameTimeSec ?? null;
+    const list = this.board?.list ?? [];
+    const team = myTeamOf(this.board?.me ?? null, list);
+    const timers = t == null ? [] : [...objectiveTimers(this.watcher.lastEvents, t, team), ...markTimers(this.marks, list, team, t)];
+    this.overlay = overlayData(this.companion, loadout, this.champSelect.build, { gold: goldDiff(this.board?.me ?? null, list), timers });
     if (!this.overlayProc && this.overlayUrl) {
       this.overlayProc = launchOverlay(this.overlayUrl, this.log);
       this.overlayProc?.on("exit", () => (this.overlayProc = null));
     }
   }
 
+  /**
+   * Raccourci clavier du joueur : « j'ai vu le Saut éclair du Milieu ennemi » (spell, sans slot = Saut éclair),
+   * « j'ai vu son autre sort » (slot « other »), « j'ai vu le buff bleu/rouge ennemi tomber ».
+   */
+  mark(input: { kind: "spell"; position: Position; slot?: "flash" | "other" } | { kind: "buff"; buff: "blue" | "red" }) {
+    const t = this.companion?.gameTimeSec;
+    if (!this.current || t == null) return false;
+    if (input.kind === "buff") this.marks = addMark(this.marks, { kind: "buff", buff: input.buff, atSec: t });
+    else {
+      const list = this.board?.list ?? [];
+      const flash = flashSlot(list, myTeamOf(this.board?.me ?? null, list), input.position);
+      const slot = input.slot === "other" ? (flash === 1 ? 2 : 1) : flash;
+      this.marks = addMark(this.marks, { kind: "spell", position: input.position, slot, atSec: t });
+    }
+    return true;
+  }
+
   private async onGameEnd() {
     this.loadingScreen = null;
+    this.marks = [];
     const cur = this.current;
     if (!cur?.handle) return;
     this.current = null;

@@ -6,6 +6,7 @@
 // pour les exploiter APRÈS le match. Aucun affichage, aucun conseil en partie,
 // aucune lecture mémoire, aucune interaction avec le processus du jeu.
 import https from "node:https";
+import type { ScoreboardPlayer } from "./ingame";
 
 export type LiveEvent = { name: string; gameTimeMs: number; killer?: string | null; victim?: string | null; assisters?: string[] };
 
@@ -17,6 +18,8 @@ export interface GameProbe {
   myStats?(): Promise<MyStats | null>;
   /** Fenêtre en jeu : tes sorts et ton inventaire. */
   myLoadout?(): Promise<{ abilities: { Q: number; W: number; E: number; R: number }; items: number[] } | null>;
+  /** Fenêtre en jeu : tableau des scores public (touche Tab) pour l'écart d'or et les minuteurs. */
+  scoreboard?(): Promise<{ me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null>;
 }
 
 export type MyStats = { gameTimeSec: number; level: number; gold: number; kills: number; deaths: number; assists: number; cs: number; csPerMin: number; wards: number };
@@ -116,6 +119,14 @@ export class LiveClientProbe implements GameProbe {
     return pickMyStats(active, list, gs?.gameTime ?? null);
   }
 
+  /** Tableau des scores (ce que tout joueur voit avec Tab) : équipes, postes, objets, sorts d'invocateur. */
+  async scoreboard() {
+    const [active, list] = await Promise.all([
+      getJson<{ riotId?: string; summonerName?: string }>(this.base, "/liveclientdata/activeplayer"),
+      getJson<ScoreboardPlayer[]>(this.base, "/liveclientdata/playerlist"),
+    ]);
+    return list ? { me: active ? { riotId: active.riotId, summonerName: active.summonerName } : null, list } : null;
+  }
 }
 
 export type WatcherEvent = { type: "start"; gameTimeSec: number } | { type: "end"; reason: "game_end_event" | "client_gone" };

@@ -33,7 +33,7 @@ async function getJson<T>(path: string): Promise<T> {
 
 export const ddVersion = () => cached("version", async () => (await getJson<string[]>("/api/versions.json"))[0]!);
 
-export type DdChampion = { id: string; key: string; name: string; title: string; tags: string[]; blurb: string; image: { full: string } };
+export type DdChampion = { id: string; key: string; name: string; title: string; tags: string[]; blurb: string; image: { full: string }; info?: { attack: number; defense: number; magic: number; difficulty: number } };
 export type DdSpell = { id: string; name: string; description: string; cooldownBurn?: string; costBurn?: string; rangeBurn?: string; image: { full: string } };
 export type DdChampionDetail = DdChampion & {
   lore: string;
