@@ -94,7 +94,7 @@ export class CoachApi {
 
   /** Partie en cours du compte Riot principal (écran de chargement). */
   liveGame() {
-    return this.call<{ account: { gameName: string; tagLine: string }; game: null | { mode: string; teams: { teamId: number; bans: string[]; players: { riotId: string | null; isMe: boolean; champion: string; spells: { name: string }[]; rank: { tier: string; division: string; lp: number; wins: number; losses: number } | null; winrate: number | null; mastery: { level: number; points: number } | null }[] }[] } }>("/api/live");
+    return this.call<{ account: { gameName: string; tagLine: string }; scouting?: { opponent: { riotId: string | null; champion: string; traits: string[]; winrate: number | null; games: number } | null; plan: string[] } | null; game: null | { mode: string; teams: { teamId: number; bans: string[]; players: { riotId: string | null; isMe: boolean; champion: string; spells: { name: string }[]; rank: { tier: string; division: string; lp: number; wins: number; losses: number } | null; winrate: number | null; mastery: { level: number; points: number } | null }[] }[] } }>("/api/live");
   }
 
   liveEvents(id: string, activePlayer: string, events: LiveEvent[]) {

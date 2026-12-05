@@ -64,6 +64,8 @@ export class Agent {
   readonly champSelect: ChampSelectAssistant;
   /** Écran de chargement : les 10 joueurs de la partie (rang, taux de victoire, maîtrise), récupérés au début de la partie. */
   loadingScreen: Awaited<ReturnType<CoachApi["liveGame"]>>["game"] = null;
+  /** Adversaire de voie et plan de jeu (écran de chargement). */
+  scouting: Awaited<ReturnType<CoachApi["liveGame"]>>["scouting"] = null;
   /** Compagnon de partie : tes statistiques en direct (API locale du jeu, lecture seule), pour un 2e écran. */
   companion: MyStats | null = null;
   /** Fenêtre en jeu (tes infos seulement) : données affichées, adresse locale, processus Electron. */
@@ -92,6 +94,7 @@ export class Agent {
       appVersion: AGENT_VERSION,
       champSelect: this.champSelect.snapshot(),
       loadingScreen: this.loadingScreen,
+      scouting: this.scouting,
       companion: this.companion,
       overlay: this.overlay,
     };
@@ -156,10 +159,13 @@ export class Agent {
 
   async fetchLoadingScreen() {
     try {
-      this.loadingScreen = (await this.api.liveGame()).game;
+      const r = await this.api.liveGame();
+      this.loadingScreen = r.game;
+      this.scouting = r.scouting ?? null;
       if (this.loadingScreen) this.log("écran de chargement : joueurs de la partie récupérés");
     } catch {
       this.loadingScreen = null;
+      this.scouting = null;
     }
   }
 
@@ -205,6 +211,7 @@ export class Agent {
 
   private async onGameEnd() {
     this.loadingScreen = null;
+    this.scouting = null;
     this.marks = [];
     const cur = this.current;
     if (!cur?.handle) return;

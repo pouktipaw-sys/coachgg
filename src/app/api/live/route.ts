@@ -14,5 +14,6 @@ export const GET = authedOrDevice(async (req, user) => {
     riotId = `${id.gameName}#${id.tagLine}`;
     platform ??= id.platform;
   }
-  return json(await liveGame(riotId, platform ?? "EUW1"));
+  // Ton propre compte : analyse de l'adversaire de voie et plan de jeu en plus.
+  return json(await liveGame(riotId, platform ?? "EUW1", { scout: !sp.get("riotId") || sp.get("scout") === "1" }));
 });

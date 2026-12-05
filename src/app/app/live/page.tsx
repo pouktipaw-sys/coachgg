@@ -24,7 +24,9 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
   let error: string | null = null;
   if (q) {
     try {
-      data = await liveGame(q, platform);
+      // Ton propre compte : adversaire de voie et plan de jeu en plus.
+      const mine = ids.some((i) => `${i.gameName}#${i.tagLine}`.toLowerCase() === q.toLowerCase());
+      data = await liveGame(q, platform, { scout: mine });
     } catch (e) {
       error = e instanceof HttpError ? e.message : "Partie en cours indisponible pour le moment.";
     }
@@ -55,6 +57,20 @@ export default async function LivePage({ searchParams }: { searchParams: Promise
 
       {data && !data.game && (
         <EmptyState icon="target" title={`${data.account.gameName}#${data.account.tagLine} n'est pas en partie`} text="Lance une partie puis reviens ici : les informations s'affichent dès l'écran de chargement." />
+      )}
+
+      {data?.game && data.scouting && (
+        <section className="card-glow space-y-2" data-testid="scouting">
+          {data.scouting.opponent ? (
+            <>
+              <p className="eyebrow">Ton adversaire de voie</p>
+              <p className="font-display text-xl font-bold">{data.scouting.opponent.champion} <span className="text-sm font-normal text-muted">{data.scouting.opponent.riotId ?? ""}{data.scouting.opponent.winrate != null ? ` · ${data.scouting.opponent.winrate} % de victoires sur ses ${data.scouting.opponent.games} dernières parties` : ""}</span></p>
+              {data.scouting.opponent.traits.length > 0 && <ul className="list-disc pl-5 text-sm">{data.scouting.opponent.traits.map((t) => <li key={t}>{t}</li>)}</ul>}
+            </>
+          ) : <p className="text-sm text-muted">Adversaire de voie non identifié (postes récents différents) : plan de jeu général.</p>}
+          <p className="eyebrow pt-2">Plan de jeu</p>
+          <ol className="list-decimal space-y-1 pl-5">{data.scouting.plan.map((t) => <li key={t}>{t}</li>)}</ol>
+        </section>
       )}
 
       {data?.game && (

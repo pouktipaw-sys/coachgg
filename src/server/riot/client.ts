@@ -256,6 +256,9 @@ export type RiotParticipant = {
   summoner1Id?: number;
   summoner2Id?: number;
   placement?: number; // Arena : place finale (1 à 8)
+  firstBloodKill?: boolean;
+  firstBloodAssist?: boolean;
+  challenges?: { soloKills?: number };
   perks?: { styles: { style: number; selections: { perk: number }[] }[]; statPerks?: { offense: number; flex: number; defense: number } };
 };
 

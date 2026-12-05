@@ -33,6 +33,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
         { href: "/app/insights", label: "Stats avancées", icon: "stats" },
         { href: "/app/skills", label: "Rang suivant", icon: "rank" },
         { href: "/app/goals", label: "Objectifs", icon: "goal" },
+        { href: "/app/training", label: "Entraînement", icon: "target" },
         { href: "/app/coach", label: "Coach", icon: "coach" },
       ],
     },
@@ -54,6 +55,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
         { href: "/app/friends", label: "Amis", icon: "friends", badge: friendRequests },
         { href: "/app/teams", label: "Groupes", icon: "teams" },
         { href: "/app/invitations", label: "Invitations", icon: "mail", badge: invites },
+        { href: "/app/fun", label: "Espace détente", icon: "bolt" },
       ],
     },
     {

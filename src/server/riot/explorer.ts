@@ -7,6 +7,7 @@ import { badRequest, HttpError } from "../errors";
 import { RANKED_QUEUES, type RiotClient, type RiotLeagueEntry, type RiotMatch, PLATFORMS, RiotApiError, riotClient } from "./client";
 import { ddChampions, ddSummonerSpells, findChampion } from "./ddragon";
 import { type GameRow, byChampion, byRole, summarize } from "@/lib/riot/insights";
+import { gamePlan, scoutPlayer, type ScoutRow } from "@/lib/scouting";
 
 export function parseRiotId(input: string): { gameName: string; tagLine: string } {
   const m = /^\s*(.{3,16}?)\s*#\s*([A-Za-z0-9]{2,5})\s*$/u.exec(input);
@@ -120,7 +121,7 @@ export async function lookupPlayer(riotId: string, platform: string, opts: { cou
 }
 
 /** Partie en cours : 10 joueurs, champion, sorts, rang, maîtrise du champion joué. null si pas en partie. */
-export async function liveGame(riotId: string, platform: string, opts: { client?: RiotClient } = {}) {
+export async function liveGame(riotId: string, platform: string, opts: { client?: RiotClient; scout?: boolean } = {}) {
   const { gameName, tagLine } = parseRiotId(riotId);
   const plat = checkPlatform(platform);
   const c = client(opts.client);
@@ -148,8 +149,12 @@ export async function liveGame(riotId: string, platform: string, opts: { client?
         mastery: mastery ? { level: mastery.championLevel, points: mastery.championPoints } : null,
       };
     });
+    // Adversaire de voie (option) : habitudes des joueurs adverses sur leurs dernières parties, plan de jeu.
+    const me = players.find((p) => p.isMe) ?? null;
+    const scouting = opts.scout && me ? await scoutLane(c, plat, acc.puuid, me, g.participants, players).catch(() => null) : null;
     return {
       account: { gameName: acc.gameName, tagLine: acc.tagLine, platform: plat },
+      scouting,
       game: {
         mode: g.gameMode,
         queueId: g.gameQueueConfigId ?? null,
@@ -161,6 +166,42 @@ export async function liveGame(riotId: string, platform: string, opts: { client?
   } catch (e) {
     riotError(e);
   }
+}
+
+/** Lignes « habitudes » d'un joueur à partir de ses dernières parties publiques (MATCH-V5, mises en cache). */
+async function scoutRows(c: RiotClient, plat: string, puuid: string, count = 8): Promise<ScoutRow[]> {
+  const ids = await c.matchIds(puuid, plat, count, 0);
+  const matches = await pool(ids, 3, (id) => cachedMatch(c, id).catch(() => null));
+  return matches
+    .map((m) => {
+      const p = m?.info.participants.find((x) => x.puuid === puuid);
+      if (!m || !p) return null;
+      return {
+        win: p.win, championName: p.championName, role: p.teamPosition || null, kills: p.kills, deaths: p.deaths, assists: p.assists,
+        cs: p.totalMinionsKilled != null ? p.totalMinionsKilled + (p.neutralMinionsKilled ?? 0) : null,
+        durationSec: m.info.gameEndTimestamp ? m.info.gameDuration : Math.round(m.info.gameDuration / 1000),
+        firstBlood: !!(p.firstBloodKill || p.firstBloodAssist), soloKills: p.challenges?.soloKills ?? null,
+        at: new Date(m.info.gameStartTimestamp ?? m.info.gameCreation),
+      } satisfies ScoutRow;
+    })
+    .filter((r): r is ScoutRow => !!r);
+}
+
+/** Adversaire de voie = joueur adverse dont le poste principal récent est le même que le tien. */
+async function scoutLane(
+  c: RiotClient, plat: string, myPuuid: string, me: { teamId: number; champion: string },
+  participants: { puuid?: string | null; teamId: number }[], players: { teamId: number; champion: string; riotId: string | null }[],
+) {
+  const myRole = scoutPlayer(await scoutRows(c, plat, myPuuid, 10), me.champion).mainRole;
+  const enemies = participants.map((p, k) => ({ puuid: p.puuid, player: players[k]! })).filter((x) => x.player.teamId !== me.teamId && x.puuid);
+  const scouted = await pool(enemies, 2, async (e) => ({ ...e, s: scoutPlayer(await scoutRows(c, plat, e.puuid!), e.player.champion) }));
+  const opp = scouted.find((x) => myRole && x.s.mainRole === myRole) ?? null;
+  return {
+    myRole,
+    opponent: opp ? { riotId: opp.player.riotId, champion: opp.player.champion, ...opp.s } : null,
+    plan: gamePlan({ champion: me.champion }, opp ? { champion: opp.player.champion, ...opp.s } : null),
+    enemies: scouted.map((x) => ({ riotId: x.player.riotId, champion: x.player.champion, role: x.s.mainRole, traits: x.s.traits.slice(0, 2) })),
+  };
 }
 
 /** Tes parties réelles (base CoachGG) au format GameRow, avec l'adversaire de voie et les objets/runes. */
