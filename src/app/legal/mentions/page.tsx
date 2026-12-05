@@ -42,6 +42,10 @@ export default function MentionsPage() {
         autorisation est interdite.
       </p>
       <p>
+        CoachGG a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games.
+        Riot Games n&apos;approuve ni ne sponsorise ce projet.
+      </p>
+      <p>
         CoachGG n&apos;est ni approuvé ni sponsorisé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque ayant participé à la
         production ou à la gestion de League of Legends. League of Legends et Riot Games sont des marques ou des marques déposées de Riot Games, Inc.
       </p>

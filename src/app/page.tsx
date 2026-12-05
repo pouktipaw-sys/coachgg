@@ -131,7 +131,7 @@ export default async function Home() {
             {" · "}
             <Link href="/legal/confidentialite" className="underline hover:text-text">Confidentialité</Link>
           </p>
-          <p>CoachGG n&apos;est ni approuvé ni sponsorisé par Riot Games. League of Legends est une marque de Riot Games, Inc.</p>
+          <p>CoachGG a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games n&apos;approuve ni ne sponsorise ce projet.</p>
         </footer>
       </div>
     </main>
