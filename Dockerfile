@@ -1,5 +1,5 @@
 # CoachGG — image unique (site web + worker vidéo), compatible ARM (Oracle Ampere) et x86.
-# Contient Node, FFmpeg, Python + OpenCV (analyse), polices pour les clips annotés.
+# Contient Node, FFmpeg, Python + OpenCV (analyse), Chromium (montage Liamsi), polices pour les clips annotés.
 FROM node:22-trixie-slim AS node
 
 FROM ubuntu:24.04
@@ -27,6 +27,10 @@ RUN python3 -m venv .venv-analysis \
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
 RUN npm ci --no-audit --no-fund
+
+# Chromium pour le montage Liamsi (motion design des récaps et des clips) — sans lui, repli sur l'ancien rendu Python.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx playwright-core install --with-deps chromium && rm -rf /var/lib/apt/lists/*
 
 COPY . .
 # Aucune connexion pendant la construction : URL factice, la vraie est fournie au démarrage.

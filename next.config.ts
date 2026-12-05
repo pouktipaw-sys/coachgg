@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.trycloudflare.com", "*.app.github.dev"],
   // Les fichiers vidéo transitent par nos route handlers en flux (chunks) :
   // pas de limite de body côté route handlers, la limite est appliquée par notre code.
-  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg", "playwright-core"],
   async headers() {
     return [
       {

@@ -14,6 +14,9 @@ Toutes les variables sont lues côté serveur. Copiez `.env.example` en `.env`. 
 | `UPLOAD_CHUNK_BYTES` | 8 Mo | Taille des morceaux. Un proxy devant l'app doit accepter des corps de cette taille. |
 | `FFMPEG_THREADS` | 2 | Threads de transcodage. |
 | `FFMPEG_TIMEOUT_SEC` | 3600 | Durée max d'un traitement. |
+| `MONTAGE_ENGINE` | `liamsi` | Montage des récaps et des clips annotés : `liamsi` (motion design, Chromium de Playwright requis — `npx playwright-core install chromium`) ou `classic` (ancien rendu Python). Sans Chromium ou en cas d'échec, repli automatique sur `classic`. Voir `docs/LIAMSI.md`. |
+| `RECAP_FORMAT` | `landscape` | Format de la vidéo récap : `landscape` (16:9) ou `vertical` (9:16, Shorts / Reels / TikTok). |
+| `LIAMSI_WORKERS` | nb de cœurs (4 max) | Onglets Chromium qui rendent le montage en parallèle. |
 | `RIOT_API_KEY` | vide | Active l'import Riot. |
 | `ANALYSIS_AI` | (actif si clé) | `off` pour ne jamais envoyer d'images à Claude, même avec `ANTHROPIC_API_KEY`. |
 | `ANALYSIS_TRACKING` | (actif) | `off` pour désactiver le suivi des champions sur la minimap (modèle de vision CoachGG, gratuit, sans IA externe). Les icônes des champions sont téléchargées une fois depuis Data Dragon dans `STORAGE_DIR/ddragon`. |

@@ -66,6 +66,14 @@ export const env = {
   get analysisTimeoutSec() {
     return int("ANALYSIS_TIMEOUT_SEC", 1800);
   },
+  /** Montage des vidéos (récap, clips annotés) : « liamsi » (motion design, Chromium) par défaut, « classic » = ancien rendu Python. */
+  get montageEngine(): "liamsi" | "classic" {
+    return process.env.MONTAGE_ENGINE?.trim().toLowerCase() === "classic" ? "classic" : "liamsi";
+  },
+  /** Format de la vidéo récap : paysage (16:9) ou vertical (9:16, Shorts / Reels / TikTok). */
+  get recapFormat(): "landscape" | "vertical" {
+    return process.env.RECAP_FORMAT?.trim().toLowerCase() === "vertical" ? "vertical" : "landscape";
+  },
   get riotApiKey() {
     return process.env.RIOT_API_KEY?.trim() || null;
   },

@@ -17,6 +17,7 @@ import { planSegments, type Segment } from "@/lib/analysis/recapPlan";
 import { momentChips } from "@/lib/analysis/chips";
 import { pickMoments, severity } from "@/lib/analysis/severity";
 import type { GameReport } from "./analysis/ai";
+import { env } from "@/lib/env";
 
 const MAX_MOMENTS = 12;
 const MAX_SEGMENT_MS = 45_000;
@@ -175,7 +176,7 @@ export async function renderRecap(job: AnalysisJob) {
   try {
     const out = path.join(tmp, "recap.mp4");
     const specPath = path.join(tmp, "spec.json");
-    await writeFile(specPath, JSON.stringify({ mode: "recap", out, width: rec.width, height: rec.height, items }));
+    await writeFile(specPath, JSON.stringify({ mode: "recap", out, width: rec.width, height: rec.height, format: env.recapFormat, items }));
     await runRenderer(specPath, job.id);
     const still = await prisma.recording.findUnique({ where: { id: rec.id }, select: { id: true } });
     if (!still) throw new JobCancelledError("Vidéo supprimée pendant le montage.");
