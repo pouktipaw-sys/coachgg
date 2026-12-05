@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""CoachGG — analyse vidéo assistée (version auto-0.1.0).
+"""CoachGG — analyse vidéo assistée (version auto-0.2.0).
 
 Mesure uniquement des signaux VISIBLES dans l'image ; n'interprète pas le jeu :
 
-  1. Désaturation de la vue de jeu  -> « écran grisé » (dans LoL : écran de mort).
+  1. Perte des couleurs de la vue de jeu -> « écran grisé » (dans LoL : écran de mort).
+     Deux mesures complémentaires, chacune rapportée à la référence LOCALE de la vidéo (±60 s) :
+       • saturation médiane (insensible à la luminosité) ;
+       • dispersion des chromaticités r/(r+g+b), g/(r+g+b) (insensible à une TEINTE uniforme :
+         un écran de mort bleuté, sépia ou rougi par un filtre reste « sans couleurs différentes »).
+     Garde-fou : le relief de l'image (contraste local) doit rester ; un panneau uni (boutique,
+     tableau des scores) ou un écran noir ne passe pas. Durée mesurée finement (12 i/s) pour les
+     morts courtes ou coupées par le montage.
   2. Intensité de mouvement           -> séquences de forte activité (engagement probable
                                          OU simple déplacement de caméra : non distinguable).
   3. Marqueurs rouges sur la minimap  -> uniquement si la zone minimap est déclarée ;
@@ -27,18 +34,26 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-VERSION = "auto-0.1.0"
+VERSION = "auto-0.2.0"
 
 # Paramètres des règles (figés pour cette version).
 GAME_REGION = (0.05, 0.05, 0.90, 0.67)  # x, y, w, h normalisés : exclut l'interface du bas
-GREY_RATIO = 0.35        # saturation < 35 % de la référence => image grisée (au moins une fois dans le segment)
+GREY_RATIO = 0.35        # couleurs < 35 % de la référence locale => image grisée (au moins une fois dans le segment)
+GREY_DEEP = 0.25         # entre 0,25 et 0,35 (gris partiel) : preuves supplémentaires exigées
 GREY_EXTEND_RATIO = 0.45 # bornes du segment : < 45 % (l'écran de mort s'éclaircit vers la réapparition)
-GREY_END_MIN_SEC = 1.5   # écran grisé coupé par la fin de la vidéo : 1,5 s suffisent
-GREY_MIN_SEC = 2.0       # les clips coupés ne gardent souvent que 2-3 s de l'écran de mort
-MIN_BASELINE_SAT = 25.0  # vidéo déjà peu colorée => détection désactivée
+GREY_MIN_SEC = 2.0       # au milieu de la vidéo : 2 s mesurées à la cadence d'analyse...
+GREY_SHORT_SEC = 1.0     # ... ou 1 s mesurée finement (montage qui coupe la mort) ; un éclair gris < 1 s ne compte pas
+GREY_EDGE_SEC = 0.8      # coupé par le début ou la fin de la vidéo : 0,8 s suffisent
+REF_HALF_SEC = 60.0      # référence locale : ±60 s (une mort de fin de partie dure jusqu'à ~70 s)
+REF_PCT = 80             # centile de la référence : reste juste tant que la mort occupe < 80 % de la fenêtre
+TEXTURE_KEEP = 0.45      # contraste local gardé (écran de mort ≈ 0,8-1 ; boutique, tableau, noir < 0,4)
+MIN_LUMA = 14.0          # image quasi noire : rien à lire
+MIN_SAT_REF = 4.0        # en dessous, la saturation n'est plus une mesure utilisable (vidéo noir et blanc)
+MIN_SPREAD_REF = 0.004   # idem pour la dispersion des chromaticités
+SHORT_FPS = 12.0
 ACTIVITY_MIN_SEC = 2.0
 ACTIVITY_FACTOR = 2.5    # mouvement > 2,5 x la médiane
-MAX_DEATHS = 12
+MAX_DEATHS = 30          # une partie entière peut compter plus de 12 morts
 MAX_ACTIVITY = 3
 RED_RISE_MIN = 0.01      # +1 % de la surface de la minimap
 SHEET_FRAMES = 8
@@ -82,30 +97,117 @@ def frame_saturation(game_bgr: np.ndarray) -> float:
     return float(np.median(cv2.cvtColor(game_bgr, cv2.COLOR_BGR2HSV)[..., 1]))
 
 
-def detect_grey(sat: np.ndarray, fps: float) -> tuple[list[dict], float, list[str]]:
+def frame_features(game_bgr: np.ndarray) -> tuple[float, float, float, float]:
+    """(saturation, dispersion des chromaticités, contraste local, luminance) de la zone de jeu.
+    Toutes robustes aux incrustations (webcam, chat) qui couvrent moins de la moitié de la zone."""
+    sat = float(np.median(cv2.cvtColor(game_bgr, cv2.COLOR_BGR2HSV)[..., 1]))
+    f = game_bgr.astype(np.float32)
+    tot = f.sum(axis=2)
+    ok = tot > 75  # pixels trop sombres : chromaticité = bruit
+    spread = float("nan")
+    if ok.mean() >= 0.15:
+        r = f[..., 2][ok] / tot[ok]
+        g = f[..., 1][ok] / tot[ok]
+        spread = float(np.median(np.abs(r - np.median(r))) + np.median(np.abs(g - np.median(g))))
+    gray = tot / 3
+    luma = float(np.median(gray))
+    grad = float(np.median(np.abs(np.diff(gray, axis=1))) + np.median(np.abs(np.diff(gray, axis=0))) + 0.5 * (np.abs(np.diff(gray, axis=1)).mean() + np.abs(np.diff(gray, axis=0)).mean()))
+    return sat, spread, grad / (luma + 12), luma
+
+
+def rolling_ref(x: np.ndarray, fps: float, q: float, half_sec: float = REF_HALF_SEC) -> np.ndarray:
+    """Référence locale : centile q sur ±half_sec (calculé toutes les 2 s puis interpolé)."""
+    n = len(x)
+    if n == 0:
+        return x.astype(float)
+    half = max(1, int(round(half_sec * fps)))
+    step = max(1, int(round(2 * fps)))
+    idx = list(range(0, n, step)) + ([n - 1] if (n - 1) % step else [])
+    vals = []
+    for i in idx:
+        w = x[max(0, i - half) : i + half + 1]
+        w = w[np.isfinite(w)]
+        vals.append(float(np.percentile(w, q)) if len(w) else np.nan)
+    vals = np.array(vals)
+    if not np.isfinite(vals).any():
+        return np.full(n, np.nan)
+    good = np.isfinite(vals)
+    return np.interp(np.arange(n), np.array(idx)[good], vals[good])
+
+
+@dataclass
+class Refs:
+    sat: np.ndarray
+    spread: np.ndarray
+    contrast: np.ndarray
+
+
+def colour_score(sat, spread, sat_ref, spread_ref):
+    """Couleurs restantes (1 = normal, 0 = gris) : la plus basse des deux mesures utilisables."""
+    sat, spread = np.asarray(sat, float), np.asarray(spread, float)
+    rs = np.where(np.asarray(sat_ref) >= MIN_SAT_REF, sat / np.maximum(sat_ref, 1e-6), np.nan)
+    rc = np.where(np.asarray(spread_ref) >= MIN_SPREAD_REF, spread / np.maximum(spread_ref, 1e-9), np.nan)
+    both = np.stack([rs, rc])
+    out = np.full(rs.shape, np.nan)
+    has = np.isfinite(both).any(axis=0)
+    out[has] = np.nanmin(both[:, has], axis=0)
+    return out
+
+
+def grey_masks(score, contrast, luma, contrast_ref):
+    """(strict, souple) : couleurs perdues ET relief gardé ET image lisible."""
+    tex = np.asarray(contrast) / np.maximum(np.asarray(contrast_ref), 1e-6)
+    keep = (tex >= TEXTURE_KEEP) & (np.asarray(luma) >= MIN_LUMA) & np.isfinite(score)
+    sc = np.nan_to_num(score, nan=1.0)
+    return (sc < GREY_RATIO) & keep, (sc < GREY_EXTEND_RATIO) & keep
+
+
+def detect_grey(s: "Series", fps: float, measure=None) -> tuple[list[dict], float, list[str], Refs]:
+    """Écrans grisés. measure(a, b, refs) -> (durée fine en s, début fin en s) | None, pour les segments courts."""
     warnings: list[str] = []
-    baseline = float(np.median(sat)) if len(sat) else 0.0
-    if baseline < MIN_BASELINE_SAT:
-        warnings.append("Vidéo peu colorée : détection d'écran grisé désactivée.")
-        return [], baseline, warnings
-    # Hystérésis : segment délimité au seuil souple, gardé seulement s'il passe sous le seuil strict.
-    low = sat < GREY_EXTEND_RATIO * baseline
-    end_min = max(1, int(round(GREY_END_MIN_SEC * fps)))
+    n = len(s.sat)
+    refs = Refs(rolling_ref(s.sat, fps, REF_PCT), rolling_ref(s.spread, fps, REF_PCT), rolling_ref(s.contrast, fps, 50))
+    baseline = float(np.median(s.sat)) if n else 0.0
+    if n and not ((refs.sat >= MIN_SAT_REF) | (refs.spread >= MIN_SPREAD_REF)).any():
+        warnings.append("Vidéo sans couleurs (noir et blanc ?) : détection d'écran grisé impossible.")
+        return [], baseline, warnings, refs
+    if n and np.median(refs.sat) < 25:
+        warnings.append("Vidéo peu colorée : écrans grisés mesurés par rapport à ses propres couleurs (précision moindre).")
+    score = colour_score(s.sat, s.spread, refs.sat, refs.spread)
+    strict, low = grey_masks(score, s.contrast, s.luma, refs.contrast)
     full_min = max(1, int(round(GREY_MIN_SEC * fps)))
     out = []
-    for a, b in segments(low, end_min):
-        if b - a + 1 < full_min and b < len(sat) - 1 - max(1, int(round(fps))):
-            continue  # trop court, sauf s'il est coupé par la fin de la vidéo (ou s'arrête moins d'1 s avant)
-        if float(np.min(sat[a : b + 1])) >= GREY_RATIO * baseline:
+    for a, b in segments(low, 1):
+        seg = score[a : b + 1]
+        if not strict[a : b + 1].any():
             continue
-        ratio = float(np.mean(sat[a : b + 1]) / baseline)
+        edge = a == 0 or b >= n - 1 - max(1, int(round(0.5 * fps)))
         dur = (b - a + 1) / fps
+        fine = None
+        if not (b - a + 1 >= full_min + 1 or (edge and dur >= 1.5)):
+            # Court : on mesure la vraie durée à 12 i/s (un éclair gris de 0,5 s ne doit pas passer).
+            fine = measure(a, b, refs) if measure else None
+            if fine is None:
+                continue
+            if fine[0] < (GREY_EDGE_SEC if edge else GREY_SHORT_SEC):
+                continue
+            dur = fine[0]
+        ratio = float(np.nanmean(seg))
+        depth = float(np.nanmin(seg))
+        pre = score[max(0, a - int(round(1.0 * fps))) : a]
+        sharp = bool(len(pre) and np.nanmax(np.nan_to_num(pre, nan=0)) >= 0.75)  # couleurs normales moins d'1 s avant : chute nette
+        if depth >= GREY_DEEP and not ((sharp or a == 0) and (dur >= 3 or edge)):
+            continue  # gris partiel : seulement sur chute nette et assez longue (pas une zone terne traversée)
         out.append({
-            "startIdx": a, "endIdx": b,
+            "startIdx": a, "endIdx": b, "fineStartSec": fine[1] if fine else None,
             "saturationRatio": round(ratio, 3), "durationSec": round(dur, 1),
-            "confidence": "MEDIUM" if dur >= 6 and ratio <= 0.25 else "LOW",
+            "depth": round(depth, 3), "sharpOnset": sharp,
+            "confidence": "MEDIUM" if dur >= 5 and depth <= 0.25 and (sharp or a == 0) else "LOW",
         })
-    return out[:MAX_DEATHS], baseline, warnings
+    if len(out) > MAX_DEATHS:
+        warnings.append(f"Plus de {MAX_DEATHS} écrans grisés : seuls les {MAX_DEATHS} plus nets sont gardés.")
+        out = sorted(sorted(out, key=lambda g: g["depth"])[:MAX_DEATHS], key=lambda g: g["startIdx"])
+    return out, baseline, warnings, refs
 
 
 REFINE_FPS = 60.0  # pas de 17 ms (images dupliquées si la vidéo est en 30 i/s : précision = 1 image)
@@ -148,26 +250,52 @@ def grey_onset(sats: list[float], i: int) -> int:
     return k
 
 
-def refine_grey_start(video: str, width: int, height: int, start_s: float, baseline: float, ffmpeg: str) -> float | None:
-    """Affine le début d'un écran grisé : 1,6 s autour de la détection, à 60 images/s, puis début de la baisse."""
+def window_features(video: str, width: int, height: int, t0: float, dur: float, fps: float, ffmpeg: str) -> list[tuple[float, float, float, float]]:
+    """Caractéristiques de la zone de jeu sur [t0, t0 + dur], à fps images/s."""
     w = SAMPLE_WIDTH
     h = int(round(w * height / width / 2) * 2)
-    t0 = max(0.0, start_s - 1.0)
-    cmd = [ffmpeg, "-v", "error", "-nostdin", "-ss", f"{t0:.3f}", "-i", video, "-t", "1.6",
-           "-vf", f"fps={REFINE_FPS},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    cmd = [ffmpeg, "-v", "error", "-nostdin", "-ss", f"{t0:.3f}", "-i", video, "-t", f"{dur:.3f}",
+           "-vf", f"fps={fps},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     try:
-        raw = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout
+        raw = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120).stdout
     except Exception:
-        return None
+        return []
     gx, gy, gw, gh = GAME_REGION
     gsl = (slice(int(gy * h), int((gy + gh) * h)), slice(int(gx * w), int((gx + gw) * w)))
     fb = w * h * 3
-    sats = []
-    for k in range(len(raw) // fb):
-        frame = np.frombuffer(raw[k * fb : (k + 1) * fb], np.uint8).reshape(h, w, 3)
-        sats.append(frame_saturation(frame[gsl]))
-    i = first_grey_index(sats, GREY_EXTEND_RATIO * baseline)
-    return None if i is None else t0 + grey_onset(sats, i) / REFINE_FPS
+    return [frame_features(np.frombuffer(raw[k * fb : (k + 1) * fb], np.uint8).reshape(h, w, 3)[gsl]) for k in range(len(raw) // fb)]
+
+
+def window_scores(feats, ref_sat: float, ref_spread: float, ref_contrast: float):
+    """Couleurs restantes par image, mises à 0..100, et masques strict / souple (mêmes règles que la détection)."""
+    if not feats:
+        return np.array([]), np.array([], bool), np.array([], bool)
+    a = np.array(feats, float)
+    sc = colour_score(a[:, 0], a[:, 1], ref_sat, ref_spread)
+    strict, low = grey_masks(sc, a[:, 2], a[:, 3], ref_contrast)
+    return np.nan_to_num(sc, nan=1.0) * 100, strict, low
+
+
+def measure_grey(video: str, width: int, height: int, fps_s: float, a: int, b: int, refs: Refs, ffmpeg: str):
+    """Durée réelle d'un écran grisé court, mesurée à 12 i/s : (durée en s, début en s) ou None."""
+    t0 = max(0.0, a / fps_s - 1.0)
+    feats = window_features(video, width, height, t0, (b + 1) / fps_s - t0 + 1.0, SHORT_FPS, ffmpeg)
+    _, strict, low = window_scores(feats, float(refs.sat[a]), float(refs.spread[a]), float(refs.contrast[a]))
+    best = None
+    for x, y in segments(low, 1, max_gap=1):
+        if strict[x : y + 1].any() and (best is None or y - x > best[1] - best[0]):
+            best = (x, y)
+    if best is None:
+        return None
+    return (best[1] - best[0] + 1) / SHORT_FPS, t0 + best[0] / SHORT_FPS
+
+
+def refine_grey_start(video: str, width: int, height: int, start_s: float, ref: tuple[float, float, float], ffmpeg: str) -> float | None:
+    """Affine le début d'un écran grisé : 1,6 s autour de la détection, à 60 images/s, puis début de la baisse."""
+    t0 = max(0.0, start_s - 1.0)
+    sc, _, low = window_scores(window_features(video, width, height, t0, 1.6, REFINE_FPS, ffmpeg), *ref)
+    i = first_grey_index([0.0 if v else 100.0 for v in low], 50.0)
+    return None if i is None else t0 + grey_onset(list(sc), i) / REFINE_FPS
 
 
 def detect_activity(motion: np.ndarray, fps: float, exclude: list[tuple[int, int]]) -> tuple[list[dict], float]:
@@ -214,6 +342,9 @@ def minimap_rise(red: np.ndarray, masks: list[np.ndarray], start: int, ctx: int)
 @dataclass
 class Series:
     sat: np.ndarray
+    spread: np.ndarray
+    contrast: np.ndarray
+    luma: np.ndarray
     motion: np.ndarray
     red: np.ndarray | None
     masks: list[np.ndarray]
@@ -231,7 +362,7 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
     if minimap:
         mx, my, mw, mh = minimap
         msl = (slice(int(my * h), max(int(my * h) + 1, int((my + mh) * h))), slice(int(mx * w), max(int(mx * w) + 1, int((mx + mw) * w))))
-    sats, motions, reds, masks = [], [], [], []
+    feats, motions, reds, masks = [], [], [], []
     prev = None
     frame_bytes = w * h * 3
     expected = max(1, int(duration_s * fps))
@@ -243,7 +374,7 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
             break
         frame = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
         game = frame[gsl]
-        sats.append(frame_saturation(game))
+        feats.append(frame_features(game))
         gray = cv2.cvtColor(game, cv2.COLOR_BGR2GRAY).astype(np.int16)
         motions.append(0.0 if prev is None else float(np.abs(gray - prev).mean()))
         prev = gray
@@ -257,7 +388,8 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
     proc.wait()
     if n == 0:
         raise RuntimeError("Aucune image décodée.")
-    return Series(np.array(sats), np.array(motions), np.array(reds) if msl is not None else None, masks)
+    f = np.array(feats, float)
+    return Series(f[:, 0], f[:, 1], f[:, 2], f[:, 3], np.array(motions), np.array(reds) if msl is not None else None, masks)
 
 
 MM_FRAMES = 7          # images réparties dans la vidéo pour repérer la minimap
@@ -445,7 +577,7 @@ def main() -> int:
     warnings: list[str] = []
     if minimap is None:
         warnings.append("Zone minimap non définie et non détectée automatiquement : signaux minimap non analysés.")
-    greys, sat_base, w1 = detect_grey(s.sat, fps)
+    greys, sat_base, w1, refs = detect_grey(s, fps, lambda a0, b0, r: measure_grey(a.video, a.width, a.height, fps, a0, b0, r, a.ffmpeg))
     warnings += w1
     acts, motion_med = detect_activity(s.motion, fps, [(g["startIdx"] - ctx, g["endIdx"]) for g in greys])
     log_progress(82)
@@ -455,14 +587,16 @@ def main() -> int:
     for k, g in enumerate(greys):
         a0 = max(0, g["startIdx"] - ctx)
         pre = s.motion[a0 : g["startIdx"]]
-        refined = refine_grey_start(a.video, a.width, a.height, g["startIdx"] / fps, sat_base, a.ffmpeg)
-        start_ms = int(round(refined * 1000)) if refined is not None and abs(refined * 1000 - ms(g["startIdx"])) <= 1200 else ms(g["startIdx"])
+        i0 = g["startIdx"]
+        refined = refine_grey_start(a.video, a.width, a.height, (g["fineStartSec"] if g["fineStartSec"] is not None else i0 / fps), (float(refs.sat[i0]), float(refs.spread[i0]), float(refs.contrast[i0])), a.ffmpeg)
+        coarse = int(round(g["fineStartSec"] * 1000)) if g["fineStartSec"] is not None else ms(i0)
+        start_ms = int(round(refined * 1000)) if refined is not None and abs(refined * 1000 - coarse) <= 1200 else coarse
         ev = {
             "type": "grey_screen",
             "startMs": start_ms,
             "endMs": ms(g["endIdx"] + 1),
             "confidence": g["confidence"],
-            "metrics": {"saturationRatio": g["saturationRatio"], "durationSec": g["durationSec"]},
+            "metrics": {"saturationRatio": g["saturationRatio"], "durationSec": g["durationSec"], "colourDepth": g["depth"], "sharpOnset": 1 if g["sharpOnset"] else 0},
             "context": {
                 "fromMs": ms(a0),
                 "toMs": ms(g["startIdx"]),

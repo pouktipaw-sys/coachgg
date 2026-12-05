@@ -3,7 +3,15 @@ import unittest
 
 import numpy as np
 
-from analyze import detect_activity, detect_grey, find_minimap, frame_saturation, grey_onset, minimap_rise, segments
+from analyze import Series, detect_activity, detect_grey, find_minimap, frame_features, frame_saturation, grey_onset, minimap_rise, segments
+
+
+def ser(sat, spread=None, contrast=None, luma=None):
+    """Série d'analyse à partir de mesures par image (valeurs neutres pour ce qui n'est pas donné)."""
+    sat = np.asarray(sat, float)
+    n = len(sat)
+    full = lambda v, d: np.full(n, d) if v is None else np.asarray(v, float)  # noqa: E731
+    return Series(sat, full(spread, np.nan), full(contrast, 1.0), full(luma, 100.0), np.zeros(n), None, [])
 
 
 class Segments(unittest.TestCase):
@@ -17,7 +25,7 @@ class Grey(unittest.TestCase):
     def test_detects_desaturated_segment(self):
         sat = np.full(60, 120.0)
         sat[20:34] = 10.0  # 7 s à 2 i/s
-        found, base, warn = detect_grey(sat, fps=2)
+        found, base, warn, _ = detect_grey(ser(sat), fps=2)
         self.assertEqual(warn, [])
         self.assertEqual(len(found), 1)
         self.assertEqual((found[0]["startIdx"], found[0]["endIdx"]), (20, 33))
@@ -26,7 +34,7 @@ class Grey(unittest.TestCase):
     def test_short_dip_ignored(self):
         sat = np.full(60, 120.0)
         sat[10:13] = 10.0  # 1,5 s
-        self.assertEqual(detect_grey(sat, fps=2)[0], [])
+        self.assertEqual(detect_grey(ser(sat), fps=2)[0], [])
 
     def test_overlay_in_colour_does_not_hide_death_screen(self):
         # Écran de mort grisé, mais webcam et chat du streamer restés en couleur (≈ 30 % de l'image).
@@ -40,7 +48,7 @@ class Grey(unittest.TestCase):
         sat = np.full(60, 98.0)
         sat[18:24] = 24.0  # 3 s d'écran grisé dans un clip coupé
         sat[56:60] = 22.0  # 2 s à la toute fin de la vidéo
-        found = detect_grey(sat, fps=2)[0]
+        found = detect_grey(ser(sat), fps=2)[0]
         self.assertEqual([(g["startIdx"], g["endIdx"]) for g in found], [(18, 23), (56, 59)])
 
     def test_real_clip_profile(self):
@@ -48,16 +56,72 @@ class Grey(unittest.TestCase):
         sat = np.array([100, 100, 100, 97, 95, 96, 94, 94, 90, 85, 80, 77, 72, 72, 76, 75, 82, 87, 26, 26, 32, 38, 38, 40, 50, 61, 71,
                         115, 112, 108, 106, 102, 100, 101, 100, 99, 103, 103, 102, 102, 102, 102, 102, 104, 103, 92, 103, 103, 99, 101,
                         105, 102, 101, 102, 102, 94, 26, 28, 30], float)
-        found = detect_grey(sat, fps=2)[0]
+        found = detect_grey(ser(sat), fps=2)[0]
         self.assertEqual([(g["startIdx"], g["endIdx"]) for g in found], [(18, 23), (56, 58)])
 
     def test_dim_scene_without_deep_grey_ignored(self):
         sat = np.full(60, 100.0)
         sat[20:30] = 42.0  # scène sombre : sous 45 % mais jamais sous 35 %
-        self.assertEqual(detect_grey(sat, fps=2)[0], [])
+        self.assertEqual(detect_grey(ser(sat), fps=2)[0], [])
+
+    def test_tinted_death_screen(self):
+        # Écran de mort teinté (filtre bleu/sépia) : la saturation reste à 60 %, mais toutes les couleurs deviennent la même.
+        sat = np.full(80, 100.0); spread = np.full(80, 0.05)
+        sat[30:44] = 60.0; spread[30:44] = 0.004
+        found = detect_grey(ser(sat, spread), fps=2)[0]
+        self.assertEqual([(g["startIdx"], g["endIdx"]) for g in found], [(30, 43)])
+
+    def test_uniform_panel_is_not_a_death(self):
+        # Panneau uni (boutique, chargement) : couleurs perdues mais plus aucun relief dans l'image.
+        sat = np.full(80, 100.0); contrast = np.full(80, 1.0)
+        sat[30:44] = 10.0; contrast[30:44] = 0.2
+        self.assertEqual(detect_grey(ser(sat, contrast=contrast), fps=2)[0], [])
+
+    def test_black_screen_is_not_a_death(self):
+        sat = np.full(80, 100.0); luma = np.full(80, 100.0)
+        sat[30:44] = 0.0; luma[30:44] = 2.0
+        self.assertEqual(detect_grey(ser(sat, luma=luma), fps=2)[0], [])
+
+    def test_death_filling_most_of_the_video(self):
+        # Référence locale (centile 80) : juste même si la mort occupe 70 % de la vidéo.
+        sat = np.full(100, 100.0)
+        sat[10:80] = 8.0
+        found = detect_grey(ser(sat), fps=2)[0]
+        self.assertEqual([(g["startIdx"], g["endIdx"]) for g in found], [(10, 79)])
+
+    def test_short_death_uses_fine_duration(self):
+        sat = np.full(80, 100.0)
+        sat[40:43] = 8.0  # 1,5 s à 2 i/s : mesurée finement
+        found = detect_grey(ser(sat), fps=2, measure=lambda a, b, r: (1.3, 20.1))[0]
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["fineStartSec"], 20.1)
+        self.assertEqual(detect_grey(ser(sat), fps=2, measure=lambda a, b, r: (0.5, 20.1))[0], [])  # éclair de 0,5 s
+        self.assertEqual(detect_grey(ser(sat), fps=2, measure=lambda a, b, r: None)[0], [])
+
+    def test_partial_grey_needs_sharp_onset(self):
+        slow = np.full(80, 100.0)
+        slow[24:30] = np.linspace(90, 40, 6); slow[30:44] = 30.0  # glissement lent vers une zone terne (30 %)
+        self.assertEqual(detect_grey(ser(slow), fps=2)[0], [])
+        sharp = np.full(80, 100.0)
+        sharp[30:44] = 30.0  # même niveau, mais chute nette : écran de mort partiel
+        self.assertEqual(len(detect_grey(ser(sharp), fps=2)[0]), 1)
+
+    def test_features_tint_and_brightness(self):
+        rng = np.random.default_rng(1)
+        game = rng.integers(30, 220, (90, 160, 3)).astype(np.uint8)
+        grey = np.repeat(game.mean(axis=2, keepdims=True), 3, axis=2)
+        tinted = np.clip(grey * np.array([1.3, 1.0, 0.6]), 0, 255).astype(np.uint8)  # gris teinté uniformément
+        darker = (game * 0.4).astype(np.uint8)
+        sat0, spread0, c0, _ = frame_features(game)
+        sat1, spread1, _, _ = frame_features(tinted)
+        sat2, spread2, c2, _ = frame_features(darker)
+        self.assertLess(spread1, 0.15 * spread0)      # teinte uniforme : plus de couleurs différentes
+        self.assertGreater(sat1, 0.3 * sat0)          # ... alors que la saturation, elle, reste haute
+        self.assertGreater(spread2, 0.8 * spread0)    # assombrir ne change pas les couleurs
+        self.assertGreater(c2, 0.7 * c0)              # ... ni le relief relatif
 
     def test_disabled_on_greyish_video(self):
-        found, _, warn = detect_grey(np.full(40, 10.0), fps=2)
+        found, _, warn, _ = detect_grey(ser(np.full(40, 10.0)), fps=2)
         self.assertEqual(found, [])
         self.assertTrue(warn)
 

@@ -92,6 +92,32 @@ def grey(img: np.ndarray, k: float) -> np.ndarray:
     return np.clip(out * (1 - 0.15 * k), 0, 255).astype(np.uint8)
 
 
+TINTS = {"bleue": (190, 120, 50), "sepia": (60, 110, 160), "rouge": (50, 50, 170)}  # BGR
+
+
+def death_look(img: np.ndarray, k: float, style: str) -> np.ndarray:
+    """Écran de mort selon le rendu : gris (jeu), teinté (filtre de stream, ReShade, mode daltonien d'un overlay),
+    partiel (enregistrement qui garde un peu de couleur)."""
+    if style == "partiel":
+        return grey(img, 0.7 * k)
+    out = grey(img, k)
+    if style in TINTS:
+        tint = np.array(TINTS[style], np.float32)
+        lum = out.astype(np.float32).mean(axis=2, keepdims=True) / 255
+        out = np.clip(out.astype(np.float32) * (1 - 0.45 * k) + tint * lum * 1.6 * 0.45 * k, 0, 255).astype(np.uint8)
+    return out
+
+
+def grade(img: np.ndarray, sc: dict) -> np.ndarray:
+    """Étalonnage de toute la vidéo (filtre de stream, capture délavée, teinte chaude)."""
+    if "global_sat" in sc:
+        g = cv2.cvtColor(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR).astype(np.float32)
+        img = np.clip(g + (img.astype(np.float32) - g) * sc["global_sat"], 0, 255).astype(np.uint8)
+    if "global_tint" in sc:
+        img = np.clip(img.astype(np.float32) * np.array(sc["global_tint"], np.float32), 0, 255).astype(np.uint8)
+    return img
+
+
 def render(path: str, sc: dict) -> dict:
     W, H = sc["internal"]
     fps, dur = sc["fps"], sc["dur"]
@@ -131,7 +157,7 @@ def render(path: str, sc: dict) -> dict:
             if a <= t < b:
                 k = max(k, min(1.0, (t - a) / 0.3)) * (0.92 if t - a > 0.3 else 1)
         if k:
-            frame = grey(frame, k)
+            frame = death_look(frame, k, sc.get("death_style", "gris"))
         for tr in traps:
             if tr["from"] <= t < tr["to"]:
                 kind = tr["kind"]
@@ -152,6 +178,10 @@ def render(path: str, sc: dict) -> dict:
                         cv2.rectangle(frame, (xx, yy), (xx + 36, yy + 36), tuple(int(v) for v in RNG.integers(40, 255, 3)), -1)
                 elif kind == "black":  # fondu au noir (chargement, coupure)
                     frame[:] = 0
+                elif kind == "terne":  # zone terne (rivière, brouillard) : couleurs à moitié
+                    frame = grey(frame, 0.5)
+                elif kind == "flash":  # éclair gris très bref (effet de sort, coupure de montage)
+                    frame = grey(frame, 1.0)
         # Interface du bas (reste en couleur, même mort)
         hud_y = int(H * 0.86)
         cv2.rectangle(frame, (int(W * 0.3), hud_y), (int(W * 0.7), H), (35, 30, 25), -1)
@@ -196,6 +226,7 @@ def render(path: str, sc: dict) -> dict:
             for q in range(12):
                 yy = int(H * 0.35) + q * 14
                 cv2.rectangle(frame, (6, yy), (6 + int(W * 0.18), yy + 8), (200, 80 + (q * 37) % 150, 255 - q * 15), -1)
+        frame = grade(frame, sc)
         proc.stdin.write(frame.tobytes())
     proc.stdin.close()
     proc.wait()
@@ -236,6 +267,20 @@ SCENARIOS = [
     {"name": "23-suivi-petites-icones", "track": True, "internal": (1280, 720), "icon_d": 0.062, "dur": 40},
     {"name": "24-suivi-grandes-icones-1440p", "track": True, "internal": (1280, 720), "out": (2560, 1440), "icon_d": 0.098, "dur": 40, "deaths": [(30, 36)]},
     {"name": "25-suivi-webcam", "track": True, "internal": (1280, 720), "webcam": True, "chat": True, "dur": 40, "deaths": [(10, 16)]},
+    # Couleur et durée de l'écran de mort : tout ce qui n'est pas « gris standard, 6 s au milieu de la vidéo ».
+    {"name": "26-mort-teintee-bleue", "death_style": "bleue", "deaths": [(12, 20), (35, 41)]},
+    {"name": "27-mort-sepia", "death_style": "sepia", "deaths": [(20, 27)]},
+    {"name": "28-mort-teintee-rouge-webcam", "death_style": "rouge", "webcam": True, "chat": True, "deaths": [(14, 19)], "dur": 35},
+    {"name": "29-mort-partielle", "death_style": "partiel", "deaths": [(18, 26)]},
+    {"name": "30-video-delavee", "global_sat": 0.35, "deaths": [(15, 22), (40, 47)]},
+    {"name": "31-teinte-chaude-globale", "global_tint": (0.75, 0.95, 1.25), "deaths": [(14, 21)]},
+    {"name": "32-mort-au-debut", "deaths": [(0, 5), (30, 37)]},
+    {"name": "33-mort-tres-courte-fin", "dur": 40, "deaths": [(38.8, 45)]},
+    {"name": "34-mort-courte-1s5", "deaths": [(25, 26.5)]},
+    {"name": "35-mort-majoritaire", "dur": 50, "deaths": [(5, 40)]},
+    {"name": "36-piege-zone-terne", "traps": [{"kind": "terne", "from": 10, "to": 19}], "deaths": [(35, 42)]},
+    {"name": "37-piege-flash-gris", "traps": [{"kind": "flash", "from": 12, "to": 12.6}, {"kind": "flash", "from": 30, "to": 30.4}]},
+    {"name": "38-delavee-compressee-courte", "global_sat": 0.45, "crf": 35, "deaths": [(20, 22.5)]},
 ]
 
 
