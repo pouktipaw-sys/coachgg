@@ -79,11 +79,6 @@ export default async function TrainingPage() {
         </section>
       </div>
 
-      <section className="card">
-        <SectionHeader icon="bolt" title="Espace détente" />
-        <p className="text-sm text-muted">Quiz de culture LoL et esport, silhouettes, champions mélangés… seul ou à plusieurs.</p>
-        <Link href="/app/fun" className="btn-ghost mt-3 inline-flex">Jouer</Link>
-      </section>
     </div>
   );
 }
