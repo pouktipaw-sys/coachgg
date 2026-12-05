@@ -3,10 +3,7 @@
 // (découpage) → file d'envoi persistante → envoi reprenable → nettoyage.
 import type { ChildProcess } from "node:child_process";
 import { launchOverlay, overlayData, type OverlayData } from "./overlay";
-import { addMark, flashSlot, myTeamOf, objectiveTimers, type Mark, type Position, type ScoreboardPlayer } from "./ingame";
-
-/** Minuteurs de sorts et de buffs ennemis : interdits par les règles Riot, gardés hors service. */
-const MARKS_DISABLED = true;
+import { addMark, flashSlot, goldDiff, markTimers, myTeamOf, objectiveTimers, type Mark, type Position, type ScoreboardPlayer } from "./ingame";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -187,10 +184,8 @@ export class Agent {
     const t = this.companion?.gameTimeSec ?? null;
     const list = this.board?.list ?? [];
     const team = myTeamOf(this.board?.me ?? null, list);
-    // Règles Riot (developer.riotgames.com/docs/lol#game-policy) : pas de suivi des délais des ennemis, même saisi à la
-    // main, ni d'information de partie que le joueur ne connaît pas (écart d'or calculé). Seuls les objectifs restent.
-    const timers = t == null ? [] : objectiveTimers(this.watcher.lastEvents, t, team);
-    this.overlay = overlayData(this.companion, loadout, this.champSelect.build, { gold: null, timers });
+    const timers = t == null ? [] : [...objectiveTimers(this.watcher.lastEvents, t, team), ...markTimers(this.marks, list, team, t)];
+    this.overlay = overlayData(this.companion, loadout, this.champSelect.build, { gold: goldDiff(this.board?.me ?? null, list), timers });
     if (!this.overlayProc && this.overlayUrl) {
       this.overlayProc = launchOverlay(this.overlayUrl, this.log);
       this.overlayProc?.on("exit", () => (this.overlayProc = null));
@@ -202,8 +197,6 @@ export class Agent {
    * « j'ai vu son autre sort » (slot « other »), « j'ai vu le buff bleu/rouge ennemi tomber ».
    */
   mark(input: { kind: "spell"; position: Position; slot?: "flash" | "other" } | { kind: "buff"; buff: "blue" | "red" }) {
-    // Désactivé : Riot interdit le suivi manuel des délais ennemis (« manually allowing tracking enemy … cooldowns »).
-    if (MARKS_DISABLED) return false;
     const t = this.companion?.gameTimeSec;
     if (!this.current || t == null) return false;
     if (input.kind === "buff") this.marks = addMark(this.marks, { kind: "buff", buff: input.buff, atSec: t });

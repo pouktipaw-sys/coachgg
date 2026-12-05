@@ -65,9 +65,14 @@ export default async function CapturePage() {
           <div className="rounded-xl border border-white/10 p-3">
             <p className="font-semibold">Fenêtre en jeu (activée par défaut)</p>
             <p className="mt-1 text-sm text-muted">
-              Sort à monter, prochain objet, sbires/min face à ton rang et minuteurs des objectifs (dragon, héraut, baron, inhibiteurs).
-              Jeu en <strong>fenêtré sans bordure</strong>.
+              Sort à monter, prochain objet, sbires/min face à ton rang, écart d&apos;or et minuteurs : dragon, héraut, baron, inhibiteurs, plus les sorts et buffs
+              ennemis que tu signales. Jeu en <strong>fenêtré sans bordure</strong>.
             </p>
+            <ul className="mt-2 space-y-0.5 text-xs text-muted">
+              <li><kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+1…5</kbd> Saut éclair ennemi (haut, jungle, milieu, tireur, support)</li>
+              <li><kbd className="rounded bg-panel-2 px-1">Ctrl+Alt+1…5</kbd> son autre sort</li>
+              <li><kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+B</kbd> / <kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+R</kbd> buff bleu / rouge ennemi tombé</li>
+            </ul>
           </div>
         </div>
       </section>

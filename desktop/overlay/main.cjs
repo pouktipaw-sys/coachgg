@@ -25,7 +25,20 @@ app.whenReady().then(() => {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.loadURL(url);
 
-  // Pas de raccourcis de minuteurs ennemis : interdits par les règles Riot (suivi des délais ennemis, même manuel).
+  // Raccourcis : le joueur signale ce qu'il a VU ; l'agent compte le temps (aucune action dans le jeu).
+  //  Ctrl+Maj+1…5 : Saut éclair de l'ennemi haut / jungle / milieu / tireur / support
+  //  Ctrl+Alt+1…5 : son autre sort d'invocateur
+  //  Ctrl+Maj+B / Ctrl+Maj+R : buff bleu / rouge ennemi tombé
+  const u = new URL(url);
+  const token = u.searchParams.get("t");
+  const mark = (body) =>
+    fetch(`${u.origin}/api/mark`, { method: "POST", headers: { "X-CoachGG-Token": token, "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+  ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"].forEach((position, i) => {
+    globalShortcut.register(`CommandOrControl+Shift+${i + 1}`, () => mark({ kind: "spell", position, slot: "flash" }));
+    globalShortcut.register(`CommandOrControl+Alt+${i + 1}`, () => mark({ kind: "spell", position, slot: "other" }));
+  });
+  globalShortcut.register("CommandOrControl+Shift+B", () => mark({ kind: "buff", buff: "blue" }));
+  globalShortcut.register("CommandOrControl+Shift+R", () => mark({ kind: "buff", buff: "red" }));
 });
 app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("window-all-closed", () => app.quit());
