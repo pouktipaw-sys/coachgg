@@ -28,7 +28,15 @@ const minimapSchema = z
 export const analysisOutputSchema = z.object({
   version: z.string(),
   sampling: z.object({ fps: z.number(), frames: z.number().int(), width: z.number().int() }),
-  baselines: z.object({ saturation: z.number(), motionMedian: z.number(), minimap: z.boolean() }),
+  baselines: z.object({
+    saturation: z.number(),
+    motionMedian: z.number(),
+    minimap: z.boolean(),
+    // Combats (auto-0.3.0+) : mouvement propre médian (caméra retirée), part des images avec barres de vie lisibles, sauts de caméra.
+    ownMotionMedian: z.number().optional(),
+    hpBarsSeen: z.number().optional(),
+    cameraCuts: z.number().optional(),
+  }),
   // Minimap détectée automatiquement (cadre fixe dans un coin bas) ; source de la zone utilisée.
   minimapGuess: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number(), confidence: z.number() }).nullish(),
   minimapSource: z.enum(["manual", "auto"]).nullish(),
@@ -183,29 +191,51 @@ function activityProposal(e: AnalysisEvent, offset: number | null, durationMs: n
   const decisionMs = start;
   const endMs = Math.min(durationMs, Math.max(start + 1000, Math.min(e.endMs + 2000, start + 15_000)));
   if (endMs <= decisionMs) return null;
+  const m = e.metrics;
+  const fight = m.fight === 1; // auto-0.3.0+ : combat distingué d'un mouvement de caméra
+  const enemies = m.enemiesMax ?? 0;
+  const allies = m.alliesMax ?? 0;
+  const engaged = m.engagedShare ?? 0;
+  const observations = fight
+    ? [
+        (m.blindShare ?? 0) > 0.5
+          ? `Caméra trop rapide pour être retirée de ${at(start, offset)} à ${at(e.endMs, offset)} : combat déduit des barres de vie seules.`
+          : `Mouvement propre de l'image (caméra retirée) ${m.ratioToMedian}× supérieur à la normale de la vidéo de ${at(start, offset)} à ${at(e.endMs, offset)} : ce n'est pas un simple déplacement de la caméra.`,
+        enemies > 0
+          ? `Jusqu'à ${enemies} barre(s) de vie ennemie(s) et ${allies} alliée(s) visibles${engaged > 0 ? `, au contact pendant ${Math.round(engaged * 100)} % de la séquence` : ""}.`
+          : "Barres de vie des champions non lisibles sur cette vidéo : combat déduit du mouvement seul.",
+      ]
+    : [
+        `Mouvement de l'image ${m.ratioToMedian}× supérieur à la médiane de la vidéo de ${at(start, offset)} à ${at(e.endMs, offset)}.`,
+        "Analyse antérieure : ce signal ne distinguait pas un combat d'un déplacement rapide de la caméra.",
+      ];
+  const sure = fight && e.confidence === "MEDIUM";
   return {
     recommendation: {
       kind: "FIGHT",
       category: "ENGAGEMENT",
-      title: `Forte activité à ${formatMs(start)} — engagement probable`,
+      title: fight ? `${sure ? "Combat" : "Combat probable"} à ${formatMs(start)}` : `Forte activité à ${formatMs(start)} — engagement probable`,
       contextStartMs,
       slowdownStartMs,
       decisionMs,
       endMs,
       slowdownRate: 0.5,
-      observations: [
-        `Mouvement de l'image ${e.metrics.ratioToMedian}× supérieur à la médiane de la vidéo de ${at(start, offset)} à ${at(e.endMs, offset)}.`,
-        "Ce signal ne distingue pas un combat d'un déplacement rapide de la caméra.",
-      ],
-      interpretation: "Séquence sélectionnée pour revue (situation potentiellement intéressante, sans mort détectée). Aucune décision n'est évaluée automatiquement.",
+      observations,
+      interpretation: fight
+        ? "Combat repéré automatiquement (sans mort détectée), sélectionné pour revue. Aucune décision n'est évaluée automatiquement."
+        : "Séquence sélectionnée pour revue (situation potentiellement intéressante, sans mort détectée). Aucune décision n'est évaluée automatiquement.",
       alternatives: [],
-      confidence: "INCONCLUSIVE",
-      confidenceReason: "Signal de mouvement uniquement ; le contenu de la séquence n'est pas interprété.",
+      confidence: sure ? "LOW" : "INCONCLUSIVE",
+      confidenceReason: fight
+        ? sure
+          ? "Mouvement propre élevé et champions ennemis et alliés au contact ; le déroulé du combat n'est pas interprété."
+          : "Mouvement propre élevé, contact entre champions peu ou pas visible ; le déroulé n'est pas interprété."
+        : "Signal de mouvement uniquement ; le contenu de la séquence n'est pas interprété.",
       advice: "",
       clipId: null,
     },
     annotations: [],
-    evidence: { type: e.type, metrics: e.metrics, context: e.context },
+    evidence: { type: e.type, detection: e.confidence, metrics: e.metrics, context: e.context },
     sheet: e.sheet,
   };
 }

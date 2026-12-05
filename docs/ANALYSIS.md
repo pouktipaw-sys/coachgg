@@ -1,4 +1,4 @@
-# Analyse vidéo assistée (phase 4) — `auto-0.1.0`, expérimentale
+# Analyse vidéo assistée (phase 4) — `auto-0.3.0`, expérimentale
 
 ## Principe
 Des **signaux visibles dans l'image** sont mesurés, des **règles versionnées** les transforment en propositions de moments, et **le propriétaire valide ou rejette** chaque proposition. Rien n'est publié automatiquement.
@@ -24,7 +24,7 @@ Robustesse : sous-processus Python sans shell, délai max (`ANALYSIS_TIMEOUT_SEC
 |---|---|---|
 | Écran grisé | **perte des couleurs** de la vue de jeu (hors interface du bas), mesurée de deux façons et rapportée à la référence **locale** de la vidéo (centile 80 sur ±60 s, juste même si la mort occupe 70 % de la vidéo) : saturation médiane (insensible à la luminosité, aux webcams et chats restés en couleur) et dispersion des chromaticités r/(r+g+b), g/(r+g+b) (insensible à une **teinte** uniforme : écran de mort bleuté, sépia, rougi par un filtre ou une vidéo étalonnée). Segment délimité sous 45 %, passant au moins une fois sous 35 % ; gris partiel (25-35 %) seulement sur chute nette (< 1 s) et ≥ 3 s. Garde-fous : relief de l'image conservé (≥ 45 % du contraste local habituel : un panneau uni, une boutique, un écran noir ne passent pas), image lisible. **Durée** : ≥ 2 s à la cadence d'analyse, sinon mesurée finement à 12 i/s : ≥ 1 s au milieu de la vidéo (montage qui coupe la mort ; un éclair gris de 0,5 s ne compte pas), ≥ 0,8 s coupé par le début ou la fin. Début retrouvé à l'image près (60 i/s). Calé sur un vrai clip de stream et sur 38 vidéos de test | « Mort probable, contexte à revoir » — type *Situation intéressante* (jamais *erreur*), confiance « ne permet pas de conclure » |
 | + marqueurs rouges minimap | hausse ≥ 1 % de la surface de la minimap **avant** l'écran grisé, par rapport aux 20 s précédentes ; centroïde des nouveaux pixels rouges | confiance faible, catégorie Vision, une alternative **conditionnelle** avec ses limites, annotation minimap « marqueurs rouges (non identifiés) » |
-| Forte activité | mouvement > 2,5 × la médiane pendant ≥ 2 s (hors fenêtres de mort), 3 max | « Engagement probable » — aucune décision évaluée |
+| Combat | **mouvement propre** de l'image, caméra retirée (voir « Combat ou mouvement de caméra ») ≥ 1,8 × la normale de la vidéo avec un ennemi et un allié au contact (barres de vie à ≤ 30 % de la largeur), ou ≥ 3 × avec un ennemi visible ; ≥ 2 s, trous ≤ 2 s fusionnés, hors fenêtres de mort, 15 max | « Combat » (confiance faible) ou « Combat probable » — aucune décision évaluée |
 
 Pour chaque séquence : planche de 8 images couvrant le contexte **avant** l'événement, mesures brutes consultables (`autoEvidence`).
 
@@ -55,7 +55,7 @@ Protocole recommandé avant de sortir du statut expérimental : au moins 20 part
 
 ## Limites connues
 - Précision sur de **vraies parties : non mesurée**. Tests réalisés sur une vidéo de synthèse contrôlée. La revue humaine sert de mesure de terrain.
-- L'écran grisé peut avoir d'autres causes (effets, menus). Une zone de la carte très terne traversée d'un coup (couleurs à 38 % de la normale sur le banc d'essai) reste proche du seuil du gris partiel (35 %) : à mesurer sur de vraies parties. Le mouvement ne distingue pas un combat d'un déplacement de caméra. Les marqueurs rouges peuvent être des signaux ou des structures.
+- L'écran grisé peut avoir d'autres causes (effets, menus). Une zone de la carte très terne traversée d'un coup (couleurs à 38 % de la normale sur le banc d'essai) reste proche du seuil du gris partiel (35 %) : à mesurer sur de vraies parties. Combat / caméra : seuils calés sur le banc synthétique, à confirmer sur de vraies parties (rapport `real_report.py` : planches `combat_k` et `camera_k`) ; un combat entre champions dont les barres de vie sont masquées (interface réduite, mod) n'est repéré que par le mouvement, avec un ennemi visible. Les marqueurs rouges peuvent être des signaux ou des structures.
 - Résolution d'analyse de 320 px : position minimap approximative (± 1/10 de la minimap).
 - La zone minimap doit être définie à la main (pas de détection automatique).
 - Non couvert : placement, compétences, ressources, objectifs, positions des champions.
@@ -223,6 +223,42 @@ Ce qui a changé : deuxième mesure des couleurs insensible à la teinte (disper
 garde-fou de relief (contraste local), durée mesurée finement (12 i/s) pour les segments courts, gris partiel accepté
 seulement sur chute nette. Marges mesurées : vraies morts à 5-20 % des couleurs habituelles, mort partielle 29 %,
 zone terne 38 % (seuil strict 35 %), tableau des scores 60 %, boutique 70 %.
+
+### Combat ou mouvement de caméra (analyseur auto-0.3.0)
+
+Avant : « forte activité » = l'image change beaucoup — un combat **ou** la caméra qui glisse, un clic sur la minimap,
+le farm aux sorts. Maintenant, par image analysée (2 i/s, lecture en 960 px) :
+
+1. **Retrouver le glissement de la caméra** (image de 480 px). *Propositions* : 10 morceaux du décor répartis sur les
+   bords de l'écran (le centre, où ont lieu les combats, est évité) cherchent chacun leur meilleur décalage (±22 % de
+   l'image), plus « caméra immobile » et le glissement de l'image précédente. *Vérification* : chaque proposition est
+   notée par la ressemblance du pourtour de l'image une fois le glissement retiré, **bloc par bloc** (corrélation
+   normalisée, médiane des blocs). Une webcam, un chat, la minimap, l'interface ou un combat au bord ne sont qu'une
+   minorité de blocs : c'est le décor de la carte qui décide. Aucune proposition ne colle (ressemblance < 0,6) →
+   **image ignorée** : saut de caméra (clic minimap, barre espace), caméra plus rapide que la recherche, changement de
+   scène. Une image ignorée ne compte jamais comme du mouvement.
+2. **Mouvement propre** : pixel par pixel, le plus petit écart entre « caméra retirée » et « sans retirer » (la carte
+   qui défile et les incrustations fixes ne comptent pas), sur une grille de 4 × 8 zones. Chaque zone est comparée à
+   **son propre niveau habituel** sur la vidéo : ce qui bouge tout le temps au même endroit (webcam animée, chat, eau,
+   bruit de compression) s'annule ; un combat ressort.
+3. **Barres de vie des champions** : rectangles pleins rouges (ennemis) ou bleus/verts (alliés, toi), 7 à 16 px de
+   haut en 1080p, cadre sombre ; barres de sbires (trop fines) et décor coloré sans cadre écartés. Donne le nombre
+   d'ennemis / alliés visibles et leur distance.
+
+**Combat** = mouvement propre inhabituel ≥ 1,8 × la normale **et** ennemi et allié au contact (≤ 30 % de la largeur),
+ou ≥ 3 × avec un ennemi visible. Caméra impossible à retirer pendant un combat (balayage très rapide) : seules des
+barres clairement mêlées (≥ 2 ennemis et un allié à ≤ 15 %) pendant ≥ 3 s font un combat, en confiance faible.
+
+| Banc synthétique (10 vidéos de combat et pièges) | auto-0.2.0 (« forte activité ») | auto-0.3.0 |
+|---|---|---|
+| Combats trouvés | — (signal non distinctif) | **7/7** (webcam + chat + compression, caméra qui bouge, 1440p 60 i/s, 720p, 3 s, combat + mort) |
+| Fausses alertes | — | **0** |
+| Pièges déjoués | — | **6/6** (caméra très rapide, sauts de caméra, ennemi calme à côté, farm aux sorts, balayages autour des combats) |
+| Glissement de caméra (comparé à la vraie caméra) | — | 0 erreur pendant les combats ; trop rapide / saut → image ignorée |
+
+Coût : ~0,1 × la durée de la vidéo (une partie de 35 min ≈ 3 min d'analyse). Seuils calés sur le banc : à confirmer
+sur de vraies parties avec `real_report.py` (planches `combat_k` et contrôle inverse `camera_k` : les moments où la
+caméra bouge le plus **sans** combat détecté).
 
 ## Suivi des champions sur la minimap (vision CoachGG, expérimental)
 

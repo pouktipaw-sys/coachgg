@@ -1,9 +1,10 @@
 """Tests des fonctions pures de l'analyseur : python -m unittest discover -s analysis"""
 import unittest
 
+import cv2
 import numpy as np
 
-from analyze import Series, detect_activity, detect_grey, find_minimap, frame_features, frame_saturation, grey_onset, minimap_rise, segments
+from analyze import Series, camera_shift, detect_fights, detect_grey, hp_bars, own_excess, own_motion, find_minimap, frame_features, frame_saturation, grey_onset, minimap_rise, segments
 
 
 def ser(sat, spread=None, contrast=None, luma=None):
@@ -126,14 +127,115 @@ class Grey(unittest.TestCase):
         self.assertTrue(warn)
 
 
-class Activity(unittest.TestCase):
-    def test_peak_and_exclusion(self):
-        m = np.full(80, 2.0)
-        m[30:40] = 20.0
-        m[60:70] = 15.0
-        acts, _ = detect_activity(m, fps=2, exclude=[(55, 75)])
-        self.assertEqual(len(acts), 1)
-        self.assertTrue(28 <= acts[0]["startIdx"] <= 31)
+def textured(h=180, w=320, seed=0):
+    """Décor de carte : taches floues, comme un sol texturé (assez de détails pour suivre la caméra)."""
+    rng = np.random.default_rng(seed)
+    big = cv2.GaussianBlur(rng.uniform(0, 255, (h * 2, w * 2)).astype(np.float32), (0, 0), 4)
+    return cv2.normalize(big, None, 20, 230, cv2.NORM_MINMAX)
+
+
+class OwnMotion(unittest.TestCase):
+    def test_camera_pan_is_not_motion(self):
+        world = textured()
+        prev, cur = world[40:220, 60:380], world[44:224, 73:393]  # caméra : le décor glisse de -13 px, -4 px
+        own, cam, cells = own_motion(prev, cur)
+        self.assertLess(own, 0.01)
+        self.assertAlmostEqual(cam, np.hypot(13, 4) / 320, delta=0.01)
+        self.assertEqual(len(cells), 32)
+
+    def test_static_overlay_and_own_motion(self):
+        world = textured()
+        prev, cur = world[40:220, 60:380].copy(), world[44:224, 73:393].copy()
+        for img in (prev, cur):
+            img[80:100, 150:170] = 250  # ton champion, fixe au centre de l'écran (caméra verrouillée)
+            img[5:60, 5:80] = 200       # webcam fixe en haut à gauche
+            img[20:50, 20:60] = 40
+        cur[70:110, 110:200] = 255 - cur[70:110, 110:200]  # quelque chose bouge vraiment au centre (combat, sorts)
+        own, cam, _ = own_motion(prev, cur)
+        self.assertAlmostEqual(cam, np.hypot(13, 4) / 320, delta=0.01)  # la webcam fixe ne fait pas croire à une caméra immobile
+        self.assertGreater(own, 0.02)
+        self.assertLess(own, 0.08)
+
+    def test_camera_jump_is_ignored(self):
+        own, cam, cells = own_motion(textured(seed=1)[:180, :320], textured(seed=2)[:180, :320])
+        self.assertTrue(np.isnan(own))
+        self.assertIsNone(cells)
+
+    def test_too_fast_camera_is_ignored(self):
+        world = textured()
+        self.assertIsNone(camera_shift(world[40:220, 60:380], world[40:220, 230:550]))  # moitié d'écran en 0,5 s
+
+    def test_usual_motion_per_zone_cancels(self):
+        n = 40
+        cells = np.zeros((n, 32))
+        cells[:, 0] = 0.6          # webcam animée : bouge tout le temps, au même endroit
+        cells[20:25, 10:14] = 0.5  # combat
+        cells[30] = np.nan         # image ignorée
+        ex = own_excess(cells)
+        self.assertLess(ex[5], 1e-6)
+        self.assertGreater(ex[22], 0.05)
+        self.assertTrue(np.isnan(ex[30]))
+
+
+class HpBars(unittest.TestCase):
+    def bar(self, img, x, y, color, w=108, h=9):
+        cv2.rectangle(img, (x - 2, y - 2), (x + w + 1, y + h + 1), (12, 12, 12), -1)
+        cv2.rectangle(img, (x, y), (x + int(w * 0.7), y + h - 1), color, -1)
+
+    def test_champions_not_minions(self):
+        img = np.full((1080, 1920, 3), 70, np.uint8)
+        self.bar(img, 900, 500, (40, 40, 210))   # ennemi
+        self.bar(img, 1000, 560, (220, 140, 40))  # allié
+        self.bar(img, 300, 300, (40, 40, 210), w=36, h=3)  # sbire : trop fin
+        cv2.rectangle(img, (1500, 800), (1640, 830), (40, 40, 210), -1)  # décor rouge sans cadre sombre
+        e, a, close = hp_bars(img, 1080)
+        self.assertEqual((len(e), len(a)), (1, 1))
+        self.assertLess(close, 0.1)
+
+
+def fight_series(own, enemies, allies, close):
+    n = len(own)
+    s = ser(np.full(n, 100.0))
+    s.own, s.cam = np.asarray(own, float), np.full(n, 0.03)
+    s.enemies, s.allies, s.close = np.asarray(enemies), np.asarray(allies), np.asarray(close, float)
+    return s
+
+
+class Fights(unittest.TestCase):
+    def test_fight_needs_own_motion_and_engagement(self):
+        n = 120
+        own = np.full(n, 0.01)
+        own[30:46] = 0.06   # combat : ennemi et allié proches
+        own[70:90] = 0.06   # même mouvement, aucun champion proche (sorts sur des sbires)
+        enemies, allies, close = np.zeros(n, int), np.ones(n, int), np.full(n, np.nan)
+        enemies[30:46], close[30:46] = 2, 0.1
+        enemies[100:115], close[100:115] = 1, 0.12  # ennemi calme à côté : pas de mouvement → pas de combat
+        fights, info = detect_fights(fight_series(own, enemies, allies, close), 2.0, [])
+        self.assertEqual(len(fights), 1)
+        self.assertTrue(28 <= fights[0]["startIdx"] <= 31 and 44 <= fights[0]["endIdx"] <= 47)
+        self.assertEqual(fights[0]["confidence"], "MEDIUM")
+        self.assertEqual(fights[0]["enemiesMax"], 2)
+
+    def test_camera_cuts_and_exclusion(self):
+        n = 80
+        own = np.full(n, 0.01)
+        own[10:30:2] = np.nan  # sauts de caméra répétés : ignorés, pas un combat (un seul ennemi : pas de repli « barres »)
+        own[50:62] = 0.08
+        e, a, c = np.ones(n, int), np.ones(n, int), np.full(n, 0.1)
+        fights, info = detect_fights(fight_series(own, e, a, c), 2.0, [(45, 70)])  # juste avant une mort : déjà couvert
+        self.assertEqual(fights, [])
+        self.assertEqual(info["cameraCuts"], 10)
+
+    def test_untrackable_camera_falls_back_on_bars(self):
+        n = 60
+        own = np.full(n, 0.01)
+        own[20:34] = np.nan  # caméra qui balaie trop vite : mouvement non mesurable
+        e, a, c = np.zeros(n, int), np.ones(n, int), np.full(n, np.nan)
+        e[22:32], c[22:32] = 3, 0.06  # mais trois ennemis mêlés à un allié pendant 5 s
+        fights, _ = detect_fights(fight_series(own, e, a, c), 2.0, [])
+        self.assertEqual(len(fights), 1)
+        self.assertEqual(fights[0]["confidence"], "LOW")
+        self.assertGreater(fights[0]["blindShare"], 0.5)
 
 
 class Minimap(unittest.TestCase):

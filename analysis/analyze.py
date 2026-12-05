@@ -34,7 +34,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-VERSION = "auto-0.2.0"
+VERSION = "auto-0.3.0"
 
 # Paramètres des règles (figés pour cette version).
 GAME_REGION = (0.05, 0.05, 0.90, 0.67)  # x, y, w, h normalisés : exclut l'interface du bas
@@ -51,10 +51,7 @@ MIN_LUMA = 14.0          # image quasi noire : rien à lire
 MIN_SAT_REF = 4.0        # en dessous, la saturation n'est plus une mesure utilisable (vidéo noir et blanc)
 MIN_SPREAD_REF = 0.004   # idem pour la dispersion des chromaticités
 SHORT_FPS = 12.0
-ACTIVITY_MIN_SEC = 2.0
-ACTIVITY_FACTOR = 2.5    # mouvement > 2,5 x la médiane
 MAX_DEATHS = 30          # une partie entière peut compter plus de 12 morts
-MAX_ACTIVITY = 3
 RED_RISE_MIN = 0.01      # +1 % de la surface de la minimap
 SHEET_FRAMES = 8
 SAMPLE_WIDTH = 320
@@ -298,21 +295,238 @@ def refine_grey_start(video: str, width: int, height: int, start_s: float, ref: 
     return None if i is None else t0 + grey_onset(list(sc), i) / REFINE_FPS
 
 
-def detect_activity(motion: np.ndarray, fps: float, exclude: list[tuple[int, int]]) -> tuple[list[dict], float]:
-    if len(motion) < 3:
-        return [], 0.0
-    m = smooth(motion)
-    med = float(np.median(m))
-    thr = max(med * ACTIVITY_FACTOR, float(np.percentile(m, 90)), 1.0)
-    hot = m > thr
+# ───────────────────────────── combats ─────────────────────────────
+# Un simple mouvement de caméra fait glisser TOUTE l'image : on mesure ce glissement (corrélation de phase), on le
+# retire, et on ne garde que ce qui bouge par soi-même (sorts, champions, projectiles). Les barres de vie au-dessus
+# des champions disent qui est là : rouge = ennemi, bleu = allié, vert = toi. Combat = ennemis et alliés mêlés + action.
+BAR_WIDTH = 960          # résolution de lecture des barres de vie
+OWN_DIFF = 22            # écart de gris (0-255) au-delà duquel un pixel « bouge par lui-même »
+MAX_PAN = 0.22           # glissement de caméra cherché : ±22 % de l'image entre deux images analysées (0,5 s)
+PATCH_MIN_STD = 6.0      # morceau de décor assez détaillé pour être suivi
+PATCH_MIN_SCORE = 0.5    # ressemblance minimale (corrélation normalisée) d'un morceau retrouvé
+OWN_GRID = (4, 8)        # zones de l'écran (lignes, colonnes) pour le niveau de mouvement habituel
+CAMERA_WIDTH = 480       # largeur de l'image où l'on cherche le glissement de caméra
+CAMERA_SUPPORT = 0.6     # ressemblance minimale (médiane des blocs) pour accepter un glissement
+                         # (banc : glissement juste ≥ 0,91 dans 95 % des cas ; faux : médiane 0,2)
+MATCH_BLOCK = 24         # taille des blocs de vérification (image de 480 px)
+MATCH_MIN_VAR = 9.0      # bloc assez détaillé (variance) pour compter
+CUT_SHARE = 0.45         # part de l'image différente même caméra retirée au-delà : saut de caméra → ignoré
+                         # (banc : combat ≤ 0,34 ; saut de caméra ≥ 0,55)
+FIGHT_MOTION = 1.8       # mouvement propre ≥ 1,8 × la normale de la vidéo …
+FIGHT_CLOSE = 0.30       # … avec un ennemi à moins de 30 % de la largeur d'un allié
+FIGHT_MOTION_ALONE = 3.0 # sans barres de vie lisibles : mouvement propre ≥ 3 × la normale ET ennemi visible
+FIGHT_MIN_SEC = 2.0
+FIGHT_BARS_SEC = 3       # caméra non suivie : barres de vie mêlées pendant au moins 3 s
+FIGHT_CLOSE_BLIND = 0.15 # ... à moins de 15 % de la largeur
+FIGHT_GAP_SEC = 2.0
+MAX_FIGHTS = 15
+
+
+def shift_match(prev: np.ndarray, cur: np.ndarray, dx: float, dy: float) -> float:
+    """Ressemblance une fois le glissement (dx, dy) retiré : corrélation normalisée calculée bloc par bloc sur le
+    pourtour de l'image (centre exclu : combats, ton champion), puis MÉDIANE des blocs. Webcam, chat, minimap, interface
+    ou un combat au bord ne sont qu'une minorité de blocs : c'est le décor de la carte qui décide. -1 si illisible."""
+    h, w = cur.shape
+    B = MATCH_BLOCK
+    warped = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (w, h), flags=cv2.INTER_LINEAR)
+    ex, ey = int(np.ceil(abs(dx))) + 1, int(np.ceil(abs(dy))) + 1
+    nby, nbx = h // B, w // B
+    a = cur[: nby * B, : nbx * B].reshape(nby, B, nbx, B).transpose(0, 2, 1, 3).reshape(nby, nbx, -1)
+    b = warped[: nby * B, : nbx * B].reshape(nby, B, nbx, B).transpose(0, 2, 1, 3).reshape(nby, nbx, -1)
+    yy, xx = np.mgrid[0:nby, 0:nbx]
+    y0, x0 = yy * B, xx * B
+    inside = (y0 >= ey) & (y0 + B <= h - ey) & (x0 >= ex) & (x0 + B <= w - ex)
+    cy, cx = (y0 + B / 2) / h, (x0 + B / 2) / w
+    centre = (cy > 0.2) & (cy < 0.8) & (cx > 0.2) & (cx < 0.8)
+    a = a - a.mean(axis=2, keepdims=True)
+    b = b - b.mean(axis=2, keepdims=True)
+    va, vb = (a * a).mean(axis=2), (b * b).mean(axis=2)
+    ok = inside & ~centre & (va > MATCH_MIN_VAR) & (vb > MATCH_MIN_VAR)
+    if ok.sum() < 6:
+        return -1.0
+    ncc = (a * b).mean(axis=2)[ok] / np.sqrt(va[ok] * vb[ok])
+    return float(np.median(ncc))
+
+
+def camera_shift(prev: np.ndarray, cur: np.ndarray, prior: tuple[float, float] | None = None) -> tuple[float, float] | None:
+    """Glissement de la caméra entre deux images (pixels), ou None si on ne peut pas le retrouver de façon sûre.
+    Propositions : chacun de 10 morceaux du décor répartis sur les bords (grille 4 × 3 sans les 2 du centre) propose son
+    meilleur décalage (±22 % de l'image), plus « caméra immobile » et le glissement de l'image précédente. Vérification :
+    on garde la proposition qui fait le mieux coïncider le POURTOUR de l'image, bloc par bloc (shift_match). En dessous
+    de CAMERA_SUPPORT, aucune ne colle : caméra trop rapide, saut, changement de scène."""
+    h, w = cur.shape
+    mx, my = int(w * MAX_PAN), int(h * MAX_PAN)
+    pw, ph = int(w * 0.16), int(h * 0.2)
+    cands: list[tuple[float, float]] = [(0.0, 0.0)] + ([prior] if prior is not None else [])
+    for j, y in enumerate(np.linspace(2, h - ph - 2, 3).astype(int)):
+        for i, x in enumerate(np.linspace(2, w - pw - 2, 4).astype(int)):
+            if j == 1 and i in (1, 2):
+                continue
+            patch = prev[y : y + ph, x : x + pw]
+            if float(patch.std()) < PATCH_MIN_STD:
+                continue  # morceau uni (eau, mur) : rien à suivre
+            ax0, ay0 = max(0, x - mx), max(0, y - my)
+            area = cur[ay0 : min(h, y + ph + my), ax0 : min(w, x + pw + mx)]
+            res = cv2.matchTemplate(area, patch, cv2.TM_CCOEFF_NORMED)
+            _, score, _, (bx, by) = cv2.minMaxLoc(res)
+            if score < PATCH_MIN_SCORE:
+                continue
+            fx = fy = 0.0
+            if 0 < bx < res.shape[1] - 1:
+                l, c, r = res[by, bx - 1], res[by, bx], res[by, bx + 1]
+                den = 2 * c - l - r
+                fx = float(np.clip(0.5 * (r - l) / den, -0.5, 0.5)) if den > 0 else 0.0
+            if 0 < by < res.shape[0] - 1:
+                u, c, d = res[by - 1, bx], res[by, bx], res[by + 1, bx]
+                den = 2 * c - u - d
+                fy = float(np.clip(0.5 * (d - u) / den, -0.5, 0.5)) if den > 0 else 0.0
+            cands.append((ax0 + bx + fx - x, ay0 + by + fy - y))
+    scores = [shift_match(prev, cur, *c) for c in cands]
+    k = int(np.argmax(scores))
+    return cands[k] if scores[k] >= CAMERA_SUPPORT else None
+
+
+LAST_SHIFT: list = [None]  # dernier glissement retrouvé (sert de proposition pour l'image suivante)
+
+
+def own_motion(prev: np.ndarray, cur: np.ndarray, prev_hi: np.ndarray | None = None, cur_hi: np.ndarray | None = None,
+               prior: tuple[float, float] | None = None) -> tuple[float, float, np.ndarray | None]:
+    """(part de l'image qui bouge par elle-même, vitesse de la caméra). NaN si la caméra a sauté.
+    Pixel par pixel, le plus petit écart entre « caméra retirée » et « sans retirer » : la carte qui défile (caméra)
+    et les incrustations fixes (webcam, chat, ton champion) ne comptent pas ; seul ce qui bouge vraiment compte."""
+    h, w = cur.shape
+    LAST_SHIFT[0] = None
+    # Glissement cherché sur l'image la plus détaillée disponible (le décor de la carte est fin), puis ramené à l'échelle.
+    if prev_hi is not None and cur_hi is not None:
+        k = w / cur_hi.shape[1]
+        shift = camera_shift(prev_hi, cur_hi, None if prior is None else (prior[0] / k, prior[1] / k))
+        if shift is not None:
+            shift = (shift[0] * k, shift[1] * k)
+    else:
+        shift = camera_shift(prev, cur, prior)
+    if shift is None:
+        return float("nan"), float("nan"), None  # caméra impossible à retirer : image ignorée (pas comptée comme mouvement)
+    dx, dy = shift
+    LAST_SHIFT[0] = shift
+    cam = float(np.hypot(dx, dy) / w)
+    warped = cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    ex, ey = int(np.ceil(abs(dx))) + 2, int(np.ceil(abs(dy))) + 2
+    moved = (np.abs(cur - warped) > OWN_DIFF)[ey : h - ey, ex : w - ex]
+    still = (np.abs(cur - prev) > OWN_DIFF)[ey : h - ey, ex : w - ex]
+    if moved.size < 0.1 * w * h:
+        return float("nan"), cam, None
+    # Saut de caméra (clic minimap, barre espace) ou changement de scène : presque tout l'écran diffère, avec ou sans
+    # glissement. Un combat, lui, ne change qu'une partie de l'image.
+    if float(np.mean(moved)) > CUT_SHARE:
+        return float("nan"), cam, None
+    own = np.zeros((h, w), bool)
+    own[ey : h - ey, ex : w - ex] = moved & still
+    gy, gx = OWN_GRID
+    cells = own[: h // gy * gy, : w // gx * gx].reshape(gy, h // gy, gx, w // gx).mean(axis=(1, 3)).ravel()
+    return float(np.mean(moved & still)), cam, cells
+
+
+def own_excess(cells: np.ndarray) -> np.ndarray:
+    """Mouvement propre INHABITUEL par image : pour chaque zone de l'écran (grille OWN_GRID), la part au-dessus du niveau
+    habituel de cette zone sur la vidéo (médiane), moyennée sur l'écran. Ce qui bouge tout le temps au même endroit
+    — webcam, chat animé, eau, bruit de compression — s'annule ; un combat ressort. NaN : image ignorée."""
+    if cells.ndim != 2 or len(cells) == 0:
+        return np.zeros(len(cells))
+    ok = np.isfinite(cells).all(axis=1)
+    if not ok.any():
+        return np.full(len(cells), np.nan)
+    med = np.median(cells[ok], axis=0)
+    out = np.clip(cells - med, 0, None).mean(axis=1)
+    out[~ok] = np.nan
+    return out
+
+
+def hp_bars(game_bgr: np.ndarray, frame_h: int) -> tuple[list, list, float]:
+    """Barres de vie de CHAMPIONS (pas les sbires) : rectangle plein, allongé, ~9 px de haut en 1080p, cadre sombre.
+    Renvoie (ennemis, alliés) en positions normalisées, et la plus petite distance ennemi-allié (NaN si pas les deux)."""
+    sc = frame_h / 540
+    hsv = cv2.cvtColor(game_bgr, cv2.COLOR_BGR2HSV)
+    hh, ss, vv = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    vis = (ss >= 110) & (vv >= 105)
+    masks = {
+        "enemy": vis & ((hh <= 8) | (hh >= 172)),
+        "ally": vis & (((hh >= 92) & (hh <= 118)) | ((hh >= 38) & (hh <= 80))),
+    }
+    gh, gw = hh.shape
+    out = {"enemy": [], "ally": []}
+    hmin, hmax = 3.4 * sc, 8.0 * sc
+    for side, m in masks.items():
+        n, _, stats, cent = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=4)
+        for k in range(1, n):
+            x, y, bw, bh, area = stats[k]
+            if not (hmin <= bh <= hmax and bw >= max(5, 1.6 * bh) and bw <= 75 * sc and area >= 0.75 * bw * bh):
+                continue
+            if y < 1 or y + bh >= gh:
+                continue
+            border = np.concatenate([vv[y - 1, x : x + bw], vv[y + bh, x : x + bw]]).astype(float)
+            if border.mean() > 75 or border.mean() > 0.55 * float(vv[y : y + bh, x : x + bw].mean()):
+                continue  # pas de cadre sombre : décor, sort, eau…
+            out[side].append((float(cent[k][0]) / gw, float(cent[k][1]) / gh))
+    close = float("nan")
+    if out["enemy"] and out["ally"]:
+        close = min(float(np.hypot(e[0] - a[0], (e[1] - a[1]) * gh / gw)) for e in out["enemy"] for a in out["ally"])
+    return out["enemy"], out["ally"], close
+
+
+def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tuple[list[dict], dict]:
+    """Combats : mouvement propre (caméra retirée) au-dessus de la normale, avec ennemis et alliés mêlés.
+    Sans barres de vie lisibles dans la vidéo : mouvement propre très élevé et ennemi visible (confiance faible)."""
+    n = len(s.sat)
+    info = {"ownMedian": 0.0, "barsSeen": 0.0, "cameraCuts": 0}
+    if s.own is None or n < 3:
+        return [], info
+    own = s.own.copy()
+    finite = np.isfinite(own)
+    info["cameraCuts"] = int((~finite).sum())
+    if finite.sum() < 3:
+        return [], info
+    med = float(np.median(own[finite]))
+    base = max(med, 0.004)  # vidéo très calme : plancher (0,4 % de l'image)
+    info["ownMedian"] = round(med, 4)
+    ratio = np.where(finite, own / base, 0.0)
+    ratio = np.convolve(ratio, np.ones(3) / 3, mode="same") if n >= 3 else ratio  # lisse 1,5 s
+    seen = float(np.mean((s.enemies > 0) | (s.allies > 0)))
+    info["barsSeen"] = round(seen, 3)
+    bars_ok = seen >= 0.05
+    close = np.nan_to_num(s.close, nan=9.0)
+    engaged = close <= FIGHT_CLOSE
+    # Garde l'information « ennemi proche » 1 s de part et d'autre (barre cachée par un sort, une image floue).
+    k = max(1, int(round(fps)))
+    engaged_d = np.array([engaged[max(0, i - k) : i + k + 1].any() for i in range(n)])
+    enemy_d = np.array([(s.enemies[max(0, i - k) : i + k + 1] > 0).any() for i in range(n)])
+    strong = engaged_d & (ratio >= FIGHT_MOTION)
+    weak = (ratio >= FIGHT_MOTION_ALONE) & (enemy_d if bars_ok else True)
+    # Caméra impossible à retirer (balayage très rapide) : on ne mesure pas le mouvement ; seules des barres de vie
+    # clairement mêlées (≥ 2 ennemis et un allié au contact) pendant ≥ 3 s font un combat, en confiance faible.
+    blind = ~finite
+    tight = (s.enemies >= 2) & (s.allies >= 1) & (close <= FIGHT_CLOSE_BLIND)
+    bars_only = np.zeros(n, bool)
+    for a, b in segments(blind & tight, max(1, int(round(FIGHT_BARS_SEC * fps))), max_gap=k):
+        bars_only[a : b + 1] = True
+    hot = strong | weak | bars_only
     for a, b in exclude:
         hot[max(0, a) : b + 1] = False
-    found = []
-    for a, b in segments(hot, max(1, int(round(ACTIVITY_MIN_SEC * fps)))):
-        mean = float(np.mean(m[a : b + 1]))
-        found.append({"startIdx": a, "endIdx": b, "motionMean": round(mean, 2), "ratioToMedian": round(mean / max(med, 1e-6), 2)})
-    found.sort(key=lambda e: -e["motionMean"])
-    return found[:MAX_ACTIVITY], med
+    out = []
+    for a, b in segments(hot, max(1, int(round(FIGHT_MIN_SEC * fps))), max_gap=max(1, int(round(FIGHT_GAP_SEC * fps)))):
+        st = strong[a : b + 1].mean()
+        out.append({
+            "startIdx": a, "endIdx": b,
+            "motionMean": round(float(np.mean(ratio[a : b + 1])), 2),
+            "ratioToMedian": round(float(np.mean(ratio[a : b + 1])), 2),
+            "enemiesMax": int(s.enemies[a : b + 1].max()), "alliesMax": int(s.allies[a : b + 1].max()),
+            "engagedShare": round(float(engaged[a : b + 1].mean()), 2),
+            "cameraSpeed": round(float(np.nanmean(s.cam[a : b + 1])), 3) if np.isfinite(s.cam[a : b + 1]).any() else 0.0,
+            "strongShare": round(float(st), 2),
+            "blindShare": round(float(blind[a : b + 1].mean()), 2),
+            "confidence": "MEDIUM" if st >= 0.5 and (b - a + 1) / fps >= 3 else "LOW",
+        })
+    out.sort(key=lambda e: -e["motionMean"] * (1 + e["strongShare"]))
+    return sorted(out[:MAX_FIGHTS], key=lambda e: e["startIdx"]), info
 
 
 def minimap_rise(red: np.ndarray, masks: list[np.ndarray], start: int, ctx: int) -> dict | None:
@@ -348,13 +562,21 @@ class Series:
     motion: np.ndarray
     red: np.ndarray | None
     masks: list[np.ndarray]
+    own: np.ndarray | None = None       # part de l'image qui bouge PAR ELLE-MÊME (caméra retirée) ; NaN = saut de caméra
+    cam: np.ndarray | None = None       # vitesse de la caméra (fraction de la largeur par image analysée)
+    enemies: np.ndarray | None = None   # barres de vie de champions ennemis visibles
+    allies: np.ndarray | None = None    # barres de vie de champions alliés (et la tienne) visibles
+    close: np.ndarray | None = None     # distance mini ennemi-allié (fraction de la largeur), NaN si pas les deux
 
 
 def sample_video(video: str, width: int, height: int, fps: float, minimap, duration_s: float, threads: int, ffmpeg: str) -> Series:
     w = SAMPLE_WIDTH
     h = int(round(w * height / width / 2) * 2)
+    # Lecture en 960 px (barres de vie lisibles), réduite en 320 px pour les autres mesures.
+    W = min(BAR_WIDTH, width - width % 2)
+    Hh = int(round(W * height / width / 2) * 2)
     cmd = [ffmpeg, "-v", "error", "-nostdin", "-threads", str(threads), "-i", video,
-           "-vf", f"fps={fps},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+           "-vf", f"fps={fps},scale={W}:{Hh}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     gx, gy, gw, gh = GAME_REGION
     gsl = (slice(int(gy * h), int((gy + gh) * h)), slice(int(gx * w), int((gx + gw) * w)))
@@ -363,8 +585,12 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
         mx, my, mw, mh = minimap
         msl = (slice(int(my * h), max(int(my * h) + 1, int((my + mh) * h))), slice(int(mx * w), max(int(mx * w) + 1, int((mx + mw) * w))))
     feats, motions, reds, masks = [], [], [], []
+    owns, cams, enemies, allies, closes, cells_l = [], [], [], [], [], []
+    gsl_big = (slice(int(gy * Hh), int((gy + gh) * Hh)), slice(int(gx * W), int((gx + gw) * W)))
     prev = None
-    frame_bytes = w * h * 3
+    prev_f = prev_hi = None
+    hi_w = min(CAMERA_WIDTH, W)
+    frame_bytes = W * Hh * 3
     expected = max(1, int(duration_s * fps))
     n = 0
     assert proc.stdout is not None
@@ -372,12 +598,30 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
         buf = proc.stdout.read(frame_bytes)
         if len(buf) < frame_bytes:
             break
-        frame = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+        big = np.frombuffer(buf, np.uint8).reshape(Hh, W, 3)
+        frame = big if (W, Hh) == (w, h) else cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA)
         game = frame[gsl]
         feats.append(frame_features(game))
         gray = cv2.cvtColor(game, cv2.COLOR_BGR2GRAY).astype(np.int16)
         motions.append(0.0 if prev is None else float(np.abs(gray - prev).mean()))
         prev = gray
+        gf = gray.astype(np.float32)
+        gb = big[gsl_big]
+        hi = cv2.cvtColor(gb if hi_w == W else cv2.resize(gb, (int(gb.shape[1] * hi_w / W), int(gb.shape[0] * hi_w / W)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32)
+        if prev_f is None:
+            owns.append(0.0)
+            cams.append(0.0)
+            cells_l.append(np.zeros(OWN_GRID[0] * OWN_GRID[1]))
+        else:
+            o, c, cl_ = own_motion(prev_f, gf, prev_hi, hi, LAST_SHIFT[0])
+            owns.append(o)
+            cams.append(c)
+            cells_l.append(cl_ if cl_ is not None else np.full(OWN_GRID[0] * OWN_GRID[1], np.nan))
+        prev_f, prev_hi = gf, hi
+        e, al, cl = hp_bars(big[gsl_big], Hh)
+        enemies.append(len(e))
+        allies.append(len(al))
+        closes.append(cl)
         if msl is not None:
             mk = red_mask(frame[msl])
             masks.append(mk)
@@ -389,7 +633,8 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
     if n == 0:
         raise RuntimeError("Aucune image décodée.")
     f = np.array(feats, float)
-    return Series(f[:, 0], f[:, 1], f[:, 2], f[:, 3], np.array(motions), np.array(reds) if msl is not None else None, masks)
+    return Series(f[:, 0], f[:, 1], f[:, 2], f[:, 3], np.array(motions), np.array(reds) if msl is not None else None, masks,
+                  own_excess(np.array(cells_l, float)), np.array(cams, float), np.array(enemies), np.array(allies), np.array(closes, float))
 
 
 MM_FRAMES = 7          # images réparties dans la vidéo pour repérer la minimap
@@ -579,7 +824,9 @@ def main() -> int:
         warnings.append("Zone minimap non définie et non détectée automatiquement : signaux minimap non analysés.")
     greys, sat_base, w1, refs = detect_grey(s, fps, lambda a0, b0, r: measure_grey(a.video, a.width, a.height, fps, a0, b0, r, a.ffmpeg))
     warnings += w1
-    acts, motion_med = detect_activity(s.motion, fps, [(g["startIdx"] - ctx, g["endIdx"]) for g in greys])
+    motion_med = float(np.median(smooth(s.motion))) if len(s.motion) >= 3 else 0.0
+    # Combats : mouvement propre (caméra retirée) + ennemis et alliés mêlés — un simple mouvement de caméra ne compte pas.
+    acts, fight_info = detect_fights(s, fps, [(g["startIdx"] - ctx, g["endIdx"]) for g in greys])
     log_progress(82)
 
     events = []
@@ -621,8 +868,10 @@ def main() -> int:
             "type": "high_activity",
             "startMs": ms(e["startIdx"]),
             "endMs": ms(e["endIdx"] + 1),
-            "confidence": "LOW",
-            "metrics": {"motionMean": e["motionMean"], "ratioToMedian": e["ratioToMedian"]},
+            "confidence": e["confidence"],
+            "metrics": {"fight": 1, "ratioToMedian": e["ratioToMedian"], "enemiesMax": e["enemiesMax"], "alliesMax": e["alliesMax"],
+                        "engagedShare": e["engagedShare"], "strongShare": e["strongShare"], "cameraSpeed": e["cameraSpeed"],
+                        "blindShare": e["blindShare"]},
             "context": {"fromMs": ms(max(0, e["startIdx"] - ctx)), "toMs": ms(e["startIdx"]), "minimap": None},
             "sheet": None,
         }
@@ -636,7 +885,8 @@ def main() -> int:
     json.dump({
         "version": VERSION,
         "sampling": {"fps": fps, "frames": int(len(s.sat)), "width": SAMPLE_WIDTH},
-        "baselines": {"saturation": round(sat_base, 2), "motionMedian": round(motion_med, 3), "minimap": minimap is not None},
+        "baselines": {"saturation": round(sat_base, 2), "motionMedian": round(motion_med, 3), "minimap": minimap is not None,
+                      "ownMotionMedian": fight_info["ownMedian"], "hpBarsSeen": fight_info["barsSeen"], "cameraCuts": fight_info["cameraCuts"]},
         "minimapGuess": minimap_guess,
         "minimapSource": minimap_source,
         "events": events,

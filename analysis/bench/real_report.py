@@ -7,7 +7,9 @@ Pour chaque vidéo du dossier, écrit dans <dossier>/rapport/<nom>/ :
                     et la courbe des couleurs seconde par seconde (pour repérer les morts manquées) ;
   • timeline.png  : la courbe « couleurs restantes » sur toute la vidéo, détections en rouge ;
   • mort_k.jpg    : planche de 8 images de -6 s à +2 s autour de chaque détection ;
-  • doute_k.jpg   : même planche pour les creux NON détectés (couleurs < 60 %), pour vérifier.
+  • doute_k.jpg   : même planche pour les creux NON détectés (couleurs < 60 %), pour vérifier ;
+  • combat_k.jpg  : planche autour de chaque combat détecté (mouvement propre caméra retirée + champions au contact) ;
+  • camera_k.jpg  : les moments où la caméra bouge le plus SANS combat détecté (vérifier qu'aucun combat n'est manqué).
 Puis <dossier>/rapport.zip avec le tout (quelques Mo). Les vidéos ne sont jamais copiées.
 """
 from __future__ import annotations
@@ -28,6 +30,7 @@ import analyze as A  # noqa: E402
 VIDEO_EXT = (".mp4", ".mkv", ".mov", ".webm", ".avi")
 DOUBT = 0.6
 MAX_DOUBTS = 12
+MAX_CAMERA = 6
 
 
 def probe(path: str, ffprobe: str):
@@ -124,17 +127,48 @@ def one(video: str, out_dir: str, fps: float, ffmpeg: str, ffprobe: str) -> dict
     for k, d in enumerate(dips[:MAX_DOUBTS]):
         if sheet(video, d["debutSec"], os.path.join(out_dir, f"doute_{k}.jpg"), ffmpeg):
             d["planche"] = f"doute_{k}.jpg"
+    # Combats : détectés, et contrôle inverse (caméra rapide sans combat détecté).
+    fights, finfo = A.detect_fights(s, fps, [(g["startIdx"] - int(10 * fps), g["endIdx"]) for g in greys])
+    combats = []
+    for k, f in enumerate(fights):
+        c = {"debutSec": round(f["startIdx"] / fps, 1), "finSec": round((f["endIdx"] + 1) / fps, 1), "confiance": f["confidence"],
+             "mouvementPropre": f["ratioToMedian"], "ennemisMax": f["enemiesMax"], "alliesMax": f["alliesMax"],
+             "contact": f["engagedShare"], "vitesseCamera": f["cameraSpeed"]}
+        if sheet(video, c["debutSec"] + 4, os.path.join(out_dir, f"combat_{k}.jpg"), ffmpeg):
+            c["planche"] = f"combat_{k}.jpg"
+        combats.append(c)
+    cam = np.nan_to_num(s.cam, nan=0.0)
+    busy = np.zeros(len(cam), bool)
+    for f in fights:
+        busy[max(0, f["startIdx"] - int(4 * fps)) : f["endIdx"] + int(4 * fps)] = True
+    cams = []
+    for i in np.argsort(-cam):
+        if len(cams) >= MAX_CAMERA or cam[i] < 0.02:
+            break
+        if busy[i]:
+            continue
+        busy[max(0, i - int(8 * fps)) : i + int(8 * fps)] = True
+        c = {"sec": round(i / fps, 1), "vitesseCamera": round(float(cam[i]), 3), "mouvementPropre": None if not np.isfinite(s.own[i]) else round(float(s.own[i]), 4),
+             "ennemis": int(s.enemies[i]), "allies": int(s.allies[i])}
+        if sheet(video, c["sec"] + 4, os.path.join(out_dir, f"camera_{len(cams)}.jpg"), ffmpeg):
+            c["planche"] = f"camera_{len(cams)}.jpg"
+        cams.append(c)
     timeline_png(score, fps, greys, os.path.join(out_dir, "timeline.png"))
     rep = {
         "version": A.VERSION, "video": os.path.basename(video), "largeur": w, "hauteur": h, "dureeSec": round(dur, 1), "imagesParSec": vfps,
         "analyseImagesParSec": fps, "tempsAnalyseSec": round(time.time() - t0, 1), "alertes": warnings,
         "morts": events, "creuxNonDetectes": dips,
+        "combats": combats, "cameraRapideSansCombat": cams, "combatsInfo": finfo,
         "parSeconde": {
             "couleursMin": per_second(score, fps),
             "saturation": per_second(s.sat / np.maximum(refs.sat, 1e-6), fps, np.nanmedian),
             "dispersion": per_second(s.spread / np.maximum(refs.spread, 1e-9), fps, np.nanmedian),
             "relief": per_second(tex, fps, np.nanmedian),
             "luminosite": per_second(s.luma, fps, np.nanmedian),
+            "mouvementPropre": per_second(s.own, fps, np.nanmax),
+            "vitesseCamera": per_second(s.cam, fps, np.nanmax),
+            "ennemis": per_second(s.enemies.astype(float), fps, np.nanmax),
+            "allies": per_second(s.allies.astype(float), fps, np.nanmax),
         },
     }
     with open(os.path.join(out_dir, "report.json"), "w", encoding="utf-8") as f:
@@ -162,7 +196,7 @@ def main() -> int:
         print(f"→ {name} …", flush=True)
         try:
             rep = one(os.path.join(folder, name), out_dir, fps, ffmpeg, ffprobe)
-            print(f"  {len(rep['morts'])} mort(s) détectée(s), {len(rep['creuxNonDetectes'])} creux à vérifier, {rep['tempsAnalyseSec']} s", flush=True)
+            print(f"  {len(rep['morts'])} mort(s), {len(rep['combats'])} combat(s) détecté(s), {len(rep['creuxNonDetectes'])} creux à vérifier, {rep['tempsAnalyseSec']} s", flush=True)
         except Exception as e:  # une vidéo illisible ne bloque pas les autres
             print(f"  ÉCHEC : {type(e).__name__}: {e}", flush=True)
             with open(os.path.join(out_dir, "erreur.txt"), "w", encoding="utf-8") as f:
