@@ -15,7 +15,7 @@ const features: { title: string; text: string; icon: IconName }[] = [
   { icon: "target", title: "Un entraînement fait pour toi", text: "Des défis tirés de tes erreurs, vérifiés automatiquement sur tes parties suivantes. Et une alerte quand tu tiltes." },
   { icon: "rank", title: "Ce qui te bloque au rang suivant", text: "Tes chiffres face à ceux des joueurs un rang au-dessus : tu sais exactement quoi travailler." },
   { icon: "bolt", title: "Runes et build en un clic… sans clic", text: "Avec l'appli PC, ta page de runes, tes objets et tes sorts sont importés dès que tu verrouilles ton champion." },
-  { icon: "eye", title: "Une fenêtre en jeu", text: "Sort à monter, prochain objet, écart d'or et minuteurs dragon, baron, Saut éclair ennemi." },
+  { icon: "eye", title: "Une fenêtre en jeu", text: "Sort à monter, prochain objet, sbires/min et minuteurs dragon, héraut, baron." },
   { icon: "map", title: "Avant la partie aussi", text: "Tier list mise à jour en continu, aide à la sélection, analyse de la partie en cours et fiches champions." },
   { icon: "friends", title: "Avec tes amis", text: "Groupes, MVP, duel de la semaine, coach de duo et défis dans l'Espace détente." },
 ];
@@ -131,7 +131,7 @@ export default async function Home() {
             {" · "}
             <Link href="/legal/confidentialite" className="underline hover:text-text">Confidentialité</Link>
           </p>
-          <p>CoachGG a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. Riot Games n&apos;approuve ni ne sponsorise ce projet.</p>
+          <p>CoachGG a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. CoachGG n&apos;est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games.</p>
         </footer>
       </div>
     </main>

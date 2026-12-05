@@ -2,8 +2,8 @@
 //  • le sort à monter maintenant, selon l'ordre conseillé (au passage de niveau) ;
 //  • le prochain objet du build conseillé que tu n'as pas encore ;
 //  • tes sbires par minute face à l'objectif de ton rang ;
-//  • minuteurs (objectifs annoncés à tous, sorts et buffs ennemis SAISIS par toi) et écart d'or estimé d'après les
-//    objets visibles dans le tableau des scores (voir ingame.ts).
+//  • minuteurs des objectifs annoncés à tous (dragon, héraut, baron, inhibiteurs).
+//  Retirés pour respecter les règles Riot : minuteurs des sorts/buffs ennemis (même saisis à la main) et écart d'or.
 // Aucune information que le jeu ne te donne pas déjà, aucune action à ta place.
 // Fenêtre transparente qui ne capte pas les clics (Electron, téléchargé à la première utilisation).
 // ACTIVÉE par défaut ; se coupe avec la case de l'interface locale (overlay.enabled dans config.json).

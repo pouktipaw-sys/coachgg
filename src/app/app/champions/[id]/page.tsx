@@ -104,7 +104,7 @@ export default async function ChampionPage({ params, searchParams }: { params: P
                       <span key={id} className="flex items-center gap-1">{i > 0 && <span className="text-muted">›</span>}<ItemIcon version={v} id={Number(id)} name={items[id]?.name ?? `Objet ${id}`} size={34} /></span>
                     ))}
                   </div>
-                  <p className="text-xs text-muted">{meta.core[0].key.split(">").map((id) => items[id]?.name ?? id).join(" › ")} · {String(meta.core[0].winrate).replace(".", ",")} % de victoires</p>
+                  <p className="text-xs text-muted">{meta.core[0].key.split(">").map((id) => items[id]?.name ?? id).join(" › ")}{mode === "ARENA" ? "" : ` · ${String(meta.core[0].winrate).replace(".", ",")} % de victoires`}</p>
                 </div>
               )}
             </div>
