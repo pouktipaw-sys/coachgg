@@ -27,6 +27,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import analyze as A  # noqa: E402
 
+A.log_progress = lambda p: None  # pas de lignes « PROGRESS » : une ligne par vidéo suffit
+
 VIDEO_EXT = (".mp4", ".mkv", ".mov", ".webm", ".avi")
 DOUBT = 0.6
 MAX_DOUBTS = 12
