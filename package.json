@@ -21,6 +21,7 @@
     "test:analysis": "node scripts/run-analysis-tests.mjs",
     "setup:analysis": "node scripts/setup-analysis.mjs",
     "ai:check": "tsx scripts/ai-check.ts",
+    "ai:try": "tsx scripts/ai-try.ts",
     "benchmark:analysis": "tsx scripts/benchmark-analysis.ts",
     "agent": "tsx desktop/src/cli.ts",
     "demo:video": "node scripts/demo-video.cjs",
