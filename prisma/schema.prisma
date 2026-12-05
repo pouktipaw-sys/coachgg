@@ -61,6 +61,8 @@ model User {
   communityReports CommunityReport[]
   friendRequestsSent Friendship[] @relation("FriendRequester")
   friendRequestsRecv Friendship[] @relation("FriendAddressee")
+  funChallengesSent FunChallenge[] @relation("FunChallengeCreator")
+  funChallengesRecv FunChallenge[] @relation("FunChallengeOpponent")
 }
 
 // ─────────────────────────── Coach conversationnel ───────────────────────────
@@ -885,6 +887,24 @@ model Friendship {
 
   @@unique([requesterId, addresseeId])
   @@index([addresseeId, status])
+}
+
+// Défi entre amis dans l'Espace détente : même jeu et même graine pour les deux joueurs.
+model FunChallenge {
+  id            String    @id @default(cuid())
+  game          String
+  seed          Int
+  creatorId     String
+  creator       User      @relation("FunChallengeCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  opponentId    String
+  opponent      User      @relation("FunChallengeOpponent", fields: [opponentId], references: [id], onDelete: Cascade)
+  creatorScore  Int
+  opponentScore Int?
+  createdAt     DateTime  @default(now())
+  playedAt      DateTime?
+
+  @@index([opponentId, playedAt])
+  @@index([creatorId, createdAt])
 }
 
 // ─────────────────────────── Communauté ───────────────────────────
