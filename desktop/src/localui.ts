@@ -117,7 +117,7 @@ button{background:#4c9dff;color:#fff;border:0;border-radius:8px;padding:8px 14px
 table{width:100%;font-size:13px;border-collapse:collapse}td{padding:4px;border-top:1px solid #232b3b}
 </style></head><body>
 <h1>CoachGG — agent PC <span class="muted">v${AGENT_VERSION}</span></h1>
-<p class="muted">Enregistre automatiquement la fenêtre du jeu pendant vos parties, puis envoie la vidéo après le match. Aucun micro, aucune webcam, aucune lecture mémoire. Fenêtre en jeu facultative : tes informations seulement.</p>
+<p class="muted">Enregistre automatiquement la fenêtre du jeu pendant vos parties, puis envoie la vidéo après le match. Aucun micro, aucune webcam, aucune lecture mémoire. Fenêtre en jeu (activée par défaut, à décocher ci-dessous) : uniquement des infos que le jeu te donne déjà.</p>
 <section><h2 style="margin-top:0">État</h2><div id="status">…</div></section>
 <section id="comp" style="display:none"><h2 style="margin-top:0">Compagnon de partie</h2><div id="compBody"></div><p class="muted">Tes statistiques en direct (API locale du jeu, lecture seule). Rien sur les ennemis, rien affiché sur le jeu : à ouvrir sur un 2e écran ou ton téléphone.</p></section>
 <section id="ls" style="display:none"><h2 style="margin-top:0">Écran de chargement</h2><div id="lsBody"></div><p class="muted">Informations publiques de Riot, récupérées au début de la partie. Rien n'est affiché sur le jeu.</p></section>

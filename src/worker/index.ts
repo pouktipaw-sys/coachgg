@@ -71,15 +71,26 @@ function log(job: AnalysisJob, msg: string) {
 }
 
 /** Traite les tâches disponibles puis rend la main (utilisé aussi par les tests). */
-export async function drain(max = 100) {
+export async function drain(max = 100, filter: Parameters<typeof claimNextJob>[1] = {}) {
   let n = 0;
   while (n < max) {
-    const job = await claimNextJob(workerId);
+    const job = await claimNextJob(workerId, filter);
     if (!job) break;
     await runJob(job);
     n++;
   }
   return n;
+}
+
+/** Boucle dédiée aux collectes de statistiques « méta ». */
+async function statsLoop() {
+  while (!stopping) {
+    const n = await drain(1, { only: ["META_CRAWL"] }).catch((e) => {
+      console.error("[worker] erreur de collecte :", e instanceof Error ? e.message : e);
+      return 0;
+    });
+    if (n === 0) await new Promise((r) => setTimeout(r, 5000));
+  }
 }
 
 async function main() {
@@ -88,6 +99,7 @@ async function main() {
   process.on("SIGTERM", () => (stopping = true));
   let lastPurge = 0;
   let lastMetaSchedule = 0;
+  const stats = statsLoop();
   while (!stopping) {
     if (Date.now() - lastPurge > 3600_000) {
       lastPurge = Date.now();
@@ -109,12 +121,15 @@ async function main() {
       lastMetaSchedule = Date.now(); // créneaux de META_CRAWL_EVERY_MIN minutes, vérifiés chaque minute
       await scheduleMetaCrawls().catch(() => {});
     }
-    const n = await drain(10).catch((e) => {
+    // La collecte des statistiques (longue, limitée par le quota Riot) a sa propre boucle : elle ne retarde jamais
+    // l'analyse d'une vidéo.
+    const n = await drain(10, { except: ["META_CRAWL"] }).catch((e) => {
       console.error("[worker] erreur de boucle :", e instanceof Error ? e.message : e);
       return 0;
     });
     if (n === 0) await new Promise((r) => setTimeout(r, 1500));
   }
+  await stats;
   await prisma.$disconnect();
   console.log("[worker] arrêté");
 }

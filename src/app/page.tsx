@@ -14,7 +14,9 @@ const features: { title: string; text: string; icon: IconName }[] = [
   { icon: "stats", title: "Une note sur 10 qui s'explique", text: "Pas juste un chiffre : ce qui l'a fait monter, ce qui l'a fait baisser, comparé à ton propre niveau." },
   { icon: "target", title: "Un entraînement fait pour toi", text: "Des défis tirés de tes erreurs, vérifiés automatiquement sur tes parties suivantes. Et une alerte quand tu tiltes." },
   { icon: "rank", title: "Ce qui te bloque au rang suivant", text: "Tes chiffres face à ceux des joueurs un rang au-dessus : tu sais exactement quoi travailler." },
-  { icon: "map", title: "Avant la partie aussi", text: "Tier list, aide à la sélection, analyse de la partie en cours et fiches champions." },
+  { icon: "bolt", title: "Runes et build en un clic… sans clic", text: "Avec l'appli PC, ta page de runes, tes objets et tes sorts sont importés dès que tu verrouilles ton champion." },
+  { icon: "eye", title: "Une fenêtre en jeu", text: "Sort à monter, prochain objet, écart d'or et minuteurs dragon, baron, Saut éclair ennemi." },
+  { icon: "map", title: "Avant la partie aussi", text: "Tier list mise à jour en continu, aide à la sélection, analyse de la partie en cours et fiches champions." },
   { icon: "friends", title: "Avec tes amis", text: "Groupes, MVP, duel de la semaine, coach de duo et défis dans l'Espace détente." },
 ];
 
@@ -125,7 +127,7 @@ export default async function Home() {
               </Link>
               <a className="btn-ghost px-6 py-3 text-base" href="#comment">Comment ça marche</a>
             </div>
-            <p className="mt-5 text-sm text-muted">Après le match uniquement · rien ne tourne pendant ta partie</p>
+            <p className="mt-5 text-sm text-muted">Runes importées toutes seules · fenêtre en jeu · coaching vidéo après le match</p>
           </div>
           <CoachPreview />
         </section>
@@ -166,7 +168,7 @@ export default async function Home() {
         {/* Fonctionnalités */}
         <section>
           <h2 className="font-display text-3xl font-bold md:text-4xl">Tout pour monter, au même endroit.</h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((f) => (
               <article key={f.title} className="card group transition-colors hover:border-accent/60">
                 <Icon name={f.icon} size={22} className="text-accent-2 transition-transform group-hover:scale-110" />
@@ -183,7 +185,7 @@ export default async function Home() {
             Ta prochaine défaite peut te faire <span className="text-gradient">monter</span>.
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-muted">
-            100 % après le match : aucun overlay en partie, aucune lecture de la mémoire du jeu. Ton compte ne risque rien.
+            Aucune lecture de la mémoire du jeu, aucune action à ta place : uniquement les API officielles de Riot. Ton compte ne risque rien.
           </p>
           <Link className="btn-primary mt-7 inline-flex px-7 py-3 text-base" href={start}>
             <Icon name="bolt" size={16} /> {user ? "Ouvrir CoachGG" : "Créer mon compte"}

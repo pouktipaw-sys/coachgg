@@ -19,12 +19,15 @@ du jeu (Data Dragon, en français). Code : `src/server/riot/explorer.ts`, `src/s
 | `/app/champions/[id]` | Section méta : objets les plus construits, page de runes la plus jouée, fort / faible contre |
 | `/app/draft` | Aide à la sélection : contres de l'adversaire de voie, meilleurs choix, bannissements |
 
-**Collecte** (`src/server/meta.ts`, tâche `META_CRAWL`, **désactivée par défaut**) : `META_CRAWL_PLATFORMS="EUW1"`
-dans `.env`. Une fois par heure et par serveur, le worker prend les joueurs Challenger et Grand maître, leurs dernières
-parties classées solo/duo, et additionne par patch/champion/rôle : parties, victoires, bannissements, objets, pages de
-runes complètes, matchups. Partie comptée une seule fois ; parties de moins de 15 min ignorées ; aucune donnée de
-compte conservée. Clé de développement : ~100 requêtes / 2 min → quelques centaines de parties par heure ;
-clé « Production » : même code, beaucoup plus vite (`META_CRAWL_MATCHES_PER_RUN`).
+**Collecte** (`src/server/meta.ts`, tâche `META_CRAWL`) : **active dès que `RIOT_API_KEY` est configurée** (EUW1 par
+défaut ; `META_CRAWL_PLATFORMS="EUW1,KR"` pour d'autres serveurs, `"OFF"` pour couper). Toutes les 20 min et par
+serveur, le worker prend des joueurs de chaque rang (Fer → Challenger), leurs dernières parties classées solo/duo, et
+additionne par patch/champion/rôle : parties, victoires, bannissements, objets, pages de runes complètes, matchups.
+Partie comptée une seule fois ; parties de moins de 15 min ignorées ; aucune donnée de compte conservée.
+La collecte a **sa propre boucle** dans le worker : l'analyse vidéo ne l'attend jamais.
+Clé de développement : ~100 requêtes / 2 min → ~1 000 parties par heure (~20 000 par jour) ;
+clé « Production » (à demander à Riot) : même code, des centaines de milliers par jour (`META_CRAWL_MATCHES_PER_RUN`,
+`META_CRAWL_EVERY_MIN`).
 
 **Tier list** : taux de victoire ajusté (a priori de 150 parties à 50 %, pour qu'un petit échantillon chanceux ne
 passe pas devant un champion solide), petit bonus de popularité, seuil minimum (20 parties et 0,3 % du patch).
