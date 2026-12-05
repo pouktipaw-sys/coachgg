@@ -9,16 +9,17 @@ const SCOPE: Record<string, string> = {
   role: "même rôle, tous rangs",
 };
 
-export function BenchPanel({ rows, games, scope, tier, patch }: { rows: BenchComparison[]; games: number; scope: string; tier: string | null; patch: string }) {
+export function BenchPanel({ rows, games, scope, tier, patch, title = "Toi contre ton rang", testId = "bench-panel", intro }: { rows: BenchComparison[]; games: number; scope: string; tier: string | null; patch: string; title?: string; testId?: string; intro?: React.ReactNode }) {
   return (
-    <section className="card" data-testid="bench-panel">
+    <section className="card" data-testid={testId}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="h2">Toi contre ton rang</h2>
+        <h2 className="h2">{title}</h2>
         <p className="text-xs text-muted">
           {SCOPE[scope] ?? scope}
           {tier && scope.endsWith("tier") ? ` (${tier.toLowerCase()})` : ""} · {games.toLocaleString("fr-FR")} parties · patch {patch}
         </p>
       </div>
+      {intro && <div className="mt-2 text-sm text-muted">{intro}</div>}
       <ul className="mt-4 space-y-3">
         {rows.map((r) => {
           const pos = r.beats ?? 50;

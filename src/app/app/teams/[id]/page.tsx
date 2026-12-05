@@ -37,6 +37,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         actions={
           <>
             <Link href="/app/teams" className="btn-ghost">← Groupes</Link>
+            {isAdmin && <Link href={`/app/teams/${id}/coach`} className="btn-primary">Espace coach</Link>}
             <ActionButton url={`/api/teams/${id}/leave`} label="Quitter le groupe" className="btn-danger"
               confirmText="Quitter ce groupe ? Vos vidéos partagées avec lui ne le seront plus." redirectTo="/app/teams" />
           </>

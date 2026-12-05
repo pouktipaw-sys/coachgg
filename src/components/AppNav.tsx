@@ -55,6 +55,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
         { href: "/app/friends", label: "Amis", icon: "friends", badge: friendRequests },
         { href: "/app/teams", label: "Groupes", icon: "teams" },
         { href: "/app/invitations", label: "Invitations", icon: "mail", badge: invites },
+        { href: "/app/duo", label: "Coach de duo", icon: "friends" },
         { href: "/app/fun", label: "Espace détente", icon: "bolt" },
       ],
     },

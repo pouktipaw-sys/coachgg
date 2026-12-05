@@ -338,7 +338,7 @@ export async function metaSynergies(championId: number, role: string, patch: str
  * Moyennes de comparaison pour une partie : le seau le plus précis qui a assez de parties
  * (champion à ton rang → rôle à ton rang → champion tous rangs → rôle tous rangs), patch courant puis précédent.
  */
-export async function metaBenchmark(opts: { role: string; championId: number | null; tier: string | null; patch?: string; minGames?: number }) {
+export async function metaBenchmark(opts: { role: string; championId: number | null; tier: string | null; patch?: string; minGames?: number; tierOnly?: boolean }) {
   const min = opts.minGames ?? 30;
   // Les deux derniers patchs (classée, tous rangs et serveurs) : le plus récent d'abord, le précédent s'il manque de parties.
   const patches = opts.patch
@@ -353,8 +353,8 @@ export async function metaBenchmark(opts: { role: string; championId: number | n
     const tries: { key: string; championId: number; scope: string }[] = [
       ...(tierKey && opts.championId ? [{ key: tierKey, championId: opts.championId, scope: "champion_tier" }] : []),
       ...(tierKey ? [{ key: tierKey, championId: 0, scope: "role_tier" }] : []),
-      ...(opts.championId ? [{ key: base, championId: opts.championId, scope: "champion" }] : []),
-      { key: base, championId: 0, scope: "role" },
+      // tierOnly (jumeau Challenger) : uniquement les seaux de ce rang, jamais « tous rangs ».
+      ...(opts.tierOnly ? [] : [...(opts.championId ? [{ key: base, championId: opts.championId, scope: "champion" }] : []), { key: base, championId: 0, scope: "role" }]),
     ];
     for (const t of tries) {
       const b = await prisma.metaBenchmark.findUnique({ where: { patch_role_championId: { patch: t.key, role: opts.role, championId: t.championId } } });

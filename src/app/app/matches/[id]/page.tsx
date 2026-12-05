@@ -20,6 +20,10 @@ import { BenchPanel } from "@/components/explore/BenchPanel";
 import { metaBenchmark } from "@/server/meta";
 import { compareToBench, perfOf } from "@/lib/riot/meta";
 import { ddChampions, findChampion } from "@/server/riot/ddragon";
+import { ensureTimelineFacts } from "@/server/riot/import";
+import { matchDecisions } from "@/lib/decisions";
+import { twinGaps } from "@/lib/twin";
+import { DeathReplay } from "@/components/matches/DeathReplay";
 
 export const metadata = { title: "Rapport de match" };
 
@@ -69,10 +73,20 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
     const champ = await ddChampions().then((l) => findChampion(l, me.championName)).catch(() => undefined);
     const snap = await prisma.rankSnapshot.findFirst({ where: { identity: { userId: user.id }, queue: "RANKED_SOLO_5x5" }, orderBy: { at: "desc" }, select: { tier: true } }).catch(() => null);
     const b = await metaBenchmark({ role: me.role, championId: champ ? Number(champ.key) : null, tier: snap?.tier ?? null }).catch(() => null);
-    if (!b) return null;
-    const rows = compareToBench(perf, b);
-    return rows.length ? { rows, games: b.games, scope: b.scope, tier: snap?.tier ?? null, patch: b.base } : null;
+    // Jumeau Challenger : mêmes statistiques chez les meilleurs joueurs (Challenger, sinon Grand maître, sinon Maître).
+    let twin: { rows: ReturnType<typeof compareToBench>; games: number; scope: string; tier: string; patch: string } | null = null;
+    for (const tier of ["CHALLENGER", "GRANDMASTER", "MASTER"]) {
+      const t = await metaBenchmark({ role: me.role, championId: champ ? Number(champ.key) : null, tier, tierOnly: true, minGames: 20 }).catch(() => null);
+      const rows = t ? compareToBench(perf, t, 20) : [];
+      if (t && rows.length) { twin = { rows, games: t.games, scope: t.scope, tier, patch: t.base }; break; }
+    }
+    const rows = b ? compareToBench(perf, b) : [];
+    return { rank: rows.length && b ? { rows, games: b.games, scope: b.scope, tier: snap?.tier ?? null, patch: b.base } : null, twin };
   })();
+  // Score de décision et rejeu de chaque mort (timeline Riot).
+  const timeline = me?.puuid && match.source === "RIOT_API" ? await ensureTimelineFacts(match.id).catch(() => null) : null;
+  const decisions = timeline && me?.puuid ? matchDecisions(timeline, me.puuid) : null;
+  const mapUrl = decisions?.deaths.length ? await ddVersion().then((v) => `https://ddragon.leagueoflegends.com/cdn/${v}/img/map/map11.png`).catch(() => null) : null;
   const sides = [100, 200].map((s) => ({ side: s, players: match.participants.filter((p) => p.teamSide === s) })).filter((x) => x.players.length);
 
   return (
@@ -158,7 +172,25 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
         </div>
       )}
 
-      {bench && <BenchPanel {...bench} />}
+      {bench?.rank && <BenchPanel {...bench.rank} />}
+      {bench?.twin && (
+        <BenchPanel
+          {...bench.twin}
+          title={`Ton jumeau ${bench.twin.tier === "CHALLENGER" ? "Challenger" : bench.twin.tier === "GRANDMASTER" ? "Grand maître" : "Maître"}`}
+          testId="twin-panel"
+          intro={<ul className="list-disc pl-5">{twinGaps(bench.twin.rows).map((g) => <li key={g}>{g}</li>)}</ul>}
+        />
+      )}
+
+      {decisions && decisions.deaths.length > 0 && (
+        <section className="card space-y-5" data-testid="decisions">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="h2">Score de décision · rejoue tes morts autrement</h2>
+            <p className="text-sm text-muted">Moyenne de la partie : <strong>{String(decisions.average).replace(".", ",")}/10</strong> sur {decisions.deaths.length} mort(s)</p>
+          </div>
+          {decisions.deaths.map((r, k) => <DeathReplay key={r.t} replay={r} mapUrl={mapUrl} index={k} />)}
+        </section>
+      )}
 
       {me && (
         <div className="grid gap-4 lg:grid-cols-2">
