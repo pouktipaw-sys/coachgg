@@ -20,8 +20,8 @@ import { AnnotationEditor, buildAnnotation, emptyDraft, requiredPoints, type Dra
 import { KIND_ICON, KIND_TONE, MomentCard } from "./MomentCard";
 import { MomentForm } from "./MomentForm";
 import { HpDropChart, lensSide, MinimapLens } from "./MinimapLens";
-import { storyOf, type RefinedDecision } from "@/lib/analysis/momentStory";
-import { hpPoints, lensClock, lensWindow } from "@/lib/annotations/measureMarks";
+import { readInstant, storyOf, type RefinedDecision } from "@/lib/analysis/momentStory";
+import { hpChart, lensClock, lensWindow } from "@/lib/annotations/measureMarks";
 import type { AnnotationDTO, RecommendationDTO, RecordingDTO } from "./types";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -378,11 +378,11 @@ export function CoachingStudio({
     const story = storyOf(m);
     if (!story.measures) return null;
     const refined = (m.autoEvidence as { refined?: RefinedDecision } | null)?.refined;
-    const atMs = refined?.entryMs ?? m.decisionMs;
+    const atMs = readInstant(refined) ?? m.decisionMs;
     return { m, measures: story.measures, atMs, clock: lensClock(m.decisionMs, tMs, pausedMoment ? pauseElapsed : null) };
   }, [coachingOn, minimap, pausedMoment, timings, tMs, pauseElapsed]);
   const pausedStory = pausedMoment ? storyOf(pausedMoment) : null;
-  const pausedHp = pausedMoment ? hpPoints((pausedMoment.autoEvidence as { refined?: RefinedDecision } | null)?.refined) : null;
+  const pausedHp = pausedMoment ? hpChart((pausedMoment.autoEvidence as { refined?: RefinedDecision } | null)?.refined) : null;
 
   const allManual = annotations.every((a) => a.provenance === "MANUAL") && moments.every((m) => m.provenance === "MANUAL");
   const gt = gameTimeMs(tMs, recording.gameStartOffsetMs);
@@ -476,7 +476,7 @@ export function CoachingStudio({
                   </p>
                 ) : null;
               })()}
-              {pausedHp && <HpDropChart points={pausedHp} decisionMs={pausedMoment.decisionMs} />}
+              {pausedHp && <HpDropChart chart={pausedHp} decisionMs={pausedMoment.decisionMs} />}
               <div className="mt-2 flex flex-wrap gap-2">
                 <button className="btn-ghost px-2.5 py-1 text-xs" onClick={(e) => { e.stopPropagation(); replay(pausedMoment); }}>↺ Revoir</button>
                 <button className="btn-primary px-2.5 py-1 text-xs" onClick={(e) => { e.stopPropagation(); continuePlayback(); }}>Continuer ▶</button>

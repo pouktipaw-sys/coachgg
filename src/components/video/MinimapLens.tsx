@@ -4,7 +4,7 @@
 // Dans la vidéo, la minimap est trop petite pour lire ces mesures ; la loupe reprend l'encart de la récap.
 import { useEffect, useRef } from "react";
 import type { Rect } from "@/lib/annotations/geometry";
-import { measureView, placeLabels, revealOpacity, REVEAL } from "@/lib/annotations/measureMarks";
+import { leader, measureView, placeLabels, revealOpacity, REVEAL, type HpChart } from "@/lib/annotations/measureMarks";
 import type { StoryMeasures } from "@/lib/analysis/momentStory";
 
 const RED = "#ff5470";
@@ -65,10 +65,16 @@ export function MinimapLens({ videoRef, frame, minimap, measures, clockMs, atLab
   const order = { enemy: 0, ally: 1, ghost: 2, range: 3, me: 9 } as const;
   const labeled = view.marks.filter((m) => m.kind !== "me").sort((a, b) => order[a.kind] - order[b.kind]);
   const anchors = labeled.map((m) => (m.kind === "range" ? { x: me.x, y: me.y + m.r * side } : P(m.at)));
+  // Bilan (« 1 CONTRE 2 ») du côté opposé à toi, pour ne pas couvrir la scène ; sa case est réservée.
+  const badgeTop = measures.me.y > 0.55;
+  const badgeBox = { x: side / 2 - 48, y: badgeTop ? 6 : side - 30, w: 96, h: 24 };
   const boxes = placeLabels(
     labeled.map((m, i) => ({ ...anchors[i]!, w: labelWidth(m.label) })),
     side,
     [{ ...me, r: 12 }, ...view.marks.filter((m) => m.kind === "enemy" || m.kind === "ally" || m.kind === "ghost").map((m) => ({ ...P(m.at), r: 8 }))],
+    14,
+    9,
+    view.badge ? [badgeBox] : [],
   );
 
   return (
@@ -144,13 +150,20 @@ export function MinimapLens({ videoRef, frame, minimap, measures, clockMs, atLab
             })}
             {labeled.map((m, i) => {
               const o = op(m.delay);
-              return o > 0 ? <Label key={`l${i}`} box={boxes[i]!} text={m.label} color={labelColor(m)} opacity={m.kind === "ghost" ? o * 0.85 : o} /> : null;
+              if (o <= 0) return null;
+              const tie = leader(anchors[i]!, boxes[i]!);
+              return (
+                <g key={`l${i}`}>
+                  {tie && <line x1={anchors[i]!.x} y1={anchors[i]!.y} x2={tie.x} y2={tie.y} stroke={labelColor(m)} strokeWidth={0.9} strokeOpacity={0.8 * o} />}
+                  <Label box={boxes[i]!} text={m.label} color={labelColor(m)} opacity={m.kind === "ghost" ? o * 0.85 : o} />
+                </g>
+              );
             })}
           </g>
         </svg>
         {view.badge && op(REVEAL.badge) > 0 && (
           <div
-            className={`absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md border px-2 py-0.5 font-display text-xs font-bold tracking-wider ${
+            className={`absolute ${badgeTop ? "top-2" : "bottom-2"} left-1/2 -translate-x-1/2 rounded-md border px-2 py-0.5 font-display text-xs font-bold tracking-wider ${
               view.badge.tone === "bad" ? "border-loss/60 bg-loss/20 text-loss" : view.badge.tone === "even" ? "border-warn/60 bg-warn/15 text-warn" : "border-win/60 bg-win/15 text-win"
             }`}
             style={{ opacity: op(REVEAL.badge) }}
@@ -178,30 +191,41 @@ function Label({ box, text, color, opacity }: { box: { x: number; y: number; w: 
   );
 }
 
-/** Mini-graphe de la chute de vie mesurée (3 points : début du combat, passage sous 50 %, mort), avec l'instant de la décision. */
-export function HpDropChart({ points, decisionMs }: { points: { t: number; v: number; label: string }[]; decisionMs: number }) {
-  const W = 220;
-  const H = 64;
-  const t0 = points[0]!.t;
-  const t1 = points.at(-1)!.t;
+/**
+ * Graphe de la chute de vie : la courbe complète lue sur l'interface image par image (analyses récentes),
+ * avec les repères début du combat / passage sous 50 % / mort et l'instant de la décision.
+ */
+export function HpDropChart({ chart, decisionMs }: { chart: HpChart; decisionMs: number }) {
+  const W = 240;
+  const H = 72;
+  const { curve, marks } = chart;
+  const t0 = Math.min(curve[0]!.t, marks[0]!.t);
+  const t1 = Math.max(curve.at(-1)!.t, marks.at(-1)!.t);
   const X = (t: number) => 8 + ((t - t0) / Math.max(1, t1 - t0)) * (W - 16);
-  const Y = (v: number) => 16 + (1 - v) * (H - 28);
-  const d = points.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  const Y = (v: number) => 16 + (1 - Math.max(0, Math.min(1, v))) * (H - 30);
+  const d = curve.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  const area = `${d} L${X(curve.at(-1)!.t).toFixed(1)},${Y(0).toFixed(1)} L${X(curve[0]!.t).toFixed(1)},${Y(0).toFixed(1)} Z`;
   const sec = (ms: number) => (Math.round(ms / 100) / 10).toString().replace(".", ",");
+  const fight = marks.at(-1)!.t - marks[0]!.t;
   return (
-    <div className="mt-2" data-testid="hp-drop-chart">
-      <p className="text-[11px] text-muted">Ta barre de vie, lue à l&apos;image : {sec(t1 - t0)} s du début du combat à la mort</p>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-label="Chute de la barre de vie">
+    <div className="mt-2" data-testid="hp-drop-chart" data-points={curve.length} data-measured={chart.measured ? "1" : "0"}>
+      <p className="text-[11px] text-muted">
+        Ta barre de vie, lue {chart.measured ? `image par image (${curve.length} mesures)` : "à l'image"} : {sec(fight)} s du début du combat à la mort
+      </p>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-label="Courbe de ta barre de vie jusqu'à la mort">
+        <line x1={8} x2={W - 8} y1={Y(1)} y2={Y(1)} stroke="#ffffff" strokeOpacity={0.08} />
         <line x1={8} x2={W - 8} y1={Y(0.5)} y2={Y(0.5)} stroke="#ffffff" strokeOpacity={0.15} strokeDasharray="3 3" />
-        <path d={d} fill="none" stroke={RED} strokeWidth={2} />
-        {points.map((p, i) => (
+        <line x1={8} x2={W - 8} y1={Y(0)} y2={Y(0)} stroke="#ffffff" strokeOpacity={0.08} />
+        <path d={area} fill={RED} fillOpacity={0.12} />
+        <path d={d} fill="none" stroke={RED} strokeWidth={1.8} strokeLinejoin="round" data-testid="hp-curve" />
+        {marks.map((p, i) => (
           <g key={i}>
-            <circle cx={X(p.t)} cy={Y(p.v)} r={3} fill={RED} />
-            <text x={X(p.t)} y={Y(p.v) - 5} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} fontSize={9} fill="#fff">{p.label}</text>
+            <circle cx={X(p.t)} cy={Y(p.v)} r={3} fill={RED} stroke="#080812" strokeWidth={1} />
+            <text x={X(p.t)} y={Y(p.v) - 5} textAnchor={i === 0 ? "start" : i === marks.length - 1 ? "end" : "middle"} fontSize={9} fill="#fff">{p.label}</text>
           </g>
         ))}
-        <line x1={X(decisionMs)} x2={X(decisionMs)} y1={2} y2={H - 10} stroke={GOLD} strokeWidth={1.5} />
-        <text x={X(decisionMs)} y={H - 1} textAnchor="middle" fontSize={9} fontWeight={700} fill={GOLD}>décision · partir ici</text>
+        <line x1={X(decisionMs)} x2={X(decisionMs)} y1={2} y2={H - 11} stroke={GOLD} strokeWidth={1.5} />
+        <text x={Math.max(50, Math.min(W - 50, X(decisionMs)))} y={H - 1} textAnchor="middle" fontSize={9} fontWeight={700} fill={GOLD}>décision · partir ici</text>
       </svg>
     </div>
   );

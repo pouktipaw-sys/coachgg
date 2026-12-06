@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { trackOutputSchema, type RosterEntry, type TrackOutput } from "@/lib/analysis/tracking";
-import { buildStory, ENGAGE_R, hpDrop, measureDeath, readMoment, refineDecision, refineFromHp, selfReliable, storyOf } from "@/lib/analysis/momentStory";
+import { snapshots, trackOutputSchema, type RosterEntry, type TrackOutput } from "@/lib/analysis/tracking";
+import { buildStory, ENGAGE_R, hpDrop, hpSeries, measureDeath, readInstant, readMoment, refineDecision, refineFromHp, selfReliable, storyOf } from "@/lib/analysis/momentStory";
 
 const roster: RosterEntry[] = [
   { champion: "Ahri", team: "ally", self: true },
@@ -149,6 +149,22 @@ describe("recalage par la vie et fiabilité de la position", () => {
     expect(h.halfMs).toBe(25_250); // premier instant strictement sous 50 %
     expect(refineFromHp(h)!.decisionMs).toBe(25_250);
     expect(refineFromHp(h)!.basis).toBe("hp_drop");
+    // Courbe complète gardée pour le graphe : chaque image lue, de 2 s avant le combat jusqu'à la mort.
+    const s = h.series!;
+    expect(s.length).toBeGreaterThan(10);
+    expect(s[0]![0]).toBeLessThanOrEqual(h.fromMs - 1000);
+    expect(s.at(-1)).toEqual([30_000, 0]);
+    expect(s.some(([t, v]) => t > 25_000 && t < 28_000 && v > 0.1 && v < 0.5)).toBe(true);
+    for (let i = 1; i < s.length; i++) expect(s[i]![0]).toBeGreaterThan(s[i - 1]![0]);
+  });
+
+  it("allège une longue courbe de vie sans perdre la mort", () => {
+    const g = hpGame();
+    const dense = trackOutputSchema.parse({ ...g, hp: Array.from({ length: 400 }, (_, i) => [i * 0.1, i < 300 ? 1 - i / 300 : 0]) });
+    const s = hpSeries(dense, 0, 40_000, 60);
+    expect(s.length).toBeLessThanOrEqual(61);
+    expect(s.at(-1)![0]).toBe(39_900);
+    expect(Math.min(...s.map(([, v]) => v))).toBe(0);
   });
 
   it("ne trouve aucune chute sans mort visible dans la barre de vie", () => {
@@ -167,5 +183,60 @@ describe("recalage par la vie et fiabilité de la position", () => {
     const bad = measureDeath(hpGame(true), roster, 30_500);
     expect(bad.refined?.basis).toBe("hp_drop");
     expect(bad.refined?.decisionMs).toBe(25_250);
+  });
+});
+
+/** Sans roster (équipes seulement), caméra libre : ta position vient du cadre de caméra + ta barre verte (selfCam).
+ *  Le détecteur prend ton portrait pour un ennemi (à 0,005 de toi). Deux ennemis arrivent à 5 s ; ta vie tient
+ *  jusqu'à 20 s puis fond ; mort à 30 s. */
+function freeCamGame(withCam = true): TrackOutput {
+  const fps = 4;
+  const n = 34 * fps;
+  const T = Array.from({ length: n }, (_, i) => i / fps);
+  const me = { x: 0.7, y: 0.8 };
+  return trackOutputSchema.parse({
+    version: "track-0.2.0", fps, frames: n, iconSize: 0.08, tracks: {},
+    teams: {
+      self: [],
+      ally: T.map((t) => [t, 0.1, 0.2, 0.8]),
+      enemy: T.flatMap((t) => [[t, me.x + 0.005, me.y, 0.7], ...(t >= 5 ? [[t, me.x + 0.04, me.y - 0.02, 0.8], [t, me.x + 0.06, me.y, 0.8]] : []), [t, 0.2, 0.1, 0.8]]),
+    },
+    selfCam: withCam ? T.filter((_, i) => i % 3 !== 2).map((t) => [t, me.x, me.y, 0.6]) : undefined,
+    hp: T.map((t) => [t, t < 20 ? 1 : t >= 30 ? 0 : 1 - (t - 20) / 10]),
+    stats: { detections: 0, perFrame: 0, roster: 0, coverage: {}, hud: { ok: true } },
+  });
+}
+
+describe("caméra libre : ta position par le cadre de caméra et ta barre de vie", () => {
+  it("place « toi » grâce à selfCam et retire ton portrait des ennemis", () => {
+    const r = readMoment(freeCamGame(), [], 25_000)!;
+    expect(r.me.x).toBeCloseTo(0.7, 2);
+    expect(r.me.y).toBeCloseTo(0.8, 2);
+    expect(r.enemies.filter((e) => e.inRange)).toHaveLength(2);
+    expect(r.enemies.every((e) => e.units > 100)).toBe(true);
+    expect(r.hp).toBe(0.5);
+  });
+
+  it("snapshots : selfCam devient « toi », sans doublon chez les ennemis", () => {
+    const snaps = snapshots(freeCamGame(), [], 1);
+    const s = snaps.find((x) => x.t === 25)!;
+    expect(s.me).toBeTruthy();
+    expect(s.me!.x).toBeCloseTo(0.7, 2);
+    expect(s.enemies.some((e) => Math.hypot(e.x - 0.705, e.y - 0.8) < 0.003)).toBe(false);
+  });
+
+  it("ennemis à portée depuis longtemps : la décision devient le passage sous 50 %, lu à cet instant", () => {
+    const { deathMs, refined } = measureDeath(freeCamGame(), [], 31_000);
+    expect(deathMs).toBe(30_000);
+    expect(refined!.basis).toBe("tracked_then_hp");
+    expect(refined!.decisionMs).toBe(25_250);
+    expect(refined!.entryMs).toBeLessThan(deathMs - 8000);
+    expect(readInstant(refined)).toBe(25_250);
+    expect(refined!.hp!.series!.length).toBeGreaterThan(10);
+  });
+
+  it("readInstant : l'entrée de l'ennemi pour les autres bases", () => {
+    expect(readInstant(null)).toBeNull();
+    expect(readInstant({ basis: "tracked_entry", entryMs: 23_500, decisionMs: 23_000 })).toBe(23_500);
   });
 });

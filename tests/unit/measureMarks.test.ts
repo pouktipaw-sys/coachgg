@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hpPoints, lensClock, lensWindow, measureView, revealOpacity, REVEAL } from "@/lib/annotations/measureMarks";
+import { hpChart, lensClock, lensWindow, measureView, revealOpacity, REVEAL } from "@/lib/annotations/measureMarks";
 import type { StoryMeasures } from "@/lib/analysis/momentStory";
 
 const m: StoryMeasures = {
@@ -39,10 +39,20 @@ describe("mesures dessinées dans le lecteur", () => {
     expect(lensClock(10_000, 10_000, 0)).toBeGreaterThan(REVEAL.badge);
   });
 
-  it("chute de vie en 3 points pour le mini-graphe", () => {
-    expect(hpPoints(null)).toBeNull();
-    const p = hpPoints({ decisionMs: 0, basis: "hp_drop", enemy: null, units: 0, fromFog: false, entryMs: 0, hp: { deathMs: 93_250, fromHp: 1, fromMs: 83_500, halfMs: 87_750, dropSec: 9.8 } })!;
-    expect(p.map((x) => [x.t, x.v, x.label])).toEqual([[83_500, 1, "100 %"], [87_750, 0.5, "50 %"], [93_250, 0, "0"]]);
+  it("graphe de vie : courbe complète si elle est mesurée, sinon les 3 repères", () => {
+    expect(hpChart(null)).toBeNull();
+    const base = { decisionMs: 0, basis: "hp_drop" as const, enemy: null, units: 0, fromFog: false, entryMs: 0 };
+    const hp = { deathMs: 93_250, fromHp: 1, fromMs: 83_500, halfMs: 87_750, dropSec: 9.8 };
+    const old = hpChart({ ...base, hp })!;
+    expect(old.measured).toBe(false);
+    expect(old.curve.map((x) => [x.t, x.v])).toEqual([[83_500, 1], [87_750, 0.5], [93_250, 0]]);
+    expect(old.marks.map((x) => x.label)).toEqual(["100 %", "50 %", "0"]);
+    const series: [number, number][] = Array.from({ length: 41 }, (_, i) => [81_500 + i * 250, Math.max(0, 1 - Math.max(0, i - 8) / 39)]);
+    const full = hpChart({ ...base, hp: { ...hp, series } })!;
+    expect(full.measured).toBe(true);
+    expect(full.curve).toHaveLength(41);
+    expect(full.curve[0]).toEqual({ t: 81_500, v: 1 });
+    expect(full.marks).toHaveLength(3);
   });
 });
 
@@ -67,5 +77,30 @@ describe("placement des étiquettes de la loupe", () => {
     }
     // Près du bord droit, l'étiquette passe à gauche de son point.
     expect(boxes[2]!.x + boxes[2]!.w).toBeLessThanOrEqual(205);
+  });
+});
+
+import { leader } from "@/lib/annotations/measureMarks";
+
+describe("étiquettes de la loupe dans un coin encombré", () => {
+  const overlap = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  it("cas réel d'extrait3 : toi et 2 ennemis dans le coin bas-droit, aucune étiquette ne se recouvre ni ne couvre le bilan", () => {
+    const side = 220;
+    const me = { x: 0.716 * side, y: 0.843 * side };
+    const e1 = { x: 0.727 * side, y: 0.887 * side };
+    const e2 = { x: 0.679 * side, y: 0.878 * side };
+    const ally = { x: 0.137 * side, y: 0.039 * side };
+    const badge = { x: side / 2 - 48, y: 6, w: 96, h: 24 };
+    const items = [{ ...e1, w: 70 }, { ...e2, w: 70 }, { ...ally, w: 140 }, { x: me.x, y: me.y + 0.094 * side, w: 80 }];
+    const boxes = placeLabels(items, side, [{ ...me, r: 12 }, { ...e1, r: 8 }, { ...e2, r: 8 }, { ...ally, r: 8 }], 14, 9, [badge]);
+    for (let i = 0; i < boxes.length; i++) {
+      expect(overlap(boxes[i]!, badge)).toBe(false);
+      for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i]!, boxes[j]!)).toBe(false);
+    }
+  });
+
+  it("trait de rappel seulement pour une étiquette éloignée de son point", () => {
+    expect(leader({ x: 10, y: 10 }, { x: 18, y: 0, w: 40, h: 14 })).toBeNull();
+    expect(leader({ x: 10, y: 10 }, { x: 60, y: 60, w: 40, h: 14 })).toEqual({ x: 60, y: 60 });
   });
 });

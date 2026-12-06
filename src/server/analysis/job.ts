@@ -23,7 +23,7 @@ import { TIMELINE_VERSION, absenceProposal, macroProposal, timelineProposal } fr
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import { alignOffset, checkOffset, findMatchForRecording, recordingTimeHints } from "@/lib/analysis/autoSync";
 import { ANNOTATION_SCHEMA_VERSION } from "@/lib/annotations/schema";
-import { buildStory, measureDeath, measuredFacts, readMoment, selfReliable, type RefinedDecision } from "@/lib/analysis/momentStory";
+import { buildStory, measureDeath, measuredFacts, readInstant, readMoment, selfReliable, type RefinedDecision } from "@/lib/analysis/momentStory";
 import { formatMs as fmtMs, gameTimeMs as gameMs } from "@/lib/annotations/coaching";
 import type { Proposal } from "@/lib/analysis/rules";
 
@@ -46,10 +46,12 @@ export function applyRefinedDecision(p: Proposal, ref: RefinedDecision | null, d
   const fact =
     ref.basis === "hp_drop"
       ? `${hpFact} C'était le dernier moment pour partir (lecture de l'interface, expérimental).`
+      : ref.basis === "tracked_then_hp"
+      ? `Mesuré sur la minimap : ${who} à portée d'engagement dès ${String(before).replace(".", ",")} s avant la mort. ${hpFact ?? ""} Le dernier moment pour partir : quand ta vie passe sous la moitié.`.replace(/\s+/g, " ")
       : ref.basis === "tracked_already_close"
       ? `Mesuré sur la minimap : ${who} était déjà à portée d'engagement (${ref.units.toLocaleString("fr-FR")} unités) 10 s avant la mort — la position était perdue depuis longtemps.`
       : `Mesuré sur la minimap : ${who} entre à portée d'engagement (${ref.units.toLocaleString("fr-FR")} unités)${ref.fromFog ? " en sortant du brouillard" : ""} ${String(before).replace(".", ",")} s avant la mort — c'était le dernier moment pour reculer.`;
-  r.observations = [fact, ...(hpFact && ref.basis !== "hp_drop" ? [hpFact] : []), ...r.observations.filter((o) => !/dernier moment pour reculer|déjà à moins de 1 400 unités/.test(o))].slice(0, 12);
+  r.observations = [fact, ...(hpFact && ref.basis !== "hp_drop" && ref.basis !== "tracked_then_hp" ? [hpFact] : []), ...r.observations.filter((o) => !/dernier moment pour reculer|déjà à moins de 1 400 unités/.test(o))].slice(0, 12);
   p.evidence = { ...(p.evidence as object), refined: ref };
   return ref;
 }
@@ -467,7 +469,7 @@ export async function analyzeRecording(job: AnalysisJob) {
             const deathMs = ev.deathVideoMs ?? p.recommendation.decisionMs + 2000;
             const refined = ev.refined ?? null;
             // Lecture précise à l'instant mesuré (seulement si ta position sur la minimap est fiable).
-            const readAt = refined?.entryMs ?? p.recommendation.decisionMs;
+            const readAt = readInstant(refined) ?? p.recommendation.decisionMs;
             const read = tk && selfReliable(tk.out, tk.roster, readAt - 4000, readAt + 500) ? readMoment(tk.out, tk.roster, readAt) : null;
             const fmt = (ms: number) => {
               const g = gameMs(ms, rec.gameStartOffsetMs);
@@ -542,7 +544,7 @@ export async function analyzeRecording(job: AnalysisJob) {
         const ev = p.evidence as { type?: string; deathVideoMs?: number; eventVideoMs?: number; refined?: RefinedDecision };
         const r = p.recommendation;
         const eventMs = ev.deathVideoMs ?? ev.eventVideoMs ?? (ev.type === "grey_screen" ? r.decisionMs + 2000 : null);
-        const readAt = ev.refined?.entryMs ?? (ev.type === "tracked_risk" ? ev.eventVideoMs : null) ?? r.decisionMs;
+        const readAt = readInstant(ev.refined) ?? (ev.type === "tracked_risk" ? ev.eventVideoMs : null) ?? r.decisionMs;
         // Mesures minimap seulement si ta position est fiable autour de l'instant lu (sinon : rien plutôt que faux).
         const read = tk && selfReliable(tk.out, tk.roster, readAt - 4000, readAt + 500) ? readMoment(tk.out, tk.roster, readAt) : null;
         p.evidence = {

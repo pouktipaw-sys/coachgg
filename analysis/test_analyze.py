@@ -121,7 +121,7 @@ class Onset(unittest.TestCase):
         self.assertEqual(grey_onset(sats, 52), 52)
 
 
-class Minimap(unittest.TestCase):
+class MinimapFrame(unittest.TestCase):
     def test_finds_persistent_square_in_corner(self):
         import numpy as np
         pers = np.zeros((270, 480), np.float32)
@@ -137,3 +137,21 @@ class Minimap(unittest.TestCase):
     def test_nothing_when_no_frame(self):
         import numpy as np
         self.assertIsNone(find_minimap(np.random.default_rng(1).random((270, 480)).astype(np.float32) * 0.2))
+
+
+class MinimapRefineFallback(unittest.TestCase):
+    def test_affinage_pas_carre_garde_la_zone_grossiere(self):
+        """Cas réel (extrait3) : l'affinage s'accroche à un trait 9 px au-dessus ; la zone grossière, carrée, est gardée."""
+        from unittest import mock
+        import numpy as np
+        import analyze
+        frame = np.zeros((540, 960, 3), np.uint8)
+        coarse = {"x": 0.852, "y": 0.737, "w": 0.1479, "h": 0.263, "confidence": 0.8}
+        fine = {"x": 0.852, "y": 0.724, "w": 0.1437, "h": 0.2685, "confidence": 0.8}
+        run = mock.Mock(return_value=mock.Mock(stdout=frame.tobytes()))
+        with mock.patch.object(analyze.subprocess, "run", run), mock.patch.object(analyze, "MM_WIDTH", 960), \
+                mock.patch.object(analyze, "find_minimap", return_value=coarse), mock.patch.object(analyze, "refine_minimap", return_value=fine):
+            self.assertEqual(analyze.detect_minimap("v.mp4", 1280, 720, 120, "ffmpeg"), coarse)
+        with mock.patch.object(analyze.subprocess, "run", run), mock.patch.object(analyze, "MM_WIDTH", 960), \
+                mock.patch.object(analyze, "find_minimap", return_value={**coarse, "w": 0.3}), mock.patch.object(analyze, "refine_minimap", return_value=None):
+            self.assertIsNone(analyze.detect_minimap("v.mp4", 1280, 720, 120, "ffmpeg"))

@@ -340,11 +340,13 @@ def detect_minimap(video: str, width: int, height: int, duration_s: float, ffmpe
     if not coarse:
         return None
     fine = refine_minimap(pers, coarse)
-    g = fine or coarse
-    ratio = (g["w"] * w) / max(1e-6, g["h"] * h)
-    if abs(ratio - 1) > MM_SQUARE_TOL:
-        return None  # pas carré : grille ou élément d'interface, pas une minimap
-    return g
+    square = lambda g: abs((g["w"] * w) / max(1e-6, g["h"] * h) - 1) <= MM_SQUARE_TOL
+    # L'affinage peut s'accrocher à un trait voisin sur un seul côté (bord d'incrustation, texte) : la zone grossière,
+    # carrée, reste alors la bonne réponse.
+    for g in (fine, coarse):
+        if g and square(g):
+            return g
+    return None  # pas carré : grille ou élément d'interface, pas une minimap
 
 
 def refine_minimap(pers: np.ndarray, g: dict) -> dict | None:

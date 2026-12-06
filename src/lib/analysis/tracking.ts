@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { Proposal } from "./rules";
 import type { Trail } from "@/lib/riot/timelineFacts";
 
-export const TRACKING_VERSION = "track-0.1.0";
+export const TRACKING_VERSION = "track-0.2.0";
 
 const point = z.tuple([z.number(), z.number(), z.number(), z.number()]).rest(z.number());
 export const trackOutputSchema = z.object({
@@ -20,6 +20,8 @@ export const trackOutputSchema = z.object({
   tracks: z.record(z.string(), z.array(point)),
   teams: z.object({ self: z.array(point), ally: z.array(point), enemy: z.array(point) }).nullable(),
   hp: z.array(z.tuple([z.number(), z.number()])).nullable(),
+  /** Toi, mesuré par ta barre de vie verte reportée dans le rectangle de caméra (track-0.2.0+ ; caméra libre comprise). */
+  selfCam: z.array(point).optional(),
   stats: z.object({ detections: z.number(), perFrame: z.number(), roster: z.number(), coverage: z.record(z.string(), z.number()), hud: z.record(z.string(), z.unknown()) }).passthrough(),
 });
 export type TrackOutput = z.infer<typeof trackOutputSchema>;
@@ -58,8 +60,12 @@ export function snapshots(tr: TrackOutput, roster: RosterEntry[], stepSec = 1): 
   const enemies = roster.filter((r) => r.team === "enemy").map((r) => r.champion);
   const allies = roster.filter((r) => r.team === "ally" && !r.self).map((r) => r.champion);
   const hp = tr.hp ?? [];
+  const camSelf = tr.selfCam ?? [];
   for (let t = stepSec; t <= end; t += stepSec) {
     const h = lastBefore(hp, t, 1.5);
+    // Toi par ta barre de vie + rectangle de caméra (caméra libre comprise) : prioritaire quand c'est mesuré.
+    const c = camSelf.length ? lastBefore(camSelf, t, SEEN_WINDOW) : null;
+    const cam = c ? { x: c[1]!, y: c[2]! } : null;
     if (named) {
       const pos = (c: string) => {
         const p = lastBefore(tr.tracks[c] ?? [], t, SEEN_WINDOW);
@@ -67,7 +73,7 @@ export function snapshots(tr: TrackOutput, roster: RosterEntry[], stepSec = 1): 
       };
       const seen = enemies.map(pos).filter((p): p is NonNullable<typeof p> => !!p);
       const missingNames = enemies.filter((c) => !lastBefore(tr.tracks[c] ?? [], t, MISSING_AFTER));
-      out.push({ t, me: me ? pos(me) : null, allies: allies.map(pos).filter((p): p is NonNullable<typeof p> => !!p), enemies: seen, hp: h ? h[1] : null, missing: missingNames.length, missingNames });
+      out.push({ t, me: cam ? { ...cam, ...(me ? { name: me } : {}) } : me ? pos(me) : null, allies: allies.map(pos).filter((p): p is NonNullable<typeof p> => !!p), enemies: seen, hp: h ? h[1] : null, missing: missingNames.length, missingNames });
     } else if (tr.teams) {
       const at = (list: number[][], age: number) => list.filter((p) => p[0]! <= t + 1e-6 && t - p[0]! <= age);
       const lastFrame = (list: number[][]) => {
@@ -80,8 +86,9 @@ export function snapshots(tr: TrackOutput, roster: RosterEntry[], stepSec = 1): 
       const perFrame = new Map<number, number>();
       for (const p of window) perFrame.set(p[0]!, (perFrame.get(p[0]!) ?? 0) + 1);
       const maxSeen = Math.min(5, Math.max(0, ...perFrame.values()));
-      const meP = lastFrame(tr.teams.self)[0] ?? null;
-      out.push({ t, me: meP, allies: lastFrame(tr.teams.ally), enemies: lastFrame(tr.teams.enemy), hp: h ? h[1] : null, missing: 5 - maxSeen, missingNames: [] });
+      const meP = cam ?? lastFrame(tr.teams.self)[0] ?? null;
+      const own = (p: P) => !!meP && Math.hypot(p.x - meP.x, p.y - meP.y) < 0.015; // ton icône, souvent classée « ennemi »
+      out.push({ t, me: meP, allies: lastFrame(tr.teams.ally).filter((p) => !own(p)), enemies: lastFrame(tr.teams.enemy).filter((p) => !own(p)), hp: h ? h[1] : null, missing: 5 - maxSeen, missingNames: [] });
     }
   }
   return out;

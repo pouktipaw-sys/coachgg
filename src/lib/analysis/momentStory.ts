@@ -92,8 +92,10 @@ export function readMoment(tr: TrackOutput, roster: RosterEntry[], atMs: number)
   const enemies: ReadEnemy[] = [];
   const allies: ReadAlly[] = [];
   const missing: ReadMissing[] = [];
+  // Ta barre de vie reportée dans le rectangle de caméra : la mesure la plus sûre de ta position quand elle existe.
+  const cam = tr.selfCam?.length ? seenAt(tr.selfCam, t) : null;
   if (named) {
-    me = seenAt(tr.tracks[self!] ?? [], t);
+    me = cam ?? seenAt(tr.tracks[self!] ?? [], t);
     if (!me) return null;
     for (const r of roster) {
       if (r.self) continue;
@@ -120,13 +122,14 @@ export function readMoment(tr: TrackOutput, roster: RosterEntry[], atMs: number)
       const tmax = Math.max(-1, ...recent.map((p) => p[0]!));
       return recent.filter((p) => p[0] === tmax).map((p) => ({ x: p[1]!, y: p[2]! }));
     };
-    me = near(tr.teams.self)[0] ?? null;
+    me = cam ?? near(tr.teams.self)[0] ?? null;
     if (!me) return null;
-    for (const p of near(tr.teams.enemy)) {
+    const own = (p: P) => Math.hypot(p.x - me!.x, p.y - me!.y) < 0.015; // ton icône (souvent classée « ennemi » par le modèle)
+    for (const p of near(tr.teams.enemy).filter((q) => !own(q))) {
       const d = Math.hypot(p.x - me.x, p.y - me.y);
       enemies.push({ name: null, x: r3(p.x), y: r3(p.y), units: units(d), inRange: d <= ENGAGE_R, fromFog: false, visibleSec: 0, dir: direction(p.x - me.x, p.y - me.y) });
     }
-    for (const p of near(tr.teams.ally)) allies.push({ name: null, x: r3(p.x), y: r3(p.y), units: units(Math.hypot(p.x - me.x, p.y - me.y)) });
+    for (const p of near(tr.teams.ally).filter((q) => !own(q))) allies.push({ name: null, x: r3(p.x), y: r3(p.y), units: units(Math.hypot(p.x - me.x, p.y - me.y)) });
   } else return null;
   enemies.sort((a, b) => a.units - b.units);
   allies.sort((a, b) => a.units - b.units);
@@ -147,7 +150,9 @@ export function readMoment(tr: TrackOutput, roster: RosterEntry[], atMs: number)
 
 export type RefinedDecision = {
   decisionMs: number;
-  basis: "tracked_entry" | "tracked_already_close" | "hp_drop";
+  /** tracked_then_hp : ennemis à portée depuis plus de 8 s (vu sur la minimap) ; le dernier moment pour partir est
+   *  alors le passage de ta vie sous 50 %. */
+  basis: "tracked_entry" | "tracked_already_close" | "hp_drop" | "tracked_then_hp";
   enemy: string | null;
   units: number;
   fromFog: boolean;
@@ -178,7 +183,27 @@ export function selfReliable(tr: TrackOutput, roster: RosterEntry[], fromMs: num
   return n > 0 && seen / n >= 0.6 && jumps <= (toMs - fromMs > 6000 ? 1 : 0);
 }
 
-export type HpDrop = { deathMs: number; fromHp: number; fromMs: number; halfMs: number | null; dropSec: number };
+export type HpDrop = {
+  deathMs: number; fromHp: number; fromMs: number; halfMs: number | null; dropSec: number;
+  /** Courbe de vie lue sur l'interface, de 2 s avant le combat à la mort : [ms, 0..1] (au plus ~60 points). */
+  series?: [number, number][];
+};
+
+/** Courbe de vie entre deux instants, allégée (au plus `max` points, en gardant le minimum de chaque tranche). */
+export function hpSeries(tr: TrackOutput, fromMs: number, toMs: number, max = 60): [number, number][] {
+  const pts = (tr.hp ?? []).filter(([t]) => t * 1000 >= fromMs - 1 && t * 1000 <= toMs + 1);
+  if (pts.length <= max) return pts.map(([t, v]) => [Math.round(t * 1000), Math.round(v * 100) / 100]);
+  const out: [number, number][] = [];
+  const k = pts.length / max;
+  for (let i = 0; i < max; i++) {
+    const slice = pts.slice(Math.floor(i * k), Math.floor((i + 1) * k));
+    const lo = slice.reduce((a, b) => (b[1] < a[1] ? b : a));
+    out.push([Math.round(lo[0] * 1000), Math.round(lo[1] * 100) / 100]);
+  }
+  const last = pts.at(-1)!;
+  if (out.at(-1)![0] !== Math.round(last[0] * 1000)) out.push([Math.round(last[0] * 1000), Math.round(last[1] * 100) / 100]);
+  return out;
+}
 
 /**
  * Chute de vie fatale lue sur la barre de l'interface, autour d'une mort estimée (écran grisé, timeline) :
@@ -202,7 +227,12 @@ export function hpDrop(tr: TrackOutput, approxDeathMs: number): HpDrop | null {
   const fromHp = hp[best]![1];
   if (fromHp < 0.35) return null;
   const half = fromHp >= 0.6 ? hp.slice(best, zero).find(([, v]) => v < 0.5) : undefined;
-  return { deathMs: Math.round(deathT * 1000), fromHp: Math.round(fromHp * 100) / 100, fromMs: Math.round(hp[best]![0] * 1000), halfMs: half ? Math.round(half[0] * 1000) : null, dropSec: Math.round((deathT - hp[best]![0]) * 10) / 10 };
+  const fromMs = Math.round(hp[best]![0] * 1000);
+  const deathMs = Math.round(deathT * 1000);
+  return {
+    deathMs, fromHp: Math.round(fromHp * 100) / 100, fromMs, halfMs: half ? Math.round(half[0] * 1000) : null, dropSec: Math.round((deathT - hp[best]![0]) * 10) / 10,
+    series: hpSeries(tr, fromMs - 2000, deathMs),
+  };
 }
 
 /** Décision recalée sur la chute de vie : passage sous 50 % (ou début de la chute), bornée à [mort − 8 s ; mort − 1,2 s]. */
@@ -221,6 +251,12 @@ export function measureDeath(tr: TrackOutput, roster: RosterEntry[], approxDeath
   const h = hpDrop(tr, approxDeathMs);
   const deathMs = h?.deathMs ?? approxDeathMs;
   const tracked = refineDecision(tr, roster, deathMs);
+  if (tracked && h && h.halfMs != null && tracked.entryMs < h.deathMs - 8000) {
+    // Ennemis à portée depuis longtemps : « reculer à leur arrivée » est déjà loin ; le dernier moment pour partir,
+    // c'est quand ta vie passe sous la moitié. On garde la lecture de la minimap à leur arrivée.
+    const fromHp = refineFromHp(h)!;
+    return { deathMs, refined: { ...tracked, basis: "tracked_then_hp", decisionMs: fromHp.decisionMs, hp: h } };
+  }
   return { deathMs, refined: tracked ? { ...tracked, hp: h } : refineFromHp(h) };
 }
 
@@ -234,7 +270,7 @@ export function refineDecision(tr: TrackOutput, roster: RosterEntry[], deathMs: 
   const death = deathMs / 1000;
   if (!selfReliable(tr, roster, Math.max(0, deathMs - 10_000), deathMs - 250)) return null;
   const step = 1 / tr.fps;
-  const from = Math.max(0, death - 10);
+  const from = Math.max(0, death - 15); // un combat long commence parfois plus de 10 s avant la mort
   const samples: { t: number; hit: { name: string | null; d: number; fromFog: boolean } | null; seen: boolean }[] = [];
   for (let t = from; t <= death - 0.25 + 1e-6; t += step) {
     const r = readMoment(tr, roster, t * 1000);
@@ -263,6 +299,13 @@ export function refineDecision(tr: TrackOutput, roster: RosterEntry[], deathMs: 
   const already = entry.t - from < step * 1.5 && from > 0;
   const decision = already ? death - 8 : Math.min(death - 1.2, Math.max(death - 8, entry.t - 0.5));
   return { decisionMs: Math.round(decision * 1000), basis: already ? "tracked_already_close" : "tracked_entry", enemy: hit.name, units: hit.d, fromFog: hit.fromFog, entryMs: Math.round(entry.t * 1000) };
+}
+
+/** Instant où lire la minimap pour la leçon : l'arrivée de l'ennemi (c'est le signal), sauf quand il était là depuis
+ *  longtemps (tracked_then_hp) : on montre alors la situation au moment où il fallait partir. */
+export function readInstant(refined: Pick<RefinedDecision, "basis" | "entryMs" | "decisionMs"> | null | undefined): number | null {
+  if (!refined) return null;
+  return refined.basis === "tracked_then_hp" ? refined.decisionMs : refined.entryMs;
 }
 
 // ───────────────────────────── la leçon en 4 temps ─────────────────────────────
@@ -347,9 +390,11 @@ function seeText(read: MomentRead | null | undefined, refined: RefinedDecision |
       const longest = miss.find((m) => m.unseenSec != null)?.unseenSec;
       parts.push(`${list(miss.slice(0, 3).map((m) => m.name))} ne sont plus sur la minimap${longest ? ` depuis ${longest} s` : ""} : ils peuvent être tout près.`);
     } else if (miss.length === 1 && !fog) parts.push(`${miss[0]!.name} n'est plus visible${miss[0]!.unseenSec ? ` depuis ${miss[0]!.unseenSec} s` : ""}.`);
-    if (!parts.length && read.enemies.length) {
-      const e = read.enemies[0]!;
-      parts.push(`Sur la minimap : ${read.enemies.length} ennemi${read.enemies.length > 1 ? "s" : ""} visible${read.enemies.length > 1 ? "s" : ""}, le plus proche (${e.name ?? "ennemi"}) à ${fr(e.units)} unités ${e.dir}.`);
+    const close = read.enemies.filter((e) => e.units <= NEAR_UNITS).slice(0, 5);
+    if (!parts.length && close.length) {
+      const e = close[0]!;
+      const n = close.length;
+      parts.push(`Sur la minimap : ${n} ennemi${n > 1 ? "s" : ""} près de toi, le plus proche${e.name ? ` (${e.name})` : ""} à ${fr(e.units)} unités ${e.dir}.`);
     }
     if (!parts.length) parts.push("Aucun ennemi visible sur la minimap autour de toi : l'information te manque.");
     return cut(parts.slice(0, 2).join(" "), 210);
@@ -486,6 +531,8 @@ export function measuredFacts(read: MomentRead | null, refined: RefinedDecision 
     const why =
       refined.basis === "hp_drop"
         ? "passage de ta vie sous 50 % (barre de vie lue à l'image)"
+        : refined.basis === "tracked_then_hp"
+        ? `ennemis à portée d'engagement depuis ${fmt(refined.entryMs)} (minimap), puis ta vie passe sous 50 % (barre de vie)`
         : refined.basis === "tracked_already_close"
         ? `${refined.enemy ?? "un ennemi"} déjà à portée d'engagement depuis 10 s (minimap)`
         : `${refined.enemy ?? "un ennemi"} entre à portée d'engagement${refined.fromFog ? " en sortant du brouillard" : ""} (minimap)`;

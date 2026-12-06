@@ -9,6 +9,7 @@ Sans roster : positions par équipe seulement (toi / alliés / ennemis), sans no
 
 Sortie (--out) : {"version", "fps", "iconSize", "tracks": {champion: [[t_s, x, y, score, ressemblance], ...]},
                   "teams": {"self"|"ally"|"enemy": [[t_s, x, y, score], ...]} (sans roster), "hp": [[t_s, 0..1], ...] | null,
+                  "selfCam": [[t_s, x, y, score], ...] (toi : barre de vie verte reportée dans le rectangle de caméra),
                   "stats": {...}}
 x, y : position sur la minimap (0..1, origine en haut à gauche). Progression sur stderr : « PROGRESS <0-100> ».
 """
@@ -27,8 +28,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "vision"))
 from minimap_track import INPUT, Detector, Tracker, clean_track, estimate_icon_size, load_icon  # noqa: E402
+import camera  # noqa: E402
 
-VERSION = "track-0.1.0"
+VERSION = "track-0.2.0"
 DEFAULT_MODEL = os.path.join(HERE, "vision", "models", "minimap_champs.onnx")
 HUD_W, HUD_H = 512, 128
 
@@ -166,40 +168,14 @@ def drop_static(dets: list, spots) -> list:
 
 
 def camera_box(minimap_bgr: np.ndarray):
-    """Rectangle blanc de la caméra sur la minimap (x, y, w, h normalisés) ou None.
-    Caméra verrouillée (réglage le plus courant) : ton champion est au centre de ce rectangle."""
-    h, w = minimap_bgr.shape[:2]
-    b, g, r = (minimap_bgr[..., k].astype(np.int16) for k in range(3))
-    lo = np.minimum(np.minimum(b, g), r)
-    # Seuil adaptatif : sur une vidéo floue ou très compressée, le cadre blanc ressort gris clair (~140).
-    thr = float(np.clip(np.percentile(lo, 99.6) - 20, 125, 185))
-    white = ((lo > thr) & ((np.maximum(np.maximum(b, g), r) - lo) < 50)).astype(np.uint8)
-    rows, cols = white.sum(axis=1), white.sum(axis=0)
-    best = None
-    # Bords horizontaux : lignes avec un long trait blanc ; bords verticaux : idem en colonnes.
-    hy = [y for y in range(h) if rows[y] >= 0.07 * w]
-    vx = [x for x in range(w) if cols[x] >= 0.04 * h]
-    band = lambda m, i, axis: (m[max(0, i - 1):i + 2].max(axis=0) if axis == 0 else m[:, max(0, i - 1):i + 2].max(axis=1))  # noqa: E731
-    for y0 in hy:
-        for y1 in hy:
-            if not (0.07 * h <= y1 - y0 <= 0.35 * h):
-                continue
-            top, bot = band(white, y0, 0), band(white, y1, 0)
-            for x0 in vx:
-                for x1 in vx:
-                    if not (0.12 * w <= x1 - x0 <= 0.5 * w):
-                        continue
-                    lv = band(white, x0, 1)[y0:y1 + 1].mean()
-                    rv = band(white, x1, 1)[y0:y1 + 1].mean()
-                    tf, bf = top[x0:x1 + 1].mean(), bot[x0:x1 + 1].mean()
-                    score = lv + rv + tf + bf
-                    # Des icônes peuvent masquer une partie du cadre : 3 côtés nets suffisent.
-                    if sorted([lv, rv, tf, bf])[1] > 0.45 and score > 2.4 and (best is None or score > best[0]):
-                        best = (score, x0, y0, x1 - x0, y1 - y0)
-    if best is None:
+    """Rectangle de caméra sur une image isolée (x, y, w, h normalisés) ou None. Sur une vidéo, le suivi à taille
+    fixe (vision/camera.py : taille estimée une fois, traits immobiles retirés) est plus sûr et bien plus rapide."""
+    L = camera.unbits(camera.line_bits(minimap_bgr))
+    size = camera.estimate_box_size([L])
+    if not size:
         return None
-    _, x0, y0, bw, bh = best
-    return (x0 / w, y0 / h, bw / w, bh / h)
+    s, x, y = camera.best_rect(L, *size)
+    return (x / camera.LINE, y / camera.LINE, size[0] / camera.LINE, size[1] / camera.LINE)
 
 
 def self_from_camera(dets: list, box) -> tuple | None:
@@ -222,12 +198,32 @@ def camera_locked(picks: list, boxes: list) -> bool:
 
 # ───────────────────────────── décodage ─────────────────────────────
 
-def frames(video: str, width: int, height: int, mm: tuple, fps: float, hud: bool, threads: int, ffmpeg: str):
-    """Images de la minimap (256×256) et de l'interface du bas (512×128), lues en une seule passe FFmpeg."""
+def frames(video: str, width: int, height: int, mm: tuple, fps: float, hud: bool, threads: int, ffmpeg: str, view: bool = False):
+    """Images de la minimap (256×256), de l'interface du bas (512×128) et, avec `view`, de toute la vue de jeu
+    (1280×720, pour lire ta barre de vie au-dessus de ton champion), lues en une seule passe FFmpeg."""
     mx, my, mw, mh = mm
     cx, cy, cw, ch = int(mx * width), int(my * height), max(8, int(mw * width)), max(8, int(mh * height))
     cw, ch = min(cw, width - cx), min(ch, height - cy)
     hx, hy, hw, hh = hud_box(width, height)
+    if hud and view:
+        VW, VH = camera.VIEW_W, camera.VIEW_H
+        fc = (f"[0:v]fps={fps},split=3[a][b][c];[a]crop={cw}:{ch}:{cx}:{cy},scale={INPUT}:{INPUT}:flags=area,pad={VW}:{INPUT}[m];"
+              f"[b]crop={hw}:{hh}:{hx}:{hy},scale={HUD_W}:{HUD_H}:flags=area,pad={VW}:{HUD_H}[h];[c]scale={VW}:{VH}:flags=area[v];"
+              f"[m][h][v]vstack=inputs=3[o]")
+        fh, fw = INPUT + HUD_H + VH, VW
+        cmd = [ffmpeg, "-v", "error", "-nostdin", "-threads", str(threads), "-i", video, "-filter_complex", fc, "-map", "[o]",
+               "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        n = fw * fh * 3
+        assert proc.stdout is not None
+        while True:
+            buf = proc.stdout.read(n)
+            if len(buf) < n:
+                break
+            f = np.frombuffer(buf, np.uint8).reshape(fh, fw, 3)
+            yield f[:INPUT, :INPUT].copy(), f[INPUT:INPUT + HUD_H, :HUD_W].copy(), f[INPUT + HUD_H:]
+        proc.wait()
+        return
     if hud:
         fc = (f"[0:v]fps={fps},split=2[a][b];[a]crop={cw}:{ch}:{cx}:{cy},scale={INPUT}:{INPUT}:flags=area,pad={HUD_W}:{INPUT}[m];"
               f"[b]crop={hw}:{hh}:{hx}:{hy},scale={HUD_W}:{HUD_H}:flags=area[h];[m][h]vstack=inputs=2[o]")
@@ -245,7 +241,7 @@ def frames(video: str, width: int, height: int, mm: tuple, fps: float, hud: bool
         if len(buf) < n:
             break
         f = np.frombuffer(buf, np.uint8).reshape(fh, fw, 3)
-        yield f[:INPUT, :INPUT].copy(), (f[INPUT:].copy() if hud else None)
+        yield f[:INPUT, :INPUT].copy(), (f[INPUT:].copy() if hud else None), None
     proc.wait()
 
 
@@ -290,24 +286,62 @@ def main() -> int:
     boxes: list = []
     huds: list[np.ndarray] = []
     times: list[float] = []
-    for i, (mimg, himg) in enumerate(frames(a.video, a.width, a.height, mm, a.fps, not a.no_hud, a.threads, a.ffmpeg)):
+    lines: list[np.ndarray] = []     # traits de la minimap (bits) : rectangle de caméra à taille fixe
+    bars: list[list] = []            # barres vertes candidates dans la vue de jeu
+    VW, VH = camera.VIEW_W, camera.VIEW_H
+    hx, hy, hw, hh = hud_box(VW, VH)
+    no_bar = [(hx, hy, hx + hw, VH), (int(mm[0] * VW) - 4, int(mm[1] * VH) - 4, int((mm[0] + mm[2]) * VW) + 4, int((mm[1] + mm[3]) * VH) + 4)]
+    for i, (mimg, himg, vimg) in enumerate(frames(a.video, a.width, a.height, mm, a.fps, not a.no_hud, a.threads, a.ffmpeg, view=not a.no_hud)):
         times.append(i / a.fps)
         if himg is not None:
             huds.append(himg)
         raw.append(det(mimg))
-        boxes.append(camera_box(mimg))
+        lines.append(camera.line_bits(mimg))
+        bars.append(camera.bar_candidates(vimg, no_bar) if vimg is not None else [])
         if i % 20 == 0:
             progress(2 + (47 if roster else 93) * i / expected)
     n_det = sum(len(d) for d in raw)
     spots = static_spots(raw)
     clean = [drop_static(d, spots) for d in raw]
+    hp, hp_info = hp_series(huds) if huds else ([], {"ok": False, "reason": "lecture de l'interface désactivée"})
+    # Toi, caméra libre comprise : ta barre de vie verte, reportée dans le rectangle de caméra (taille fixe sur la vidéo).
+    static = camera.static_mask(lines)
+    sample = [camera.clean_map(b, static) for b in lines[:: max(1, len(lines) // 30)][:30]]
+    box_size = camera.estimate_box_size(sample)
+    cam_boxes = camera.track_boxes(lines, static, box_size, a.fps)
+    boxes = [b[:4] if b else None for b in cam_boxes]
+    hp_at = hp if hp_info.get("ok") else [None] * len(times)
+    full = camera.bar_full_width(bars, hp_at)
+    self_cam: list = []
+    on_screen: list = []  # position de ta barre à l'écran (0..1) : caméra verrouillée = toujours au centre
+    for t, box, cands, v, dets in zip(times, cam_boxes, bars, hp_at, clean):
+        bar = camera.pick_bar(cands, v, full)
+        if bar and full:
+            on_screen.append(((bar[0] + full / 2) / VW, (bar[1] + 0.07 * VH) / VH))
+        if not bar or not box:
+            self_cam.append(None)
+            continue
+        p = camera.self_on_minimap(box, bar, full)
+        if not (-0.02 <= p[0] <= 1.02 and -0.02 <= p[1] <= 1.02):
+            self_cam.append(None)
+            continue
+        icon = camera.snap_to_icon(p, dets)
+        self_cam.append((icon[0], icon[1], icon, 0.9) if icon else (min(1.0, max(0.0, p[0])), min(1.0, max(0.0, p[1])), None, 0.6))
     cam_self = 0
     filled = 0
     picks = [self_from_camera(d, b) for d, b in zip(clean, boxes)]
-    locked = camera_locked(picks, boxes)
+    # Verrouillage : jugé sur ta barre de vie quand elle est lue (fiable), sinon sur l'icône au centre du rectangle.
+    locked = camera.locked_from_bars(on_screen) if len(on_screen) >= 20 else camera_locked(picks, boxes)
+    if not locked:
+        picks = [None] * len(picks)  # caméra libre : l'icône au centre du rectangle n'est pas forcément toi
     teams: dict[str, list] = {"self": [], "ally": [], "enemy": []}
-    for t, dets, box, me in zip(times, clean, boxes, picks):
-        if me is not None:
+    for t, dets, box, me, sc in zip(times, clean, boxes, picks, self_cam):
+        if sc is not None:
+            # Barre de vie + caméra : la mesure la plus sûre. L'icône recalée (souvent classée « ennemi ») devient toi.
+            me = sc[2]
+            if me is None:
+                teams["self"].append([round(t, 2), round(sc[0], 4), round(sc[1], 4), sc[3]])
+        elif me is not None:
             cam_self += 1
         elif any(d[2] == "self" for d in dets):
             me = max((d for d in dets if d[2] == "self"), key=lambda d: d[3])
@@ -325,7 +359,7 @@ def main() -> int:
         from minimap_track import template  # noqa: E402
         tpls = {r["key"]: template(r["icon"]) for r in roster}
         warm: list[tuple[float, np.ndarray, list]] = []
-        for i, (mimg, _) in enumerate(frames(a.video, a.width, a.height, mm, a.fps, False, a.threads, a.ffmpeg)):
+        for i, (mimg, _, _) in enumerate(frames(a.video, a.width, a.height, mm, a.fps, False, a.threads, a.ffmpeg)):
             if i >= len(clean):
                 break
             t, dets = times[i], clean[i]
@@ -345,7 +379,6 @@ def main() -> int:
             for (wt, wimg, wd) in warm:
                 tracker.update(wt, wimg, wd)
 
-    hp, hp_info = hp_series(huds) if huds else ([], {"ok": False, "reason": "lecture de l'interface désactivée"})
     if tracker:
         tracker.finish()
     tracks = {k: clean_track(v) for k, v in tracker.tracks.items()} if tracker else {}
@@ -357,6 +390,7 @@ def main() -> int:
         "tracks": tracks,
         "teams": None if tracker else teams,
         "hp": [[round(t, 2), v] for t, v in zip(times, hp) if v is not None] if hp_info.get("ok") else None,
+        "selfCam": [[round(t, 2), round(p[0], 4), round(p[1], 4), p[3]] for t, p in zip(times, self_cam) if p is not None],
         "stats": {
             "detections": n_det,
             "perFrame": round(n_det / max(1, len(times)), 2),
@@ -365,6 +399,9 @@ def main() -> int:
             "cameraSelf": round(cam_self / max(1, len(times)), 3),
             "cameraLocked": locked,
             "selfFromCamera": round(filled / max(1, len(times)), 3),
+            "cameraBox": {"size": [round(box_size[0] / camera.LINE, 3), round(box_size[1] / camera.LINE, 3)] if box_size else None,
+                          "found": round(sum(b is not None for b in cam_boxes) / max(1, len(times)), 3)},
+            "selfBar": {"fullPx": full, "found": round(sum(p is not None for p in self_cam) / max(1, len(times)), 3)},
             "roster": len(roster),
             "coverage": {k: round(len(v) / max(1, len(times)), 3) for k, v in tracks.items()},
             "hud": hp_info,

@@ -76,14 +76,25 @@ export function lensClock(decisionMs: number, tMs: number, pauseElapsedMs: numbe
   return Math.max(0, (tMs - lensWindow(decisionMs).startMs) * 1.5);
 }
 
-/** Chute de vie mesurée, en 3 points (début du combat, passage sous 50 %, mort) pour le mini-graphe de la pause. */
-export function hpPoints(refined: RefinedDecision | null | undefined): { t: number; v: number; label: string }[] | null {
+export type HpChart = {
+  /** Courbe complète lue sur l'interface ([ms, 0..1]) ; à défaut, les 3 points mesurés. */
+  curve: { t: number; v: number }[];
+  /** Repères étiquetés : début du combat, passage sous 50 %, mort. */
+  marks: { t: number; v: number; label: string }[];
+  measured: boolean;
+};
+
+/** Chute de vie mesurée pour le graphe de la pause : vraie courbe si elle est enregistrée (analyses récentes). */
+export function hpChart(refined: RefinedDecision | null | undefined): HpChart | null {
   const h = refined?.hp;
   if (!h) return null;
-  const pts = [{ t: h.fromMs, v: h.fromHp, label: `${Math.round(h.fromHp * 100)} %` }];
-  if (h.halfMs != null) pts.push({ t: h.halfMs, v: 0.5, label: "50 %" });
-  pts.push({ t: h.deathMs, v: 0, label: "0" });
-  return pts;
+  const marks = [{ t: h.fromMs, v: h.fromHp, label: `${Math.round(h.fromHp * 100)} %` }];
+  if (h.halfMs != null) marks.push({ t: h.halfMs, v: 0.5, label: "50 %" });
+  marks.push({ t: h.deathMs, v: 0, label: "0" });
+  const series = (h.series ?? []).filter(([t]) => t <= h.deathMs);
+  return series.length >= 4
+    ? { curve: series.map(([t, v]) => ({ t, v })), marks, measured: true }
+    : { curve: marks.map(({ t, v }) => ({ t, v })), marks, measured: false };
 }
 
 export type LabelBox = { x: number; y: number; w: number; h: number };
@@ -93,10 +104,17 @@ export type LabelBox = { x: number; y: number; w: number; h: number };
  * pour chacune, essaie à droite, à gauche, au-dessus puis en dessous de son point, et garde la première place libre
  * dans la loupe ; à défaut, la moins encombrée. `points` : centres à ne pas couvrir (rayon `r`). Ordre = priorité.
  */
-export function placeLabels(items: { x: number; y: number; w: number }[], side: number, points: { x: number; y: number; r: number }[], h = 14, gap = 9): LabelBox[] {
+export function placeLabels(
+  items: { x: number; y: number; w: number }[],
+  side: number,
+  points: { x: number; y: number; r: number }[],
+  h = 14,
+  gap = 9,
+  reserved: LabelBox[] = [],
+): LabelBox[] {
   const placed: LabelBox[] = [];
   const hits = (b: LabelBox) =>
-    placed.reduce((n, p) => n + (b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y ? 1 : 0), 0) +
+    [...reserved, ...placed].reduce((n, p) => n + (b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y ? 1 : 0), 0) +
     points.reduce((n, c) => {
       const cx = Math.max(b.x, Math.min(c.x, b.x + b.w));
       const cy = Math.max(b.y, Math.min(c.y, b.y + b.h));
@@ -105,17 +123,31 @@ export function placeLabels(items: { x: number; y: number; w: number }[], side: 
   const inside = (b: LabelBox) => b.x >= 2 && b.y >= 2 && b.x + b.w <= side - 2 && b.y + b.h <= side - 2;
   const clamp = (b: LabelBox): LabelBox => ({ ...b, x: Math.max(2, Math.min(b.x, side - b.w - 2)), y: Math.max(2, Math.min(b.y, side - b.h - 2)) });
   for (const it of items) {
-    const c: LabelBox[] = [
-      { x: it.x + gap, y: it.y - h - 2, w: it.w, h },
-      { x: it.x + gap, y: it.y + 2, w: it.w, h },
-      { x: it.x - gap - it.w, y: it.y - h - 2, w: it.w, h },
-      { x: it.x - gap - it.w, y: it.y + 2, w: it.w, h },
-      { x: it.x - it.w / 2, y: it.y - gap - h - 4, w: it.w, h },
-      { x: it.x - it.w / 2, y: it.y + gap + 4, w: it.w, h },
-    ];
-    const free = c.find((b) => inside(b) && hits(b) === 0);
+    // Au plus près d'abord (à côté du point), puis de plus en plus loin (relié au point par un trait) : utile quand
+    // tout se passe dans un coin de la carte.
+    const c: LabelBox[] = [];
+    for (const d of [0, 20, 40, 64]) {
+      c.push(
+        { x: it.x + gap + d, y: it.y - h - 2 - d * 0.6, w: it.w, h },
+        { x: it.x + gap + d, y: it.y + 2 + d * 0.6, w: it.w, h },
+        { x: it.x - gap - it.w - d, y: it.y - h - 2 - d * 0.6, w: it.w, h },
+        { x: it.x - gap - it.w - d, y: it.y + 2 + d * 0.6, w: it.w, h },
+        { x: it.x - it.w / 2, y: it.y - gap - h - 4 - d, w: it.w, h },
+        { x: it.x - it.w / 2, y: it.y + gap + 4 + d, w: it.w, h },
+        { x: it.x - it.w - gap - d, y: it.y - h / 2, w: it.w, h },
+        { x: it.x + gap + d, y: it.y - h / 2, w: it.w, h },
+      );
+    }
+    const free = c.find((b) => inside(b) && hits(b) === 0) ?? c.map(clamp).find((b) => hits(b) === 0);
     const best = free ?? c.map(clamp).reduce((a, b) => (hits(b) < hits(a) ? b : a));
     placed.push(best);
   }
   return placed;
+}
+
+/** Une étiquette posée loin de son point mérite un trait de rappel : point d'attache sur le bord de la case, ou null. */
+export function leader(anchor: { x: number; y: number }, box: LabelBox, minGap = 16): { x: number; y: number } | null {
+  const cx = Math.max(box.x, Math.min(anchor.x, box.x + box.w));
+  const cy = Math.max(box.y, Math.min(anchor.y, box.y + box.h));
+  return Math.hypot(cx - anchor.x, cy - anchor.y) > minGap ? { x: cx, y: cy } : null;
 }
