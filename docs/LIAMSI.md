@@ -36,6 +36,23 @@ Son : le son du jeu est gardé (feutré pendant le ralenti, coupé pendant la pa
 forts (kit de Kenzo, `analysis/sfx/`). Formats : 16:9, ou **vertical 9:16** (`RECAP_FORMAT=vertical`) avec la minimap
 en grand sous le jeu.
 
+### Compétences de montage (reprises du paquet Kenzo)
+Les règles des meilleurs monteurs, appliquées automatiquement à chaque vidéo :
+
+| Compétence | Ce que fait Liamsi |
+|---|---|
+| **Rampe de vitesse** | On n'entre plus dans le ralenti d'un coup : la vidéo freine en douceur (×1 → ×0,5), freine encore juste avant la décision (« virgule dramatique », ×0,25), puis relance en douceur après la pause. Le son suit : plus c'est lent, plus il est feutré. |
+| **Zoom choc sur la décision** | Petit recul d'élan, poussée brutale **vers toi** (pas vers le centre de l'écran), impact sec : secousse qui s'éteint, éclair chaud, bruitage à l'image près. Flou de bougé seulement pendant la poussée. |
+| **Verrouillage de la cible** | Quatre coins se resserrent sur ton champion pendant l'élan et claquent à l'impact. |
+| **Immobilité avant le point culminant** | 0,4 s de rien entre l'impact et l'arrivée du panneau d'explication : le temps de comprendre qu'on s'est arrêté. |
+| **Loi du vecteur** | Chaque raccord sort et entre dans le même sens, à la même vitesse, coupé en plein mouvement. Sens du film : vers la gauche. Le bilan (la conclusion) arrive **par le bas** : direction réservée à l'élévation. |
+| **Accroche (2 premières secondes)** | Le titre de l'intro monte dès la première image. |
+| **Pas de flottement** | Plus de fonds qui ondulent en boucle (« la vidéo attend ») : la caméra dérive avec intention, en parallaxe, et se rapproche lentement. |
+| **Cascades courtes** | Une cascade de mots ou de cartes tient toujours en 0,5 s, quelle que soit la longueur du titre. |
+| **Son sur chaque temps fort** | Souffle à la poussée du zoom, impact, clic quand le trajet conseillé se dessine, un coup sec par priorité du bilan. |
+
+Réglages communs dans `plan.cjs` (`RAMP`, `CRASH`), partagés par le plan, la page et les bruitages.
+
 ### Lancer, mettre au point
 ```bash
 npx playwright-core install chromium          # une fois

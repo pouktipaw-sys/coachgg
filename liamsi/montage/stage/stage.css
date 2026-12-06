@@ -204,3 +204,11 @@ body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: anti
 .vertical .karaoke { left: 60px; right: 60px; bottom: 110px; }
 .vertical .karaoke .kt { font-size: 46px; }
 .vertical .tl { left: 50px; right: 50px; bottom: 70px; }
+
+/* Verrou du zoom choc : quatre coins qui se resserrent sur la cible */
+.lock { position: absolute; pointer-events: none; display: none; filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.7)); }
+.lock i { position: absolute; width: 22%; height: 22%; border: 0 solid #fbbf24; }
+.lock .c1 { left: 0; top: 0; border-left-width: 5px; border-top-width: 5px; }
+.lock .c2 { right: 0; top: 0; border-right-width: 5px; border-top-width: 5px; }
+.lock .c3 { left: 0; bottom: 0; border-left-width: 5px; border-bottom-width: 5px; }
+.lock .c4 { right: 0; bottom: 0; border-right-width: 5px; border-bottom-width: 5px; }

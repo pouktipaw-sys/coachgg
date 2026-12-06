@@ -50,17 +50,22 @@
     (chip ? `<div class="chip-top"><i></i>${esc(chip)}</div>` : "");
   const splitWords = (text, cls = "") => String(text || "").split(/\s+/).filter(Boolean).map((w) => `<span class="w"><span class="${cls}">${esc(w)}</span></span>`).join(" ");
 
-  function animateBg(root, t) {
+  /** Fond : pas de flottement en boucle (« la vidéo attend »), mais une caméra qui avance avec intention —
+      dérive lente dans le sens du film (vers la gauche), en parallaxe (loin = lent), et léger rapprochement. */
+  function animateBg(root, t, dur = 6) {
     const o = root.querySelectorAll(".orb");
-    if (o[0]) o[0].style.transform = `translate(${Math.sin(t * 0.35) * 60}px, ${Math.cos(t * 0.3) * 40}px) scale(${1 + Math.sin(t * 0.5) * 0.04})`;
-    if (o[1]) o[1].style.transform = `translate(${Math.cos(t * 0.32) * -70}px, ${Math.sin(t * 0.28) * -40}px)`;
-    if (o[2]) o[2].style.transform = `translate(${Math.sin(t * 0.25 + 1) * 90}px, ${Math.cos(t * 0.33) * 60}px)`;
+    const push = 1 + 0.03 * clamp01(t / Math.max(1, dur));
+    [18, 30, 44].forEach((v, i) => {
+      if (o[i]) o[i].style.transform = `translate(${-t * v}px, ${-t * v * 0.25}px) scale(${push})`;
+    });
     const g = root.querySelector(".grid");
-    if (g) g.style.transform = `translate(${(-t * 14) % 96}px, ${(-t * 8) % 96}px)`;
+    if (g) g.style.transform = `translate(${(-t * 22) % 96}px, 0px)`;
   }
   /** Mots qui montent un par un derrière un masque. */
   function revealWords(root, sel, t, start, stagger = 0.06, dur = 0.7) {
-    root.querySelectorAll(sel).forEach((w, i) => {
+    const all = root.querySelectorAll(sel);
+    stagger = Math.min(stagger, 0.5 / Math.max(1, all.length - 1)); // la cascade entière tient en 0,5 s
+    all.forEach((w, i) => {
       const k = tw(t, start + i * stagger, dur, E.out5);
       w.style.transform = `translateY(${(1 - k) * 110}%)`;
     });
@@ -94,16 +99,17 @@
       ${rows.length ? `<div class="agenda glass"><h4>${esc((prog.label || "AU PROGRAMME").toUpperCase())}</h4>${rows.map((r, i) => `<div class="row${costly.has(r.text) ? " hot" : ""}"><div class="n">${String(i + 1).padStart(2, "0")}</div>${r.time ? `<div class="tm">${esc(r.time)}</div>` : ""}<div class="tx">${esc(r.text)}</div></div>`).join("")}</div>` : ""}
     </div>`;
   }
-  function frameIntro(root, t) {
-    animateBg(root, t);
-    rise($(".brand", root), t, 0.05, 0.7, 20);
-    rise($(".chip-top", root), t, 0.15, 0.7, 20);
-    const k = tw(t, 0.25, 0.8, E.out5);
+  function frameIntro(root, t, dur) {
+    animateBg(root, t, dur);
+    // Accroche : les 2 premières secondes décident si on regarde. Le titre monte dès la 1re image.
+    revealWords(root, ".title .wi", t, 0, 0.07, 0.7);
+    const k = tw(t, 0.1, 0.7, E.out5);
     const bar = $(".kicker .bar", root);
     if (bar) bar.style.transform = `scaleX(${k})`;
-    rise($(".kicker span:last-child", root), t, 0.3, 0.6, 16);
-    revealWords(root, ".title .wi", t, 0.4, 0.07, 0.8);
-    rise($(".sub", root), t, 0.9, 0.7, 24);
+    rise($(".kicker span:last-child", root), t, 0.15, 0.6, 16);
+    rise($(".brand", root), t, 0.3, 0.7, 20);
+    rise($(".chip-top", root), t, 0.4, 0.7, 20);
+    rise($(".sub", root), t, 0.6, 0.7, 24);
     root.querySelectorAll(".tile").forEach((el, i) => {
       rise(el, t, 1.1 + i * 0.12, 0.7, 50);
       const v = $(".val", el);
@@ -127,7 +133,7 @@
     </div>`;
   }
   function frameChapter(root, t, dur, item) {
-    animateBg(root, t);
+    animateBg(root, t, dur);
     const fill = $(".num .fill", root), num = $(".num", root);
     const k = tw(t, 0.1, 0.55, E.out5);
     fill.style.clipPath = `inset(${(1 - k) * 100}% 0 0 0)`;
@@ -156,7 +162,7 @@
     </div>`;
   }
   function frameReport(root, t, dur, item) {
-    animateBg(root, t);
+    animateBg(root, t, dur);
     const body = Math.max(3, (item.seconds || 9));
     const out = tw(t, body - 0.2, 0.6, E.inOut); // passage à la signature
     rise($(".brand", root), t, 0.05, 0.6, 20);
@@ -169,7 +175,8 @@
       rise(q, t, 0.8, 0.8, 24);
       q.style.setProperty("--q", tw(t, 0.8, 0.9, E.inOut));
     }
-    root.querySelectorAll(".prio").forEach((el, i) => rise(el, t, 1.5 + i * 0.22, 0.8, 50));
+    const LP = window.LiamsiPlan;
+    root.querySelectorAll(".prio").forEach((el, i) => rise(el, t, LP.PRIO_AT + i * LP.PRIO_STAGGER, 0.8, 50));
     rise($(".goal", root), t, Math.min(2.9, body - 2.6), 0.8, 30);
     const rp = $(".rp", root);
     rp.style.opacity = 1 - out;
@@ -199,6 +206,7 @@
       <div class="panel glass"></div>
       <div class="karaoke"><div class="kl">LE CONSEIL</div><div class="kt"></div></div>
       <div class="tl"><div class="track"></div><div class="dec"></div><div class="head"></div></div>
+      <div class="lock"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div>
       <div class="flash"></div>
     </div>`;
   }
@@ -393,6 +401,43 @@
     <pattern id="hatch-d" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="rgba(255,138,76,.12)"/><line x1="0" y1="0" x2="0" y2="12" stroke="rgba(255,138,76,.55)" stroke-width="4"/></pattern>
     <pattern id="hatch-n" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="12" stroke="rgba(229,231,235,.45)" stroke-width="3"/></pattern></defs>`;
 
+  /** Où regarder au moment de la décision : toi (trajet réel, repère), sinon la zone dangereuse, sinon l'ennemi. */
+  function focusOf(part, m) {
+    if (!m) return null;
+    const anns = (part.item.annotations || []).filter((a) => a.space !== "MINIMAP" && a.startMs <= m.decisionMs + 50 && a.endMs >= m.decisionMs - 50);
+    const pick = (style, types) => anns.find((a) => a.style === style && types.includes(a.type));
+    const a = pick("actual", ["path", "marker", "highlight", "click"]) || pick("danger", ["zone"]) || pick("enemy", ["highlight", "path", "marker"]);
+    if (!a || !a.geometry) return null;
+    const g = a.geometry;
+    let p = null;
+    if (a.type === "path" && g.points && g.points.length) {
+      p = g.times ? G.pointAlong(g.points.map((q) => [q.x, q.y]), G.timedProgress(g, m.decisionMs)).p : [g.points[g.points.length - 1].x, g.points[g.points.length - 1].y];
+      p = { x: p[0], y: p[1] };
+    } else p = g.center || g.at || null;
+    if (!p) return null;
+    return { x: Math.max(0.15, Math.min(0.85, p.x)), y: Math.max(0.15, Math.min(0.85, p.y)) };
+  }
+
+  /** Zoom choc (crash zoom «撞停 ») : recul d'élan, poussée en accélération, impact sec + secousse qui s'éteint. */
+  function crash(fz, fzDur) {
+    const C = window.LiamsiPlan.CRASH;
+    if (fz == null) return { z: 1, sx: 0, sy: 0, blur: 0, impact: 0, since: -1 };
+    let z;
+    if (fz < C.pre) z = 1 - C.dip * E.out(fz / C.pre);
+    else if (fz < C.impact) z = 1 - C.dip + (C.zoom - 1 + C.dip) * E.in((fz - C.pre) / C.push);
+    else z = C.zoom;
+    z += (1 - z) * tw(fz, fzDur - 0.45, 0.45, E.inOut); // on ressort avant de reprendre le jeu
+    const since = fz - C.impact;
+    let sx = 0, sy = 0;
+    if (since >= 0 && since < 0.35) {
+      const a = C.shake * Math.exp(-since / C.tau);
+      sx = a * Math.sin(since * 97 + 0.6);
+      sy = a * Math.cos(since * 131);
+    }
+    const blur = fz >= C.pre && fz < C.impact ? 3.2 * E.in((fz - C.pre) / C.push) : 0; // flou de bougé : seulement pendant la poussée
+    return { z, sx, sy, blur, impact: since >= 0 ? Math.exp(-since / 0.1) : 0, since };
+  }
+
   function frameClip(root, t, dur, part, f) {
     const it = part.item;
     const m = f.moment >= 0 ? part.clip.moments[f.moment] : null;
@@ -400,16 +445,33 @@
     const fzDur = f.freezeSec || 0;
     const fin = fz != null ? Math.min(tw(fz, 0, 0.9, E.out5), 1 - tw(fz, fzDur - 0.45, 0.45, E.inOut)) : 0; // présence des panneaux de pause
     const box = camBox();
-    // ── caméra : coup de zoom et image assombrie pendant la pause ; ralenti : légère désaturation
+    // ── caméra : zoom choc vers toi sur la décision ; ralenti : désaturation qui suit la rampe de vitesse
     const cam = $(".cam", root);
     if (S.vertical) Object.assign(cam.style, { inset: "auto", left: box.x + "px", top: box.y + "px", width: box.w + "px", height: box.h + "px" });
-    const z = fz != null ? 1 + 0.07 * tw(fz, 0, 1.2, E.out5) - 0.07 * tw(fz, fzDur - 0.45, 0.45, E.inOut) : 1;
-    const slowK = f.phase === "slow" ? 1 : 0;
-    cam.style.transform = `scale(${z.toFixed(4)})`;
-    cam.style.filter = fz != null ? `saturate(${1 - 0.5 * fin}) brightness(${1 - 0.3 * fin}) blur(${(1.6 * fin).toFixed(2)}px)` : slowK ? "saturate(0.82) contrast(1.06)" : "none";
+    const cz = crash(fz, fzDur);
+    const z = cz.z;
+    const fo = m ? (P.focus[f.moment] ??= focusOf(part, m)) : null;
+    const fx = fo ? box.ox + fo.x * box.sw : box.x + box.w / 2, fy = fo ? box.oy + fo.y * box.sh : box.y + box.h / 2;
+    const slowK = f.phase === "slow" ? clamp01((1 - (f.rate ?? 0.5)) / 0.5) : 0;
+    cam.style.transformOrigin = `${(fx - box.x).toFixed(1)}px ${(fy - box.y).toFixed(1)}px`;
+    cam.style.transform = `translate(${cz.sx.toFixed(2)}px, ${cz.sy.toFixed(2)}px) scale(${z.toFixed(4)})`;
+    cam.style.filter = fz != null ? `saturate(${1 - 0.5 * fin}) brightness(${1 - 0.3 * fin}) blur(${(1.6 * fin + cz.blur).toFixed(2)}px)` : slowK ? `saturate(${1 - 0.18 * slowK}) contrast(${1 + 0.06 * slowK})` : "none";
     $(".dim", root).style.opacity = (fz != null ? 0.9 * fin : slowK * 0.25).toFixed(3);
+    // éclairs : obturateur blanc à l'arrêt sur image (« pause »), puis éclair chaud à l'impact
     const fl = $(".flash", root);
-    fl.style.opacity = fz != null ? (0.35 * (1 - tw(fz, 0, 0.35, E.out))).toFixed(3) : 0;
+    const shutter = fz != null ? 0.3 * (1 - tw(fz, 0, 0.12, E.out)) : 0;
+    const hit = 0.45 * cz.impact;
+    fl.style.background = hit > shutter ? "#ffd9a0" : "#fff";
+    fl.style.opacity = Math.max(shutter, hit).toFixed(3);
+    // verrou : quatre coins qui se resserrent sur toi pendant l'élan, claquent à l'impact puis s'effacent
+    const lock = $(".lock", root);
+    if (fz != null && fo) {
+      const C = window.LiamsiPlan.CRASH;
+      const kz = tw(fz, 0, C.impact, E.out5);
+      const size = (420 - 250 * kz) * (cz.since >= 0 ? 1 + 0.12 * cz.impact : 1);
+      const op = tw(fz, 0, 0.08) * (1 - tw(fz, C.panel + 0.6, 0.4, E.inOut));
+      Object.assign(lock.style, { display: "block", left: fx + cz.sx - size / 2 + "px", top: fy + cz.sy - size / 2 + "px", width: size + "px", height: size + "px", opacity: op.toFixed(3) });
+    } else lock.style.display = "none";
     // ── HUD : phase, titre, horloge
     const ph = PHASE[f.phase] || PHASE.play;
     const hud = $(".hud", root);
@@ -431,7 +493,7 @@
     for (const a of it.annotations || []) {
       let prog, alpha;
       if (fz != null && a.recommendationId === m.id && a.startMs <= m.decisionMs + 50 && a.endMs >= m.decisionMs - 50) {
-        prog = a.style === "alternative" ? tw(fz, 0.9, 1.6, E.inOut) : 1;
+        prog = a.style === "alternative" ? tw(fz, window.LiamsiPlan.CRASH.panel + 0.9, 1.6, E.inOut) : 1;
         alpha = 1;
       } else {
         alpha = G.fade(a, clock);
@@ -444,8 +506,7 @@
     const mmActs = act.filter((x) => x.a.space === "MINIMAP");
     const frActs = act.filter((x) => x.a.space !== "MINIMAP");
     // FRAME : coordonnées 0-1 de l'image → px de la maquette (suivent le zoom de la caméra)
-    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-    const mapF = (p) => [cx + (box.ox + p.x * box.sw - cx) * z, cy + (box.oy + p.y * box.sh - cy) * z];
+    const mapF = (p) => [fx + (box.ox + p.x * box.sw - fx) * z + cz.sx, fy + (box.oy + p.y * box.sh - fy) * z + cz.sy];
     // Pendant la pause, les étiquettes du jeu évitent la grande minimap, le panneau et le conseil.
     const reserved = [];
     if (fz != null && fin > 0.3 && !S.vertical) {
@@ -467,11 +528,11 @@
       for (const el of [mmEl, mmFrame, mmCap, note]) el.style.display = "";
       const real = { x: box.ox + mmR.x * box.sw, y: box.oy + mmR.y * box.sh, w: mmR.w * box.sw, h: mmR.h * box.sh };
       if (fz != null) { // la vraie minimap est dans l'image zoomée
-        real.x = cx + (real.x - cx) * z; real.y = cy + (real.y - cy) * z; real.w *= z; real.h *= z;
+        real.x = fx + (real.x - fx) * z + cz.sx; real.y = fy + (real.y - fy) * z + cz.sy; real.w *= z; real.h *= z;
       }
       const side = S.vertical ? 460 : Math.min(600, S.H - 470);
       const big = S.vertical ? { x: (S.W - side) / 2, y: 1070, w: side, h: side * (mmR.h * S.srcH) / (mmR.w * S.srcW) } : { x: 110, y: 150, w: side, h: side * (mmR.h * S.srcH) / (mmR.w * S.srcW) };
-      const k = S.vertical ? tw(t, 0.1, 0.8, E.out5) : mmBigWanted ? Math.min(tw(fz, 0.15, 0.85, E.inOut), 1 - tw(fz, fzDur - 0.5, 0.5, E.inOut)) : 0;
+      const k = S.vertical ? tw(t, 0.1, 0.8, E.out5) : mmBigWanted ? Math.min(tw(fz, window.LiamsiPlan.CRASH.impact + 0.15, 0.85, E.inOut), 1 - tw(fz, fzDur - 0.5, 0.5, E.inOut)) : 0;
       const r = { x: real.x + (big.x - real.x) * k, y: real.y + (big.y - real.y) * k, w: real.w + (big.w - real.w) * k, h: real.h + (big.h - real.h) * k };
       Object.assign(mmEl.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px", borderRadius: 4 + 14 * k + "px", boxShadow: k > 0 ? `0 40px 90px rgba(0,0,0,${0.6 * k})` : "none" });
       // l'image entière est placée pour que la zone minimap remplisse la boîte
@@ -501,25 +562,27 @@
         panel.innerHTML = panelHTML(m);
         panel.dataset.m = m.id;
         const kt = $(".kt", kar);
-        const ws = window.LiamsiPlan.karaokeTimes(m.advice || "", 1.9, Math.max(2.6, fzDur - 1.1));
+        const C = window.LiamsiPlan.CRASH;
+        const ws = window.LiamsiPlan.karaokeTimes(m.advice || "", C.panel + 1.5, Math.max(C.panel + 2.2, fzDur - 1.1));
         kt.innerHTML = ws.map((w) => `<span data-s="${w.s}" data-e="${w.e}">${esc(w.word)}<u></u></span>`).join("");
         $(".kl", kar).style.display = ws.length ? "" : "none";
       }
       const wide = mmBigWanted ? (S.vertical ? null : { x: 880, w: S.W - 880 - 100 }) : { x: S.W - 860 - 100, w: 860 };
       if (S.vertical) Object.assign(panel.style, { left: "50px", width: S.W - 100 + "px", top: (mmBigWanted ? 1060 + 640 : 1060) + "px", display: mmBigWanted ? "none" : "" });
       else Object.assign(panel.style, { left: wide.x + "px", width: wide.w + "px", top: "140px", display: "" });
-      const kp = Math.min(tw(fz, 0.45, 0.8, E.out5), 1 - tw(fz, fzDur - 0.45, 0.4, E.inOut));
+      const PN = window.LiamsiPlan.CRASH.panel;
+      const kp = Math.min(tw(fz, PN, 0.8, E.out5), 1 - tw(fz, fzDur - 0.45, 0.4, E.inOut));
       panel.style.opacity = kp;
       panel.style.transform = `translateX(${(1 - kp) * 80}px)`;
       panel.querySelectorAll(".obs div, .chips, .alt, .pf").forEach((el, i) => {
-        const ki = Math.min(tw(fz, 0.7 + i * 0.13, 0.6, E.out5), 1 - tw(fz, fzDur - 0.45, 0.4, E.inOut));
+        const ki = Math.min(tw(fz, PN + 0.25 + i * 0.12, 0.6, E.out5), 1 - tw(fz, fzDur - 0.45, 0.4, E.inOut));
         el.style.opacity = ki;
         el.style.transform = `translateY(${(1 - ki) * 18}px)`;
       });
       const alt = $(".alt", panel);
-      if (alt) alt.style.boxShadow = `0 0 ${40 * tw(fz, 1.3, 0.5) * (1 - tw(fz, 1.8, 1.2))}px rgba(52,211,153,.5)`;
+      if (alt) alt.style.boxShadow = `0 0 ${40 * tw(fz, PN + 0.85, 0.5) * (1 - tw(fz, PN + 1.35, 1.2))}px rgba(52,211,153,.5)`;
       kar.style.display = "";
-      const kk = Math.min(tw(fz, 1.6, 0.5, E.out5), 1 - tw(fz, fzDur - 0.4, 0.4, E.inOut));
+      const kk = Math.min(tw(fz, PN + 1.2, 0.5, E.out5), 1 - tw(fz, fzDur - 0.4, 0.4, E.inOut));
       kar.style.opacity = kk;
       kar.style.transform = `translateY(${(1 - kk) * 30}px)`;
       kar.querySelectorAll(".kt span").forEach((sp) => {
@@ -540,13 +603,13 @@
     const it = part.item;
     const html = part.kind === "clip" ? mountClip(it, part) : part.kind === "chapter" ? mountChapter(it) : part.kind === "report" ? mountReport(it) : mountIntro(it);
     stage().innerHTML = html + (it.footer && part.kind !== "clip" ? "" : "");
-    P = { ...part, root: $(".part", stage()) };
+    P = { ...part, root: $(".part", stage()), focus: {} };
     if (part.kind === "clip") mountClipAfter(P.root, part);
     await document.fonts.ready;
   }
 
   async function frame(st) {
-    const { t, dur, f, src, first, last } = st;
+    const { t, dur, f, src, first, last, next } = st;
     const root = P.root;
     if (P.kind === "clip") {
       const imgs = root.querySelectorAll(".cam img, .mm img");
@@ -557,15 +620,18 @@
       frameClip(root, t, dur, P, f);
     } else if (P.kind === "chapter") frameChapter(root, t, dur, P.item);
     else if (P.kind === "report") frameReport(root, t, dur, P.item);
-    else frameIntro(root, t);
+    else frameIntro(root, t, dur);
     // Raccords en mouvement : entrée depuis la droite (flou → net), sortie vers la gauche.
     const kin = first ? tw(t, 0, 0.5, E.out) : tw(t, 0, 0.45, E.out5);
     const kout = last ? tw(t, dur - 0.5, 0.5, E.in) : tw(t, dur - 0.32, 0.32, E.in);
-    const dx = first ? 0 : (1 - kin) * 110;
-    const ox = last ? 0 : -kout * 110;
+    // Loi du vecteur : la sortie d'une partie et l'entrée de la suivante vont dans le même sens, à la même vitesse,
+    // coupées en plein mouvement. Sens courant du film : vers la gauche. Le bilan (la conclusion) arrive par le bas.
+    const upIn = P.kind === "report", upOut = next === "report";
+    const din = first ? 0 : (1 - kin) * 110, dout = last ? 0 : -kout * 110;
+    const dx = (upIn ? 0 : din) + (upOut ? 0 : dout), dy = (upIn ? din : 0) + (upOut ? dout : 0);
     // Hors raccord : aucun filtre ni transformation sur la page entière (un filtre plein écran coûte cher à chaque image).
     const moving = kin < 0.999 || kout > 0.001;
-    root.style.transform = moving ? `translateX(${dx + ox}px) scale(${1 + (1 - kin) * 0.05 - kout * 0.03})` : "none";
+    root.style.transform = moving ? `translate(${dx}px, ${dy}px) scale(${1 + (1 - kin) * 0.05 - kout * 0.03})` : "none";
     root.style.filter = moving ? `blur(${((1 - kin) * 14 + kout * 12).toFixed(2)}px) brightness(${1 + (1 - kin) * 0.35 + kout * 0.25})` : "none";
     root.style.opacity = first || last ? Math.min(kin, 1 - kout) : Math.min(1, 0.2 + kin, 1.2 - kout);
   }

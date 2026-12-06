@@ -5,6 +5,17 @@ const DESIGN_W = 1920; // toutes les mises en page sont dessinées pour 1920 px 
 const ENTER_SEC = 0.45; // entrée de chaque partie (raccord en mouvement)
 const EXIT_SEC = 0.35;
 
+/* Compétences de montage reprises de Kenzo (motion-doctrine, shotcraft) :
+   - rampe de vitesse : on n'entre jamais dans le ralenti d'un coup, on freine (1 → ×0,5), on freine encore juste
+     avant la décision (« virgule dramatique »), puis on relance après la pause ;
+   - zoom choc sur la décision : petit recul d'élan, poussée brutale vers toi, impact (secousse + éclair + bruitage),
+     puis un temps de silence avant que le panneau n'arrive (« immobilité avant le point culminant »). */
+const PRIO_AT = 1.5, PRIO_STAGGER = 0.22; // entrée des priorités du bilan (stage.js)
+const RAMP = { inMs: 500, freezeMs: 320, freezeRate: 0.25, outMs: 450, audioStep: 0.1 };
+const CRASH = { pre: 0.15, push: 0.2, zoom: 1.2, dip: 0.03, shake: 14, tau: 0.06, comma: 0.4 };
+CRASH.impact = CRASH.pre + CRASH.push; // instant de l'impact dans la pause (s)
+CRASH.panel = CRASH.impact + CRASH.comma; // le panneau arrive après la virgule dramatique
+
 const words = (s) => String(s || "").split(/\s+/).filter(Boolean);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -12,7 +23,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function freezeSeconds(m) {
   const n = words(m.advice).length;
   const alt = words(m.alternative).length;
-  return clamp(2.4 + n * 0.34 + alt * 0.08 + 1.2, 5, 11);
+  return clamp(2.7 + n * 0.34 + alt * 0.08 + 1.2, 5, 11);
 }
 
 /** Moments du conseil karaoké (secondes depuis le début de la pause) : un mot après l'autre, plus long sur la ponctuation. */
@@ -28,6 +39,28 @@ function karaokeTimes(text, startSec, endSec) {
     acc += (weight[i] / total) * span;
     return { word, s: +s.toFixed(3), e: +acc.toFixed(3) };
   });
+}
+
+const smooth = (x) => { const u = clamp(x, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }; // smootherstep
+
+/** Vitesse de lecture à l'instant source t (ms) : rampes douces autour du ralenti et de la pause. */
+function rateAt(moments, t) {
+  for (const m of moments) {
+    const r = clamp(m.slowdownRate || 0.5, 0.2, 1);
+    if (m.slowdownStartMs <= t && t < m.decisionMs) {
+      const span = m.decisionMs - m.slowdownStartMs;
+      const rin = Math.min(RAMP.inMs, span / 3), rfz = Math.min(RAMP.freezeMs, span / 3);
+      let k = r;
+      if (t - m.slowdownStartMs < rin) k = 1 + (r - 1) * smooth((t - m.slowdownStartMs) / rin);
+      const left = m.decisionMs - t;
+      if (left < rfz) k = Math.min(k, r + (Math.min(r, RAMP.freezeRate) - r) * smooth(1 - left / rfz));
+      return { rate: k, slow: true, m };
+    }
+    if (m.decisionMs <= t && t < m.decisionMs + RAMP.outMs && t <= m.endMs) {
+      return { rate: r + (1 - r) * smooth((t - m.decisionMs) / RAMP.outMs), slow: false, m };
+    }
+  }
+  return { rate: 1, slow: false, m: null };
 }
 
 /** Taille de sortie : 1920 px de large au plus (jamais plus que la source), hauteur paire. Vertical : 1080 × 1920. */
@@ -75,13 +108,16 @@ function planClip(spec, opts = {}) {
         push("silence", m.decisionMs, m.decisionMs, 1, n / fps);
       }
     }
-    const slow = moments.findIndex((m) => m.slowdownStartMs <= t && t < m.decisionMs);
-    const rate = slow >= 0 ? clamp(moments[slow].slowdownRate || 0.5, 0.2, 1) : 1;
+    const rs = rateAt(moments, t);
+    const slow = rs.slow ? moments.indexOf(rs.m) : -1;
+    const rate = rs.rate;
     const m = mi >= 0 ? moments[mi] : null;
     const phase = slow >= 0 ? "slow" : !m ? "play" : t < m.slowdownStartMs ? "context" : t < m.decisionMs ? "slow" : "consequence";
-    frames.push({ src: Math.round(t), phase, moment: slow >= 0 ? slow : mi, freeze: null });
+    frames.push({ src: Math.round(t), phase, moment: slow >= 0 ? slow : mi, freeze: null, rate: +rate.toFixed(3) });
     const next = Math.min(end, t + step * rate);
-    push(rate < 1 ? "slow" : "normal", t, next, rate, 1 / fps);
+    // son : vitesse arrondie par paliers (un morceau par palier), feutré sous ×1
+    const q = Math.max(0.2, Math.round(rate / RAMP.audioStep) * RAMP.audioStep);
+    push(q < 0.999 ? "slow" : "normal", t, next, q < 0.999 ? +q.toFixed(2) : 1, 1 / fps);
     t = next;
   }
   return { frames, audio, seconds: frames.length / fps, moments };
@@ -101,16 +137,20 @@ function planRecap(items, opts = {}) {
     if (i > 0) cues.push({ sfx: kind === "chapter" ? "whoosh" : kind === "report" ? "swish" : "whoosh", t: at });
     if (kind === "chapter") cues.push({ sfx: "daf-dum", t: at + 0.42 });
     if (kind === "intro") cues.push({ sfx: "daf-dum", t: at + 0.5 });
-    if (kind === "report") cues.push({ sfx: "chime", t: at + Math.max(1, (item.seconds || 9) - 2.6) });
+    if (kind === "report") {
+      // chaque priorité « tombe » avec un petit coup sec, puis la signature sonne
+      (item.priorities || []).slice(0, 3).forEach((_, j) => cues.push({ sfx: "daf-tak", t: at + PRIO_AT + j * PRIO_STAGGER + 0.3 }));
+      cues.push({ sfx: "chime", t: at + Math.max(1, (item.seconds || 9) - 2.6) });
+    }
     if (clip) {
       let f = 0;
       for (const [k, m] of clip.moments.entries()) {
         const first = clip.frames.findIndex((x) => x.phase === "freeze" && x.moment === k);
         if (first < 0) continue;
         f = first / fps;
-        cues.push({ sfx: "hit", t: at + f });
-        cues.push({ sfx: "swish", t: at + f + 0.55 });
-        if (m.alternative) cues.push({ sfx: "click", t: at + f + 1.25 });
+        cues.push({ sfx: "swish", t: at + f + CRASH.pre }); // la poussée du zoom choc
+        cues.push({ sfx: "hit", t: at + f + CRASH.impact }); // l'impact, à l'image près
+        if (m.alternative) cues.push({ sfx: "click", t: at + f + CRASH.panel + 0.9 }); // le trajet conseillé se dessine
       }
     }
     parts.push({ index: i, kind, item, start: at, seconds: sec, frames: Math.round(sec * fps), clip, cues });
@@ -119,4 +159,4 @@ function planRecap(items, opts = {}) {
   return { parts, seconds: at, fps };
 }
 
-module.exports = { FPS, DESIGN_W, ENTER_SEC, EXIT_SEC, freezeSeconds, karaokeTimes, outSize, planClip, planRecap };
+module.exports = { FPS, DESIGN_W, ENTER_SEC, EXIT_SEC, RAMP, CRASH, PRIO_AT, PRIO_STAGGER, rateAt, freezeSeconds, karaokeTimes, outSize, planClip, planRecap };

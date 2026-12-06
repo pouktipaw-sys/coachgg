@@ -91,7 +91,9 @@ function audioFilters(part, inputIdx, hasAudio, label) {
         const tempos = [];
         while (r < 0.5) { tempos.push(0.5); r /= 0.5; }
         tempos.push(r);
-        chain += "," + tempos.map((x) => `atempo=${x.toFixed(4)}`).join(",") + ",lowpass=f=1100,volume=0.6";
+        // plus c'est lent, plus c'est feutré et bas (la rampe de vitesse s'entend aussi)
+        const k = Math.max(0, Math.min(1, (a.rate - 0.25) / 0.75));
+        chain += "," + tempos.map((x) => `atempo=${x.toFixed(4)}`).join(",") + `,lowpass=f=${Math.round(700 + 5300 * k * k)},volume=${(0.5 + 0.4 * k).toFixed(2)}`;
       }
       f.push(`${chain},apad,atrim=duration=${a.sec.toFixed(4)}[${o}]`);
     }
@@ -220,7 +222,7 @@ export async function render(spec, opts = {}) {
           src = `http://liamsi.local/f/${p.index}/${String(idx).padStart(6, "0")}.jpg`;
         }
         const t0 = performance.now();
-        await page.evaluate((st) => window.Liamsi.frame(st), { t: k / FPS, dur: p.frames / FPS, f, src, first: pi === 0, last: pi === plan.parts.length - 1 });
+        await page.evaluate((st) => window.Liamsi.frame(st), { t: k / FPS, dur: p.frames / FPS, f, src, first: pi === 0, last: pi === plan.parts.length - 1, next: plan.parts[pi + 1]?.kind || null });
         const t1 = performance.now();
         const shot = await capture();
         timing.frame += t1 - t0;
