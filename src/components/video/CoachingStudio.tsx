@@ -19,6 +19,9 @@ import { AnnotationOverlay, Shape } from "./AnnotationOverlay";
 import { AnnotationEditor, buildAnnotation, emptyDraft, requiredPoints, type Draft } from "./AnnotationEditor";
 import { KIND_ICON, KIND_TONE, MomentCard } from "./MomentCard";
 import { MomentForm } from "./MomentForm";
+import { HpDropChart, lensSide, MinimapLens } from "./MinimapLens";
+import { storyOf, type RefinedDecision } from "@/lib/analysis/momentStory";
+import { hpPoints, lensClock, lensWindow } from "@/lib/annotations/measureMarks";
 import type { AnnotationDTO, RecommendationDTO, RecordingDTO } from "./types";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -367,6 +370,20 @@ export function CoachingStudio({
     return { m, label: "Conséquence" };
   }, [timings, tMs, coachingOn, pausedAt]);
 
+  // Loupe minimap : mesures du moment (lecture précise) pendant la fin du ralenti et la pause.
+  const lens = useMemo(() => {
+    if (!coachingOn || !minimap) return null;
+    const m = pausedMoment ?? timings.find((x) => { const w = lensWindow(x.decisionMs); return tMs >= w.startMs && tMs <= w.endMs; });
+    if (!m) return null;
+    const story = storyOf(m);
+    if (!story.measures) return null;
+    const refined = (m.autoEvidence as { refined?: RefinedDecision } | null)?.refined;
+    const atMs = refined?.entryMs ?? m.decisionMs;
+    return { m, measures: story.measures, atMs, clock: lensClock(m.decisionMs, tMs, pausedMoment ? pauseElapsed : null) };
+  }, [coachingOn, minimap, pausedMoment, timings, tMs, pauseElapsed]);
+  const pausedStory = pausedMoment ? storyOf(pausedMoment) : null;
+  const pausedHp = pausedMoment ? hpPoints((pausedMoment.autoEvidence as { refined?: RefinedDecision } | null)?.refined) : null;
+
   const allManual = annotations.every((a) => a.provenance === "MANUAL") && moments.every((m) => m.provenance === "MANUAL");
   const gt = gameTimeMs(tMs, recording.gameStartOffsetMs);
 
@@ -434,6 +451,9 @@ export function CoachingStudio({
               draft={draftPreview}
             />
           )}
+          {showAnn && lens && minimap && (
+            <MinimapLens videoRef={videoRef} frame={frame} minimap={minimap} measures={lens.measures} clockMs={lens.clock} atLabel={formatMs(lens.atMs)} />
+          )}
           {phase && (
             <div className="pointer-events-none absolute left-3 top-3 flex max-w-[60%] items-center gap-2 truncate rounded-lg border border-white/10 bg-black/70 px-2.5 py-1 text-xs font-medium backdrop-blur-md" data-testid="coaching-phase">
               <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: KIND_TONE[phase.m.kind].dot, boxShadow: `0 0 8px ${KIND_TONE[phase.m.kind].dot}` }} />
@@ -442,9 +462,21 @@ export function CoachingStudio({
             </div>
           )}
           {pausedMoment && (
-            <div className="anim-rise absolute bottom-3 left-3 right-3 max-w-xl rounded-xl border border-accent/40 bg-black/75 p-3 text-sm shadow-[0_0_30px_-8px_rgb(146_46_255/0.8)] backdrop-blur-md md:right-auto">
+            <div
+              style={lens ? { maxWidth: Math.max(240, frame.x + frame.w - lensSide(frame) - 36) } : undefined}
+              className="anim-rise absolute bottom-3 left-3 right-3 max-w-xl rounded-xl border border-accent/40 bg-black/75 p-3 text-sm shadow-[0_0_30px_-8px_rgb(146_46_255/0.8)] backdrop-blur-md md:right-auto">
               <p className="eyebrow">⏸ Pause pédagogique · moment de décision</p>
               <p className="mt-1 font-display font-semibold leading-snug">{pausedMoment.advice || pausedMoment.title}</p>
+              {(() => {
+                const threat = pausedStory?.beats.find((b) => b.key === "threat");
+                return threat?.text ? (
+                  <p className="mt-1 text-xs leading-snug text-loss" data-testid="pause-threat">
+                    <span className="font-semibold uppercase tracking-wider">Le danger · </span>
+                    {threat.text.replace(/\u00a0/g, " ")}
+                  </p>
+                ) : null;
+              })()}
+              {pausedHp && <HpDropChart points={pausedHp} decisionMs={pausedMoment.decisionMs} />}
               <div className="mt-2 flex flex-wrap gap-2">
                 <button className="btn-ghost px-2.5 py-1 text-xs" onClick={(e) => { e.stopPropagation(); replay(pausedMoment); }}>↺ Revoir</button>
                 <button className="btn-primary px-2.5 py-1 text-xs" onClick={(e) => { e.stopPropagation(); continuePlayback(); }}>Continuer ▶</button>

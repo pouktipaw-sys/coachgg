@@ -87,7 +87,7 @@ describe.skipIf(!available)("analyse IA (faux client Claude)", () => {
 
     const rec = await prisma.recommendation.findFirstOrThrow({ where: { recordingId: id, title: "Mort en avançant seul sans vision" }, include: { annotations: true, observations: true } });
     expect(rec).toMatchObject({ status: "DRAFT", provenance: "AUTOMATIC", kind: "MISTAKE", category: "VISION", confidence: "MEDIUM", advice: "Avant d'avancer, regarde la minimap et pose une balise." });
-    expect(rec.analysisVersion).toBe("ia-1.0.0 (claude-opus-5-5)");
+    expect(rec.analysisVersion).toBe("ia-1.1.0 (claude-opus-5-5)");
     expect(rec.interpretation).toMatch(/Causes \(par ordre d'importance\) : Avancée seul sans vision ; Alliés trop loin/);
     expect(rec.interpretation).toMatch(/Incertitudes : Sorts de l'ennemi inconnus/);
     const ev = (rec.autoEvidence as { ai: { evidence: { source: string }[]; rejected: number } }).ai;

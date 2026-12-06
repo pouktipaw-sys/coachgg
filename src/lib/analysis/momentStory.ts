@@ -473,3 +473,42 @@ export function storyOf(m: { kind: string; decisionMs: number; endMs: number; ad
     evidence: m.autoEvidence,
   });
 }
+
+/**
+ * Mesures précises du moment, en phrases courtes, pour l'IA (elles font foi) :
+ * instant de la décision et sur quoi il repose, chute de vie, ennemis à portée avec distances, ennemis disparus,
+ * allié le plus proche, rapport de force. `fmt` formate un instant vidéo (ex. « 01:27 (jeu 14:02) »).
+ */
+export function measuredFacts(read: MomentRead | null, refined: RefinedDecision | null, deathMs: number, fmt: (ms: number) => string): string[] {
+  const out: string[] = [];
+  const plain = (n: number) => n.toLocaleString("fr-FR").replace(/[  ]/g, " ");
+  if (refined) {
+    const why =
+      refined.basis === "hp_drop"
+        ? "passage de ta vie sous 50 % (barre de vie lue à l'image)"
+        : refined.basis === "tracked_already_close"
+        ? `${refined.enemy ?? "un ennemi"} déjà à portée d'engagement depuis 10 s (minimap)`
+        : `${refined.enemy ?? "un ennemi"} entre à portée d'engagement${refined.fromFog ? " en sortant du brouillard" : ""} (minimap)`;
+    out.push(`Instant de la décision mesuré : ${fmt(refined.decisionMs)}, soit ${sec((deathMs - refined.decisionMs) / 1000)} s avant la mort — ${why}.`);
+  }
+  const h = refined?.hp;
+  if (h)
+    out.push(
+      `Barre de vie : ${Math.round(h.fromHp * 100)} % à ${fmt(h.fromMs)}, 0 à ${fmt(h.deathMs)} (${sec(h.dropSec)} s, ~${Math.round((h.fromHp * 100) / Math.max(0.5, h.dropSec))} % par seconde)${h.halfMs != null ? ` ; sous 50 % à ${fmt(h.halfMs)}` : ""}.`,
+    );
+  if (read) {
+    const near = read.enemies.filter((e) => e.units <= NEAR_UNITS);
+    out.push(
+      `Minimap à ${fmt(read.atMs)} (portée d'engagement ≈ ${plain(ENGAGE_UNITS)} unités) : ${read.count.allies} de ton côté (toi compris) contre ${read.count.enemies} ennemi(s) à portée.`,
+    );
+    for (const e of near.slice(0, 5))
+      out.push(
+        `- ${e.name ?? "Ennemi"} ${e.dir}, à ${plain(e.units)} unités${e.inRange ? " (à portée)" : ""}${e.fromFog ? `, sorti du brouillard il y a ${sec(e.visibleSec)} s` : ""}.`,
+      );
+    if (read.nearestAlly) out.push(`- Allié le plus proche : ${read.nearestAlly.name ?? "un allié"} à ${plain(read.nearestAlly.units)} unités${read.nearestAlly.units > 2500 ? " (trop loin pour aider)" : ""}.`);
+    const miss = read.missing.filter((m) => m.unseenSec != null).slice(0, 5);
+    if (miss.length) out.push(`- Ennemis non vus sur la minimap : ${miss.map((m) => `${m.name} (depuis ${sec(m.unseenSec!)} s)`).join(", ")}.`);
+    if (read.hp != null && !h) out.push(`- Vie lue à l'écran : ${Math.round(read.hp * 100)} %.`);
+  }
+  return out;
+}

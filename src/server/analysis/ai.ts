@@ -14,7 +14,7 @@ import { CATEGORIES } from "@/lib/annotations/schema";
 import { formatMs, gameTimeMs } from "@/lib/annotations/coaching";
 import type { Proposal } from "@/lib/analysis/rules";
 
-export const AI_VERSION = "ia-1.0.0";
+export const AI_VERSION = "ia-1.1.0";
 /** Morts analysées au maximum par vidéo (plafond de coût) — ANALYSIS_AI_MAX_MOMENTS, 8 par défaut. */
 export const aiMaxMoments = () => Math.max(1, Math.min(20, Number(process.env.ANALYSIS_AI_MAX_MOMENTS) || 8));
 const aiEffort = () => (["low", "medium", "high"].includes(process.env.ANALYSIS_AI_EFFORT ?? "") ? process.env.ANALYSIS_AI_EFFORT : "medium") as "low" | "medium" | "high";
@@ -102,6 +102,8 @@ Règles :
 - Si une minimap agrandie est fournie, sers-t'en pour compter les ennemis (icônes rouges) et alliés (bleues) proches, et dis-le dans les observations. Les faits mesurés (timeline Riot) fournis dans le texte font foi : ne les contredis pas.
 - « clicks » montre le geste à la souris : où le joueur aurait dû faire ses clics droits pour suivre l'alternative (ex. un clic loin derrière, vers la tourelle).
 - L'alternative et le conseil doivent être concrets et actionnables (se replacer, attendre la vague, utiliser la minimap, garder un sort de fuite…), en français, au tutoiement, phrases courtes.
+- Si des « mesures précises » sont fournies (instant de la décision, barre de vie, distances lues sur la minimap) : elles font foi. Appuie ton explication dessus, cite-les avec la source « mesures », et choisis comme decisionImage l'image marquée « instant de la décision mesuré ».
+- Explique comme un coach : ce que le joueur pouvait voir à cet instant, pourquoi c'était dangereux (avec les chiffres mesurés), ce qu'il fallait faire et la règle à retenir.
 - Si les images ne montrent pas clairement une partie (menu, chargement, image illisible) : readable = false et listes de dessin vides.`;
 
 export class AiAnalysisError extends Error {
@@ -125,18 +127,37 @@ function grabFrame(ffmpeg: string, video: string, ms: number, out: string, crop?
   });
 }
 
-/** Instants d'échantillonnage : de la fin du contexte jusqu'à juste avant l'écran grisé. */
-export function sampleTimes(contextStartMs: number, deathMs: number, n = FRAMES) {
-  const from = Math.max(0, Math.max(contextStartMs, deathMs - 8000));
+/**
+ * Instants d'échantillonnage : de la fin du contexte jusqu'à juste avant l'écran grisé.
+ * Avec `decisionMs` (décision mesurée), l'image la plus proche est placée exactement sur la décision,
+ * et la fenêtre s'élargit si besoin pour l'inclure avec au moins une image avant.
+ */
+export function sampleTimes(contextStartMs: number, deathMs: number, n = FRAMES, decisionMs?: number | null) {
+  const dec = decisionMs != null && decisionMs < deathMs - 300 ? decisionMs : null;
+  const from = Math.max(0, Math.max(contextStartMs, Math.min(deathMs - 8000, dec != null ? dec - 2000 : Infinity)));
   const to = Math.max(from, deathMs - 300);
-  return Array.from({ length: n }, (_, i) => Math.round(from + ((to - from) * i) / Math.max(1, n - 1)));
+  const times = Array.from({ length: n }, (_, i) => Math.round(from + ((to - from) * i) / Math.max(1, n - 1)));
+  if (dec != null && dec >= from) {
+    // Jamais la première ni la dernière image : on garde un avant et la fin du combat.
+    let k = 1;
+    for (let i = 1; i < n - 1; i++) if (Math.abs(times[i]! - dec) < Math.abs(times[k]! - dec)) k = i;
+    times[k] = Math.round(dec);
+  }
+  return times;
 }
 
 export async function reviewMoment(
-  args: { video: string; tmp: string; index: number; contextStartMs: number; deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimap?: Region | null; trackingFacts?: string[] },
+  args: {
+    video: string; tmp: string; index: number; contextStartMs: number; deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[];
+    minimap?: Region | null; trackingFacts?: string[];
+    /** Décision mesurée (barre de vie ou minimap) : une image y est placée, la minimap agrandie aussi. */
+    decisionMs?: number | null;
+    /** Mesures précises (momentStory.measuredFacts), données comme faisant foi. */
+    measuredFacts?: string[];
+  },
   client: AiClient = new Anthropic(),
 ) {
-  const times = sampleTimes(args.contextStartMs, args.deathMs);
+  const times = sampleTimes(args.contextStartMs, args.deathMs, FRAMES, args.decisionMs);
   const images: Buffer[] = [];
   const ffmpeg = process.env.FFMPEG_BIN || "ffmpeg";
   for (const [i, t] of times.entries()) {
@@ -147,7 +168,7 @@ export async function reviewMoment(
   // Minimap agrandie au moment de la décision : les icônes y sont lisibles (elles ne le sont pas à 768 px).
   let minimapImage: { data: Buffer; atMs: number } | null = null;
   if (args.minimap) {
-    const atMs = Math.max(0, args.deathMs - 2500);
+    const atMs = Math.max(0, args.decisionMs ?? args.deathMs - 2500);
     const f = path.join(args.tmp, `ai-${args.index}-minimap.jpg`);
     try {
       await grabFrame(ffmpeg, args.video, atMs, f, args.minimap);
@@ -185,7 +206,10 @@ export async function reviewMoment(
 export function momentContent(
   images: Buffer[],
   times: number[],
-  args: { deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimapImage?: { data: Buffer; atMs: number } | null; trackingFacts?: string[] },
+  args: {
+    deathMs: number; gameStartOffsetMs: number | null; ruleObservations: string[]; minimapImage?: { data: Buffer; atMs: number } | null; trackingFacts?: string[];
+    decisionMs?: number | null; measuredFacts?: string[];
+  },
 ) {
   const at = (ms: number) => {
     const g = gameTimeMs(ms, args.gameStartOffsetMs);
@@ -193,16 +217,18 @@ export function momentContent(
   };
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   images.forEach((img, i) => {
-    content.push({ type: "text", text: `Image ${i + 1} — ${at(times[i]!)}` });
+    const isDecision = args.decisionMs != null && Math.abs(times[i]! - args.decisionMs) < 60;
+    content.push({ type: "text", text: `Image ${i + 1} — ${at(times[i]!)}${isDecision ? " — instant de la décision mesuré" : ""}` });
     content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.toString("base64") } });
   });
   if (args.minimapImage) {
-    content.push({ type: "text", text: `Minimap agrandie — ${at(args.minimapImage.atMs)} (2,5 s avant la mort) : icônes rouges = ennemis, bleues = alliés.` });
+    const before = String(Math.round((args.deathMs - args.minimapImage.atMs) / 100) / 10).replace(".", ",");
+    content.push({ type: "text", text: `Minimap agrandie — ${at(args.minimapImage.atMs)} (${before} s avant la mort${args.decisionMs != null && Math.abs(args.minimapImage.atMs - args.decisionMs) < 60 ? ", instant de la décision" : ""}) : icônes rouges = ennemis, bleues = alliés.` });
     content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: args.minimapImage.data.toString("base64") } });
   }
   content.push({
     type: "text",
-    text: `Écran grisé (mort probable) détecté à ${at(args.deathMs)}.\nMesures automatiques : ${args.ruleObservations.join(" ")}${args.trackingFacts?.length ? `\nPositions lues sur la minimap, seconde par seconde avant la mort (suivi CoachGG, expérimental ; x, y = fraction de la carte, (0,0) en haut à gauche ; une icône peut manquer si elle est cachée) :\n${args.trackingFacts.join("\n")}` : ""}\nAnalyse ce qui a mené à la mort et propose le schéma et le conseil.`,
+    text: `Mort à ${at(args.deathMs)}.\nMesures automatiques : ${args.ruleObservations.join(" ")}${args.measuredFacts?.length ? `\nMesures précises CoachGG (font foi, source « mesures ») :\n${args.measuredFacts.join("\n")}` : ""}${args.trackingFacts?.length ? `\nPositions lues sur la minimap, seconde par seconde avant la mort (suivi CoachGG, expérimental ; x, y = fraction de la carte, (0,0) en haut à gauche ; une icône peut manquer si elle est cachée) :\n${args.trackingFacts.join("\n")}` : ""}\nAnalyse ce qui a mené à la mort et propose le schéma et le conseil.`,
   });
   return content;
 }
@@ -218,13 +244,13 @@ const cp = (p: { x: number; y: number }) => ({ x: clamp(p.x), y: clamp(p.y) });
  * • preuves citant une image inexistante rejetées ; • confiance « moyenne » seulement avec au moins
  *   2 preuves valides ; • causes et incertitudes limitées à 3 et 4.
  */
-export function guardReview(r: MomentReview, imageCount: number, hasMinimap: boolean) {
+export function guardReview(r: MomentReview, imageCount: number, hasMinimap: boolean, hasMeasures = false) {
   const valid: MomentReview["evidence"] = [];
   let rejected = 0;
   for (const e of r.evidence ?? []) {
     const src = e.source.toLowerCase().trim();
     const m = /^image\s*(\d+)$/.exec(src);
-    const ok = (m && Number(m[1]) >= 1 && Number(m[1]) <= imageCount) || (src === "minimap" && hasMinimap) || src === "faits";
+    const ok = (m && Number(m[1]) >= 1 && Number(m[1]) <= imageCount) || (src === "minimap" && hasMinimap) || src === "faits" || (src === "mesures" && hasMeasures);
     if (ok) valid.push({ claim: e.claim.slice(0, 300), source: src });
     else rejected++;
   }
@@ -239,12 +265,15 @@ export function guardReview(r: MomentReview, imageCount: number, hasMinimap: boo
   };
 }
 
-export function proposalFromReview(base: Proposal, r: MomentReview, times: number[], model: string, durationMs: number, opts: { hasMinimap?: boolean } = {}): Proposal | null {
+export function proposalFromReview(base: Proposal, r: MomentReview, times: number[], model: string, durationMs: number, opts: { hasMinimap?: boolean; hasMeasures?: boolean } = {}): Proposal | null {
   if (!r.readable) return null;
-  const g = guardReview(r, times.length, !!opts.hasMinimap);
+  const g = guardReview(r, times.length, !!opts.hasMinimap, !!opts.hasMeasures);
+  // Décision mesurée (barre de vie ou minimap) : elle fait foi, l'image choisie par l'IA ne la déplace pas.
+  const measured = !!(base.evidence as { refined?: unknown } | null)?.refined;
   const idx = Math.min(times.length, Math.max(1, r.decisionImage)) - 1;
-  const decisionMs = Math.max(base.recommendation.contextStartMs + 500, Math.min(times[idx]!, base.recommendation.endMs - 500));
-  const slowdownStartMs = Math.max(base.recommendation.contextStartMs, decisionMs - 2500);
+  const decisionMs = measured ? base.recommendation.decisionMs : Math.max(base.recommendation.contextStartMs + 500, Math.min(times[idx]!, base.recommendation.endMs - 500));
+  const slowdownStartMs = measured ? base.recommendation.slowdownStartMs : Math.max(base.recommendation.contextStartMs, decisionMs - 2500);
+  const keep = base.recommendation.observations.filter((o) => /^Mesuré /.test(o)).slice(0, 2);
   const win = (from: number, to: number) => ({ startMs: Math.max(0, from), endMs: Math.min(durationMs, Math.max(from + 500, to)) });
   const d = r.drawing;
   const annotations: Proposal["annotations"] = [];
@@ -266,7 +295,7 @@ export function proposalFromReview(base: Proposal, r: MomentReview, times: numbe
       title: r.title.slice(0, 110),
       slowdownStartMs,
       decisionMs,
-      observations: r.observations.slice(0, 5).map((o) => o.slice(0, 400)),
+      observations: [...keep, ...r.observations.slice(0, 5).map((o) => o.slice(0, 400))],
       interpretation: [
         r.interpretation.slice(0, 1200),
         g.causes.length ? `Causes (par ordre d'importance) : ${g.causes.join(" ; ")}.` : "",

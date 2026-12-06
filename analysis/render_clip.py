@@ -598,15 +598,44 @@ def explanation_panel(layer, m, fonts, w, h):
         y += heights[kind]
 
 
+# Éléments fixes d'une image à l'autre (bandeau, pied de page, barre de déroulé sans son curseur) :
+# dessinés une fois sur un calque transparent, puis simplement superposés (le texte coûte cher à chaque image).
+_SPRITES: dict = {}
+
+
+def _sprite(key, size, draw):
+    hit = _SPRITES.get(key)
+    if hit is None:
+        if len(_SPRITES) > 64:
+            _SPRITES.clear()
+        im = Image.new("RGBA", size, (0, 0, 0, 0))
+        draw(im)
+        box = im.getchannel("A").getbbox() or (0, 0, 1, 1)
+        hit = _SPRITES[key] = (im.crop(box), box[:2])  # rogné à sa zone utile : superposition bien moins chère
+    return hit
+
+
+def _stamp(layer, key, draw):
+    img, at = _sprite(key, layer.size, draw)
+    layer.alpha_composite(img, at)
+
+
 def phase_bar(layer, m, t, fonts, w, h):
     """Barre de déroulé du moment : contexte → ralenti → décision (losange) → conséquence, curseur à t."""
-    d = ImageDraw.Draw(layer)
     a, s, dc, e = m["contextStartMs"], m["slowdownStartMs"], m["decisionMs"], m["endMs"]
     if e <= a:
         return
     x0, x1, y = 18, int(w * 0.42), h - 22
     span = x1 - x0
     X = lambda ms: x0 + span * (min(max(ms, a), e) - a) / (e - a)  # noqa: E731
+    key = ("phase", a, s, dc, e, layer.size, w, h, fonts["small"].size)
+    _stamp(layer, key, lambda im: _phase_static(ImageDraw.Draw(im), a, s, dc, e, X, x0, x1, y, fonts))
+    d = ImageDraw.Draw(layer)
+    xc = X(t)
+    d.line([(xc, y - 12), (xc, y + 10)], fill=(255, 255, 255, 255), width=3)
+
+
+def _phase_static(d, a, s, dc, e, X, x0, x1, y, fonts):
     d.rounded_rectangle([x0 - 8, y - 26, x1 + 8, y + 12], radius=8, fill=(8, 8, 18, 200))
     for (p0, p1, col, name) in ((a, s, (139, 149, 168), "Contexte"), (s, dc, (196, 139, 255), "Ralenti"), (dc, e, (248, 113, 113), "Conséquence")):
         if p1 <= p0:
@@ -616,12 +645,14 @@ def phase_bar(layer, m, t, fonts, w, h):
             d.text((X(p0) + 2, y - 22), name, font=fonts["small"], fill=col + (255,))
     xd = X(dc)
     d.polygon([(xd, y - 9), (xd + 7, y), (xd, y + 9), (xd - 7, y)], fill=(251, 191, 36, 255), outline=(8, 8, 18, 255))
-    xc = X(t)
-    d.line([(xc, y - 12), (xc, y + 10)], fill=(255, 255, 255, 255), width=3)
 
 
 def banner(layer, text, f, color=(196, 139, 255)):
     """Bandeau du haut : pastille de phase colorée (CONTEXTE, RALENTI, PAUSE, CONSÉQUENCE) + titre du moment."""
+    _stamp(layer, ("banner", text, f.size, color, layer.size), lambda im: _banner(im, text, f, color))
+
+
+def _banner(layer, text, f, color):
     d = ImageDraw.Draw(layer)
     phase, _, title = text.partition(" — ")
     if not title:
@@ -642,6 +673,10 @@ def banner(layer, text, f, color=(196, 139, 255)):
 
 
 def footer(layer, text, f):
+    _stamp(layer, ("footer", text, f.size, layer.size), lambda im: _footer(im, text, f))
+
+
+def _footer(layer, text, f):
     d = ImageDraw.Draw(layer)
     w, h = layer.size
     bbox = d.textbbox((0, 0), text, font=f)
@@ -693,7 +728,8 @@ def render(spec: dict):
             e = freeze["elapsed"]
             if plan:
                 # Leçon : zoom puis poussée lente, projecteur sur le jeu (désaturé, assombri), schémas vifs par-dessus.
-                img = lesson.spotlight(lesson.camera_zoom(src, e), e / 0.5)
+                # (projecteur appliqué avant le zoom : même résultat, et calculé une seule fois une fois à pleine intensité)
+                img = lesson.camera_zoom(lesson.spotlight_cached(src, e / 0.5), e)
                 for b in plan:  # un déclic à chaque étape, un carillon sur la règle à retenir
                     if abs(e - b["t0"]) < 0.5 / FPS:
                         cues.append(("chime" if b["key"] == "rule" else "click", written / FPS))

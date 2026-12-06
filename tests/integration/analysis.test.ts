@@ -106,7 +106,7 @@ describe.skipIf(!available)("analyse vidéo assistée (Python/OpenCV réels)", (
     expect(c.x).toBeGreaterThan(0.55);
     expect(c.x).toBeLessThan(0.8);
     expect(c.y).toBeLessThan(0.3);
-  });
+  }, 120_000); // analyse puis montage du récap (pause pédagogique en 4 temps)
 
   it("les brouillons ne sont visibles que du propriétaire ; validation et rejet ; précision mesurée", async () => {
     const owner = await makeUser("Ana");
@@ -135,7 +135,7 @@ describe.skipIf(!available)("analyse vidéo assistée (Python/OpenCV réels)", (
 
     const prec = await automaticPrecision();
     expect(prec.find((p) => p.version === "auto-0.1.0")?.validated).toBe(1);
-  });
+  }, 120_000); // analyse puis montage du récap (pause pédagogique en 4 temps)
 
   it("un rejet masque la proposition et ses annotations, et reste comptabilisé", async () => {
     const u = await makeUser("Ana");

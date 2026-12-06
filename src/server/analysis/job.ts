@@ -23,7 +23,8 @@ import { TIMELINE_VERSION, absenceProposal, macroProposal, timelineProposal } fr
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import { alignOffset, checkOffset, findMatchForRecording, recordingTimeHints } from "@/lib/analysis/autoSync";
 import { ANNOTATION_SCHEMA_VERSION } from "@/lib/annotations/schema";
-import { buildStory, measureDeath, readMoment, selfReliable, type RefinedDecision } from "@/lib/analysis/momentStory";
+import { buildStory, measureDeath, measuredFacts, readMoment, selfReliable, type RefinedDecision } from "@/lib/analysis/momentStory";
+import { formatMs as fmtMs, gameTimeMs as gameMs } from "@/lib/annotations/coaching";
 import type { Proposal } from "@/lib/analysis/rules";
 
 /**
@@ -462,6 +463,17 @@ export async function analyzeRecording(job: AnalysisJob) {
             break;
           }
           try {
+            const ev = p.evidence as { deathVideoMs?: number; refined?: RefinedDecision };
+            const deathMs = ev.deathVideoMs ?? p.recommendation.decisionMs + 2000;
+            const refined = ev.refined ?? null;
+            // Lecture précise à l'instant mesuré (seulement si ta position sur la minimap est fiable).
+            const readAt = refined?.entryMs ?? p.recommendation.decisionMs;
+            const read = tk && selfReliable(tk.out, tk.roster, readAt - 4000, readAt + 500) ? readMoment(tk.out, tk.roster, readAt) : null;
+            const fmt = (ms: number) => {
+              const g = gameMs(ms, rec.gameStartOffsetMs);
+              return g != null && g >= 0 ? `${fmtMs(ms)} (jeu ${fmtMs(g)})` : fmtMs(ms);
+            };
+            const facts = measuredFacts(read, refined, deathMs, fmt);
             const r = await reviewMoment(
               {
                 video: storage().localPath(rec.playbackKey!),
@@ -473,16 +485,18 @@ export async function analyzeRecording(job: AnalysisJob) {
                 gameStartOffsetMs: rec.gameStartOffsetMs,
                 ruleObservations: p.recommendation.observations,
                 minimap,
+                decisionMs: refined ? p.recommendation.decisionMs : null,
+                measuredFacts: facts,
                 trackingFacts: tracked ? trackingBrief((tracked as { snaps: Snapshot[] }).snaps, ((p.evidence as { deathVideoMs?: number }).deathVideoMs ?? p.recommendation.decisionMs + 2000) / 1000) : undefined,
               },
               aiDeps.client(),
             );
             costMicros += r.costMicros;
-            const replaced = proposalFromReview(p, r.review, r.times, r.model, rec.durationMs!, { hasMinimap: !!minimap });
+            const replaced = proposalFromReview(p, r.review, r.times, r.model, rec.durationMs!, { hasMinimap: !!minimap, hasMeasures: facts.length > 0 });
             if (replaced) {
               if ((p.evidence as { type?: string }).type === "riot_death") {
                 // Les faits mesurés restent en tête ; le schéma minimap (positions réelles) est conservé.
-                replaced.recommendation.observations = [...p.recommendation.observations.slice(0, 4), ...replaced.recommendation.observations].slice(0, 9);
+                replaced.recommendation.observations = [...new Set([...p.recommendation.observations.slice(0, 4), ...replaced.recommendation.observations])].slice(0, 9);
                 replaced.annotations = [...p.annotations, ...replaced.annotations];
                 // Cause mesurée prioritaire : l'IA ne peut pas la contredire, elle l'explique avec les images.
                 if (p.recommendation.kind === "MISTAKE") {

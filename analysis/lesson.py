@@ -100,18 +100,32 @@ def spotlight(img: Image.Image, k: float) -> Image.Image:
     return ImageEnhance.Brightness(out).enhance(1 - 0.42 * k)
 
 
+_SPOT_CACHE: dict = {}
+
+
+def spotlight_cached(img: Image.Image, k: float) -> Image.Image:
+    """Projecteur mis en cache par image source : en pleine intensité (k ≥ 1), calculé une seule fois."""
+    if k < 1:
+        return spotlight(img, k)
+    key = id(img)
+    hit = _SPOT_CACHE.get(key)
+    if hit is None or hit[0] is not img:
+        _SPOT_CACHE.clear()
+        hit = _SPOT_CACHE[key] = (img, spotlight(img, 1.0))
+    return hit[1]
+
+
 def camera_zoom(img: Image.Image, e: float, focus=(0.5, 0.5)) -> Image.Image:
     """Coup de zoom (Kenzo) puis lente poussée continue (Ken Burns) vers le point d'intérêt (ton champion au centre)."""
     z = 1 + 0.07 * ease_out(e / 0.6) + 0.006 * max(0.0, e - 0.6)
     if z <= 1.001:
         return img
     w, h = img.size
-    zw, zh = int(w * z), int(h * z)
-    big = img.resize((zw, zh), Image.BILINEAR)
-    cx, cy = focus[0] * zw, focus[1] * zh
-    x0 = int(min(max(0, cx - w / 2), zw - w))
-    y0 = int(min(max(0, cy - h / 2), zh - h))
-    return big.crop((x0, y0, x0 + w, y0 + h))
+    # Seule la zone visible est agrandie (resize avec box) : même cadrage qu'agrandir puis rogner, ~z² fois moins de calcul.
+    vw, vh = w / z, h / z
+    x0 = min(max(0.0, focus[0] * w - vw / 2), w - vw)
+    y0 = min(max(0.0, focus[1] * h - vh / 2), h - vh)
+    return img.resize((w, h), Image.BILINEAR, box=(x0, y0, x0 + vw, y0 + vh))
 
 
 # ───────────────────────────── carte d'étapes ─────────────────────────────
@@ -158,10 +172,55 @@ def _stepper(d: ImageDraw.ImageDraw, plan, idx, x, y, w, s, k_beat):
         d.text((cx - width_of(lab.upper(), fl) / 2, y + r + 5 * s), lab.upper(), font=fl, fill=(col if i <= idx else (100, 104, 130)) + (255,))
 
 
+_CARD_CACHE: dict = {}
+
+
 def lesson_card(layer: Image.Image, moment: dict, plan: list[dict], e: float, s: float, chip_tone: dict):
     """Carte d'étapes à droite de l'image (entrée glissée, étape en cours en grand, mots révélés un à un)."""
     W, H = layer.size
     idx, be = active(plan, e)
+    card, pw, ph = _card_image(moment, plan, idx, be, W, s, chip_tone)
+    # Entrée de la carte (glisse depuis la droite) puis petit rebond à chaque changement d'étape.
+    k_card = back_out(e / 0.5)
+    x0 = W - pw - int(24 * s) + int((1 - k_card) * (pw * 0.6))
+    if idx >= 0 and be < 0.18:
+        x0 += int((1 - ease_out(be / 0.18)) * 10 * s)
+    y0 = int(70 * s)
+    if e < 0.5:
+        a = max(0.0, min(1.0, e / 0.3))
+        card = card.copy()
+        card.putalpha(card.getchannel("A").point(lambda v: int(v * a)))
+    layer.alpha_composite(card, (max(0, x0), y0))
+    return (x0, y0, x0 + pw, y0 + ph)
+
+
+def _card_image(moment: dict, plan: list[dict], idx: int, be: float, W: int, s: float, chip_tone: dict):
+    """Image de la carte, mise en cache : une fois les animations de l'étape terminées (sourcil, mots révélés),
+    seule la barre de progression bouge (redessinée à part) : la carte n'est plus redessinée à chaque image."""
+    beat0 = plan[max(0, idx)]
+    nwords = sum(len(split_words(ln)) for ln in [beat0["text"]])
+    k_beat = 0.0 if idx < 0 else min(1.0, be / max(0.1, beat0["t1"] - beat0["t0"]))
+    shown = be * REVEAL_WPS
+    # Clé sur le contenu (les dictionnaires sont reconstruits à chaque image).
+    content = (moment.get("title"), moment.get("origin"), moment.get("confidence"),
+               tuple((c.get("text"), c.get("tone")) for c in (moment.get("chips") or [])),
+               tuple((b["key"], b["text"], b["t0"], b["t1"]) for b in plan))
+    key = (content, idx, W, s,
+           1.0 if be >= 0.35 else round(be, 3),
+           "done" if shown >= nwords + 1 else round(shown, 3))
+    hit = _CARD_CACHE.get(key)
+    if not hit:
+        if len(_CARD_CACHE) > 400:
+            _CARD_CACHE.clear()
+        hit = _CARD_CACHE[key] = _draw_card(moment, plan, idx, be, W, s, chip_tone)
+    card, pw, ph, (sx, sy, sw) = hit
+    # La barre de progression avance à chaque image : dessinée sur une copie de la carte en cache.
+    card = card.copy()
+    _stepper(ImageDraw.Draw(card), plan, idx, sx, sy, sw, s, k_beat)
+    return card, pw, ph
+
+
+def _draw_card(moment: dict, plan: list[dict], idx: int, be: float, W: int, s: float, chip_tone: dict):
     pw = int(min(520 * s, W * 0.42))
     pad = int(18 * s)
     inner = pw - 2 * pad
@@ -209,8 +268,7 @@ def lesson_card(layer: Image.Image, moment: dict, plan: list[dict], e: float, s:
             x += tw + 6 * s
         y += int(28 * s)
     y += int(10 * s)
-    k_beat = 0.0 if idx < 0 else min(1.0, be / max(0.1, beat["t1"] - beat["t0"]))
-    _stepper(d, plan, idx, pad, y + int(12 * s), inner, s, k_beat)
+    stepper_at = (pad, y + int(12 * s), inner)
     y += step_h
     if idx >= 0:
         # Étape en cours : sourcil coloré, puis texte en grand, mots révélés un à un (fondu depuis le fond de la carte).
@@ -234,17 +292,7 @@ def lesson_card(layer: Image.Image, moment: dict, plan: list[dict], e: float, s:
     if ft:
         lines = wrap_lines(safe(ft), f_small, inner)
         d.text((pad, ph - foot_h - 2 * s), lines[0] + ("…" if len(lines) > 1 else ""), font=f_small, fill=MUTED + (255,))
-    # Entrée de la carte (glisse depuis la droite) puis petit rebond à chaque changement d'étape.
-    k_card = back_out(e / 0.5)
-    x0 = W - pw - int(24 * s) + int((1 - k_card) * (pw * 0.6))
-    if idx >= 0 and be < 0.18:
-        x0 += int((1 - ease_out(be / 0.18)) * 10 * s)
-    y0 = int(70 * s)
-    if e < 0.5:
-        a = max(0.0, min(1.0, e / 0.3))
-        card.putalpha(card.getchannel("A").point(lambda v: int(v * a)))
-    layer.alpha_composite(card, (max(0, x0), y0))
-    return (x0, y0, x0 + pw, y0 + ph)
+    return card, pw, ph, stepper_at
 
 
 # ───────────────────────────── temps forts ─────────────────────────────
