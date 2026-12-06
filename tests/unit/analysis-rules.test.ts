@@ -115,7 +115,7 @@ describe("bilan expert : erreurs récurrentes", () => {
   it("la priorité n°1 du bilan traite l'erreur la plus récurrente", () => {
     const rep = gameReportRules([m(["level"], "ENGAGEMENT"), m(["blind"], "VISION"), m(["blind"], "VISION"), m(["blind"], "VISION")]);
     expect(rep.patterns[0]).toBe("3 morts sans balise dans la moitié adverse");
-    expect(rep.priorities[0]!.title).toBe("Vision et minimap");
+    expect(rep.priorities[0]!.title).toBe("Vision et suivi du jungler");
     expect(rep.priorities[0]!.why).toMatch(/Erreur récurrente mesurée/);
     expect(rep.summary).toMatch(/Erreur qui revient le plus : 3 morts sans balise/);
   });

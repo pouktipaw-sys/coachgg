@@ -17,6 +17,9 @@ import { buildProposals, RULES_VERSION } from "@/lib/analysis/rules";
 import { autoClipsFrom } from "@/lib/analysis/autoClips";
 import { AI_MOMENT_RESERVE_MICROS, AI_VERSION, AiAnalysisError, aiBudgetMicros, aiMaxMoments, aiSpentThisMonthMicros, aiDeps, aiEnabled, aiModel, gameReportAi, gameReportRules, proposalFromReview, reviewMoment, type GameReport } from "./ai";
 import { requestRecap } from "../recap";
+import { knowledgeBlock, type PlayerContext } from "./gameKnowledge";
+import { gameTimeMs } from "@/lib/annotations/coaching";
+import type { Role } from "@/lib/coaching/bible";
 import { ensureTimelineFacts } from "../riot/import";
 import { absences, deathFacts, deathTrailPlayers, myDeaths, trails } from "@/lib/riot/timelineFacts";
 import { TIMELINE_VERSION, absenceProposal, macroProposal, timelineProposal } from "@/lib/analysis/timelineProposals";
@@ -411,6 +414,8 @@ export async function analyzeRecording(job: AnalysisJob) {
         const errors: string[] = [];
         const budget = aiBudgetMicros();
         const spentBefore = budget ? await aiSpentThisMonthMicros() : 0;
+        const knowledge = await playerKnowledge(rec.ownerId, rec.matchId);
+        let kb: Awaited<ReturnType<typeof momentKnowledge>> = null;
         for (const { p, i } of deaths) {
           // Plafond : on n'entame jamais un moment qui pourrait faire dépasser le budget du mois.
           if (budget && spentBefore + costMicros + AI_MOMENT_RESERVE_MICROS > budget) {
@@ -430,11 +435,12 @@ export async function analyzeRecording(job: AnalysisJob) {
                 ruleObservations: p.recommendation.observations,
                 minimap,
                 trackingFacts: tracked ? trackingBrief((tracked as { snaps: Snapshot[] }).snaps, ((p.evidence as { deathVideoMs?: number }).deathVideoMs ?? p.recommendation.decisionMs + 2000) / 1000) : undefined,
+                knowledge: (kb = await momentKnowledge(knowledge, p, rec.gameStartOffsetMs)),
               },
               aiDeps.client(),
             );
             costMicros += r.costMicros;
-            const replaced = proposalFromReview(p, r.review, r.times, r.model, rec.durationMs!, { hasMinimap: !!minimap, zooms: r.zooms, looks: r.looks });
+            const replaced = proposalFromReview(p, r.review, r.times, r.model, rec.durationMs!, { hasMinimap: !!minimap, zooms: r.zooms, looks: r.looks, specificity: r.specificity, fiches: kb?.fiches });
             if (replaced) {
               if ((p.evidence as { type?: string }).type === "riot_death") {
                 // Les faits mesurés restent en tête ; le schéma minimap (positions réelles) est conservé.
@@ -657,5 +663,57 @@ export async function analyzeRecording(job: AnalysisJob) {
     throw e;
   } finally {
     await rm(tmp, { recursive: true, force: true });
+  }
+}
+
+// ───────────────────────────── Savoir de jeu (bible + champions) ─────────────────────────────
+
+type KnowledgeBase = { player: PlayerContext; roster: string[] };
+
+/** Contexte du joueur pour l'IA : champion, rôle, rang (file solo de préférence) et adversaires de la partie. */
+async function playerKnowledge(ownerId: string, matchId: string | null): Promise<KnowledgeBase> {
+  const player: PlayerContext = { champion: null, role: null, tier: null, division: null };
+  let roster: string[] = [];
+  try {
+    if (matchId) {
+      const players = await prisma.matchParticipant.findMany({ where: { matchId }, select: { championName: true, role: true, teamSide: true, userId: true, puuid: true } });
+      const me = players.find((x) => x.userId === ownerId);
+      if (me) {
+        player.champion = me.championName;
+        player.role = (me.role as Role | null) ?? null;
+        roster = players.filter((x) => x.teamSide !== me.teamSide).map((x) => x.championName);
+      }
+    }
+    const ids = await prisma.gameIdentity.findMany({ where: { userId: ownerId }, select: { rank: true, isPrimary: true }, orderBy: { isPrimary: "desc" } });
+    for (const id of ids) {
+      const ranks = Array.isArray(id.rank) ? (id.rank as { queue?: string; tier?: string; division?: string }[]) : [];
+      const r = ranks.find((x) => x.queue === "RANKED_SOLO_5x5") ?? ranks[0];
+      if (r?.tier) {
+        player.tier = r.tier;
+        player.division = r.division ?? null;
+        break;
+      }
+    }
+  } catch {
+    /* contexte facultatif */
+  }
+  return { player, roster };
+}
+
+async function momentKnowledge(base: KnowledgeBase, p: { recommendation: { category: string; decisionMs: number }; evidence: unknown }, offset: number | null) {
+  try {
+    const ev = (p.evidence ?? {}) as { flags?: string[]; deathVideoMs?: number; facts?: { killer?: string | null; enemies?: string[] } };
+    const deathMs = ev.deathVideoMs ?? p.recommendation.decisionMs + 2000;
+    return await knowledgeBlock({
+      player: base.player,
+      gameMs: gameTimeMs(deathMs, offset),
+      flags: ev.flags,
+      category: p.recommendation.category,
+      killer: ev.facts?.killer ?? null,
+      enemies: Array.isArray(ev.facts?.enemies) ? ev.facts!.enemies : [],
+      roster: base.roster,
+    });
+  } catch {
+    return null;
   }
 }

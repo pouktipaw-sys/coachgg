@@ -62,6 +62,23 @@ python analysis/bench/demo_recap.py <banc> sortie.mp4 --liamsi [--vertical]   # 
 ```
 Vitesse mesurée (4 cœurs, 1080p) : environ 3 s de calcul par seconde de vidéo.
 
+## La science du jeu (`src/lib/coaching/`, `src/server/analysis/gameKnowledge.ts`)
+
+Objectif : plus aucun conseil « évident » (« regarde ta minimap », « joue plus safe »). Un conseil doit être propre à
+**cette** mort.
+
+| Brique | Rôle |
+|---|---|
+| **Bible de coaching** (`bible.ts`) | 23 fiches écrites par CoachGG (états de vague, suivi du jungler, absences, fenêtres de sorts et de Flash, paliers de niveau et d'objets, aggro des sbires, préparation des objectifs, voies latérales, vision, portée de menace, combats, rapport de force, poursuites, priorité de voie, jungle, support, coût d'une mort, gourmandise, ganks, distance d'échange, Téléportation). Chaque fiche : principe, signes visibles, correction, nuance haut niveau, et un exemple **✗ évident / ✓ précis**. Toute la bible est dans le prompt système (en cache : payée une fois par partie). |
+| **Fiches prioritaires** | Pour chaque mort, `selectFiches` désigne les 3-4 fiches à vérifier d'abord, selon les faits mesurés (timeline Riot : isolé, retard de niveau, sans balise, objectif perdu…), le rôle et la phase de jeu. |
+| **Champions** (`gameKnowledge.ts`) | Données officielles Riot (Data Dragon) du joueur, du tueur et des ennemis impliqués : sorts, temps de recharge, portées, conseils officiels « jouer contre ». Permet des conseils du type « son R a 130 s de recharge, il venait de l'utiliser ». |
+| **Rang** | Fer-Argent : une idée simple mais précise ; Or-Émeraude : vagues, timings, fenêtres ; Diamant+ : le détail qui fait la différence. |
+| **Détecteur** (`specificity.ts`) | Refuse un conseil sans au moins deux accroches précises (timing, chiffre, sort, vague, objectif, champion, lieu). Un conseil évident est **renvoyé une fois à l'IA** pour réécriture ; le résultat est noté (`evidence.ai.specific`, `sharpened`). |
+| **Bilan et règles sans IA** | Le bilan IA suit les mêmes exigences ; les exercices du bilan sans IA sont devenus des exercices concrets et mesurables. |
+
+Sources : principes de jeu rédigés par CoachGG et données publiques de Riot. Aucun contenu de guide payant ou de coach tiers
+n'est repris. Pour enrichir la bible, le mieux est de faire relire et compléter les fiches par un coach ou un joueur haut classé.
+
 ## Ce qui vient ensuite
 - **Détecter** : morts exactes via l'app desktop et la timeline Riot ; détection dans l'image indépendante de la couleur
   et de la durée (compte à rebours de réapparition, K/D/A, barre de sorts) pour les vidéos importées.
