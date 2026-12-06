@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -90,7 +91,9 @@ def hp_series(huds: list[np.ndarray]) -> tuple[list[float | None], dict]:
     Rien n'est renvoyé si aucune barre stable n'est trouvée (interface masquée, autre jeu, réglages exotiques)."""
     if not huds:
         return [], {"ok": False, "reason": "aucune image"}
-    masks = [green_mask(h) for h in huds]
+    # Le texte « 872 / 1202 » écrit sur la barre la coupe en morceaux : on referme les trous horizontaux (≤ 21 px).
+    close = np.ones((1, 21), np.uint8)
+    masks = [cv2.morphologyEx(green_mask(h).astype(np.uint8), cv2.MORPH_CLOSE, close).astype(bool) for h in huds]
     rows = np.zeros(huds[0].shape[0])
     for m in masks[:: max(1, len(masks) // 300)]:
         rows += thin_bar_rows(m)
@@ -123,6 +126,95 @@ def hp_series(huds: list[np.ndarray]) -> tuple[list[float | None], dict]:
         else:
             out.append(round(min(1.0, (r - left + 1) / (full + 1)), 3))
     return out, {"ok": True, "row": y, "left": left, "fullPx": round(full, 1), "stable": round(stable, 2)}
+
+
+# ─────────────────── vraies parties : bâtiments fixes, rectangle de caméra ───────────────────
+
+STATIC_CELL = 0.02      # cellule de 2 % de la minimap (~300 unités)
+STATIC_PRESENCE = 0.4   # détecté au même endroit sur plus de 40 % des images…
+STATIC_JITTER = 0.007   # …avec une position qui ne bouge pas (écart-type < 0,7 %) : tourelle, inhibiteur, icône fixe
+
+
+def static_spots(dets_per_frame: list[list]) -> list[tuple[float, float, float]]:
+    """Détections immobiles sur toute la vidéo (bâtiments, icônes de l'interface) : [(x, y, rayon)].
+    Un champion se déplace : il n'est jamais au même endroit sur plus de la moitié d'une vidéo."""
+    n = len(dets_per_frame)
+    if n < 20:
+        return []
+    cells: dict[tuple[int, int], list[tuple[float, float, int]]] = {}
+    for i, dets in enumerate(dets_per_frame):
+        for d in dets:
+            cells.setdefault((int(d[0] / STATIC_CELL), int(d[1] / STATIC_CELL)), []).append((d[0], d[1], i))
+    spots = []
+    for (cx, cy), pts in cells.items():
+        # Cellule + voisines : une icône qui tremble d'un pixel peut changer de cellule.
+        near = [p for dx in (-1, 0, 1) for dy in (-1, 0, 1) for p in cells.get((cx + dx, cy + dy), [])]
+        frames_hit = len({p[2] for p in near})
+        if frames_hit / n < STATIC_PRESENCE:
+            continue
+        xs, ys = np.array([p[0] for p in near]), np.array([p[1] for p in near])
+        if float(np.hypot(xs.std(), ys.std())) > STATIC_JITTER:
+            continue
+        x, y = float(np.median(xs)), float(np.median(ys))
+        if not any(abs(x - sx) < STATIC_CELL and abs(y - sy) < STATIC_CELL for sx, sy, _ in spots):
+            spots.append((x, y, 0.018))
+    return spots
+
+
+def drop_static(dets: list, spots) -> list:
+    return [d for d in dets if not any(math.hypot(d[0] - sx, d[1] - sy) <= r for sx, sy, r in spots)]
+
+
+def camera_box(minimap_bgr: np.ndarray):
+    """Rectangle blanc de la caméra sur la minimap (x, y, w, h normalisés) ou None.
+    Caméra verrouillée (réglage le plus courant) : ton champion est au centre de ce rectangle."""
+    h, w = minimap_bgr.shape[:2]
+    b, g, r = (minimap_bgr[..., k].astype(np.int16) for k in range(3))
+    white = ((np.minimum(np.minimum(b, g), r) > 185) & ((np.maximum(np.maximum(b, g), r) - np.minimum(np.minimum(b, g), r)) < 45)).astype(np.uint8)
+    rows, cols = white.sum(axis=1), white.sum(axis=0)
+    best = None
+    # Bords horizontaux : lignes avec un long trait blanc ; bords verticaux : idem en colonnes.
+    hy = [y for y in range(h) if rows[y] >= 0.07 * w]
+    vx = [x for x in range(w) if cols[x] >= 0.04 * h]
+    band = lambda m, i, axis: (m[max(0, i - 1):i + 2].max(axis=0) if axis == 0 else m[:, max(0, i - 1):i + 2].max(axis=1))  # noqa: E731
+    for y0 in hy:
+        for y1 in hy:
+            if not (0.07 * h <= y1 - y0 <= 0.35 * h):
+                continue
+            top, bot = band(white, y0, 0), band(white, y1, 0)
+            for x0 in vx:
+                for x1 in vx:
+                    if not (0.12 * w <= x1 - x0 <= 0.5 * w):
+                        continue
+                    lv = band(white, x0, 1)[y0:y1 + 1].mean()
+                    rv = band(white, x1, 1)[y0:y1 + 1].mean()
+                    tf, bf = top[x0:x1 + 1].mean(), bot[x0:x1 + 1].mean()
+                    score = lv + rv + tf + bf
+                    # Des icônes peuvent masquer une partie du cadre : 3 côtés nets suffisent.
+                    if sorted([lv, rv, tf, bf])[1] > 0.45 and score > 2.4 and (best is None or score > best[0]):
+                        best = (score, x0, y0, x1 - x0, y1 - y0)
+    if best is None:
+        return None
+    _, x0, y0, bw, bh = best
+    return (x0 / w, y0 / h, bw / w, bh / h)
+
+
+def self_from_camera(dets: list, box) -> tuple | None:
+    """Toi = l'icône la plus proche du centre du rectangle de caméra (à moins de 30 % de sa largeur).
+    Toutes équipes confondues : sur de vraies parties, le modèle prend souvent une icône rose ou rouge (Ahri…)
+    pour un ennemi ; la caméra, elle, ne se trompe pas de champion quand elle est verrouillée."""
+    if not box:
+        return None
+    cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+    cands = [d for d in dets if math.hypot(d[0] - cx, d[1] - cy) <= box[2] * 0.3]
+    return min(cands, key=lambda d: (d[2] == "enemy", math.hypot(d[0] - cx, d[1] - cy))) if cands else None
+
+
+def camera_locked(picks: list, boxes: list) -> bool:
+    """Caméra verrouillée sur toi ? Oui si, quand ton icône est vue près du rectangle, elle en est presque au centre
+    (médiane < 15 % de la largeur) sur au moins 20 % des images."""
+    d = [math.hypot(p[0] - (b[0] + b[2] / 2), p[1] - (b[1] + b[3] / 2)) / b[2] for p, b in zip(picks, boxes) if p is not None and b]
+    return len(d) >= 0.2 * max(1, len(boxes)) and float(np.median(d)) < 0.15
 
 
 # ───────────────────────────── décodage ─────────────────────────────
@@ -189,42 +281,66 @@ def main() -> int:
 
     progress(1)
     expected = max(1, int(a.duration_ms / 1000 * a.fps))
-    warm: list[tuple[float, np.ndarray, list]] = []
-    tracker: Tracker | None = None
-    teams: dict[str, list] = {"self": [], "ally": [], "enemy": []}
+    # Passe 1 : détections brutes, rectangle de caméra, interface. Sur une vraie partie, le modèle voit aussi les
+    # bâtiments et des icônes fixes : on les repère sur toute la vidéo avant de construire les trajets.
+    raw: list[list] = []
+    boxes: list = []
     huds: list[np.ndarray] = []
     times: list[float] = []
-    n_det = 0
     for i, (mimg, himg) in enumerate(frames(a.video, a.width, a.height, mm, a.fps, not a.no_hud, a.threads, a.ffmpeg)):
-        t = i / a.fps
-        times.append(t)
+        times.append(i / a.fps)
         if himg is not None:
             huds.append(himg)
-        dets = det(mimg)
-        n_det += len(dets)
-        for (x, y, team, s) in dets:
-            teams[team].append([round(t, 2), round(x, 4), round(y, 4), round(s, 2)])
-        if roster:
+        raw.append(det(mimg))
+        boxes.append(camera_box(mimg))
+        if i % 20 == 0:
+            progress(2 + (47 if roster else 93) * i / expected)
+    n_det = sum(len(d) for d in raw)
+    spots = static_spots(raw)
+    clean = [drop_static(d, spots) for d in raw]
+    cam_self = 0
+    filled = 0
+    picks = [self_from_camera(d, b) for d, b in zip(clean, boxes)]
+    locked = camera_locked(picks, boxes)
+    teams: dict[str, list] = {"self": [], "ally": [], "enemy": []}
+    for t, dets, box, me in zip(times, clean, boxes, picks):
+        if me is not None:
+            cam_self += 1
+        elif any(d[2] == "self" for d in dets):
+            me = max((d for d in dets if d[2] == "self"), key=lambda d: d[3])
+        for d in dets:
+            team = "self" if d is me else ("ally" if d[2] == "self" else d[2])
+            teams[team].append([round(t, 2), round(d[0], 4), round(d[1], 4), round(d[3], 2)])
+        if me is None and locked and box:
+            # Icône masquée (texte, autre icône) mais caméra verrouillée : tu es au centre du rectangle.
+            teams["self"].append([round(t, 2), round(box[0] + box[2] / 2, 4), round(box[1] + box[3] / 2, 4), 0.3])
+            filled += 1
+    teams["self"].sort(key=lambda p: p[0])
+    tracker: Tracker | None = None
+    if roster:
+        # Passe 2 (avec la composition) : noms des champions par ressemblance d'icône, sans les détections fixes.
+        from minimap_track import template  # noqa: E402
+        tpls = {r["key"]: template(r["icon"]) for r in roster}
+        warm: list[tuple[float, np.ndarray, list]] = []
+        for i, (mimg, _) in enumerate(frames(a.video, a.width, a.height, mm, a.fps, False, a.threads, a.ffmpeg)):
+            if i >= len(clean):
+                break
+            t, dets = times[i], clean[i]
             if tracker is None:
                 warm.append((t, mimg, dets))
                 if len(warm) >= 40 or sum(len(w[2]) for w in warm) >= 120:
-                    from minimap_track import template  # noqa: E402
-                    tpls = {r["key"]: template(r["icon"]) for r in roster}
-                    d = estimate_icon_size([w[1] for w in warm], [w[2] for w in warm], tpls)
-                    tracker = Tracker(roster, d)
+                    tracker = Tracker(roster, estimate_icon_size([w[1] for w in warm], [w[2] for w in warm], tpls))
                     for (wt, wimg, wd) in warm:
                         tracker.update(wt, wimg, wd)
                     warm = []
             else:
                 tracker.update(t, mimg, dets)
-        if i % 20 == 0:
-            progress(2 + 93 * i / expected)
-    if roster and tracker is None and warm:
-        from minimap_track import template  # noqa: E402
-        tpls = {r["key"]: template(r["icon"]) for r in roster}
-        tracker = Tracker(roster, estimate_icon_size([w[1] for w in warm], [w[2] for w in warm], tpls))
-        for (wt, wimg, wd) in warm:
-            tracker.update(wt, wimg, wd)
+            if i % 20 == 0:
+                progress(50 + 45 * i / expected)
+        if tracker is None and warm:
+            tracker = Tracker(roster, estimate_icon_size([w[1] for w in warm], [w[2] for w in warm], tpls))
+            for (wt, wimg, wd) in warm:
+                tracker.update(wt, wimg, wd)
 
     hp, hp_info = hp_series(huds) if huds else ([], {"ok": False, "reason": "lecture de l'interface désactivée"})
     if tracker:
@@ -241,6 +357,11 @@ def main() -> int:
         "stats": {
             "detections": n_det,
             "perFrame": round(n_det / max(1, len(times)), 2),
+            "staticSpots": len(spots),
+            "staticDropped": n_det - sum(len(d) for d in clean),
+            "cameraSelf": round(cam_self / max(1, len(times)), 3),
+            "cameraLocked": locked,
+            "selfFromCamera": round(filled / max(1, len(times)), 3),
             "roster": len(roster),
             "coverage": {k: round(len(v) / max(1, len(times)), 3) for k, v in tracks.items()},
             "hud": hp_info,
