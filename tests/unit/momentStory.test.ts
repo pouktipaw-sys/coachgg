@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { trackOutputSchema, type RosterEntry, type TrackOutput } from "@/lib/analysis/tracking";
-import { buildStory, ENGAGE_R, readMoment, refineDecision, storyOf } from "@/lib/analysis/momentStory";
+import { buildStory, ENGAGE_R, hpDrop, measureDeath, readMoment, refineDecision, refineFromHp, selfReliable, storyOf } from "@/lib/analysis/momentStory";
 
 const roster: RosterEntry[] = [
   { champion: "Ahri", team: "ally", self: true },
@@ -129,5 +129,43 @@ describe("décision recalée dans le moment", () => {
     expect(p.recommendation.observations[0]).toMatch(/^Mesuré sur la minimap : Zed entre à portée d'engagement \(1.100 unités\) en sortant du brouillard 2,5 s avant la mort/);
     expect(p.recommendation.observations).toHaveLength(2);
     expect((p.evidence as { refined?: unknown }).refined).toEqual(ref);
+  });
+});
+
+/** Même partie, mais la vie fond de 1 à 0 entre 20 et 30 s, et la position de « toi » peut sauter. */
+function hpGame(jumpy = false): TrackOutput {
+  const g = game();
+  const hp = g.hp!.map(([t]) => [t, t < 20 ? 1 : t >= 30 ? 0 : Math.max(0, 1 - (t - 20) / 10)] as [number, number]);
+  const ahri = jumpy ? g.tracks.Ahri!.map((p, i) => [p[0]!, i % 4 < 2 ? 0.2 : 0.8, p[2]!, p[3]!, p[4]!]) : g.tracks.Ahri!;
+  return trackOutputSchema.parse({ ...g, hp, tracks: { ...g.tracks, Ahri: ahri } });
+}
+
+describe("recalage par la vie et fiabilité de la position", () => {
+  it("lit la chute de vie jusqu'à la mort", () => {
+    const h = hpDrop(hpGame(), 30_500)!;
+    expect(h.deathMs).toBe(30_000);
+    expect(h.fromHp).toBe(1);
+    expect(h.fromMs).toBeLessThanOrEqual(20_250);
+    expect(h.halfMs).toBe(25_250); // premier instant strictement sous 50 %
+    expect(refineFromHp(h)!.decisionMs).toBe(25_250);
+    expect(refineFromHp(h)!.basis).toBe("hp_drop");
+  });
+
+  it("ne trouve aucune chute sans mort visible dans la barre de vie", () => {
+    expect(hpDrop(game(), 26_000)).toBeNull();
+  });
+
+  it("juge la position de « toi » fiable quand elle est stable, pas quand elle saute", () => {
+    expect(selfReliable(hpGame(), roster, 16_000, 26_000)).toBe(true);
+    expect(selfReliable(hpGame(true), roster, 16_000, 26_000)).toBe(false);
+  });
+
+  it("préfère la minimap quand elle est fiable, sinon la vie", () => {
+    const ok = measureDeath(hpGame(), roster, 30_500);
+    expect(ok.deathMs).toBe(30_000);
+    expect(ok.refined?.basis).not.toBe("hp_drop");
+    const bad = measureDeath(hpGame(true), roster, 30_500);
+    expect(bad.refined?.basis).toBe("hp_drop");
+    expect(bad.refined?.decisionMs).toBe(25_250);
   });
 });

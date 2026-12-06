@@ -170,7 +170,10 @@ def camera_box(minimap_bgr: np.ndarray):
     Caméra verrouillée (réglage le plus courant) : ton champion est au centre de ce rectangle."""
     h, w = minimap_bgr.shape[:2]
     b, g, r = (minimap_bgr[..., k].astype(np.int16) for k in range(3))
-    white = ((np.minimum(np.minimum(b, g), r) > 185) & ((np.maximum(np.maximum(b, g), r) - np.minimum(np.minimum(b, g), r)) < 45)).astype(np.uint8)
+    lo = np.minimum(np.minimum(b, g), r)
+    # Seuil adaptatif : sur une vidéo floue ou très compressée, le cadre blanc ressort gris clair (~140).
+    thr = float(np.clip(np.percentile(lo, 99.6) - 20, 125, 185))
+    white = ((lo > thr) & ((np.maximum(np.maximum(b, g), r) - lo) < 50)).astype(np.uint8)
     rows, cols = white.sum(axis=1), white.sum(axis=0)
     best = None
     # Bords horizontaux : lignes avec un long trait blanc ; bords verticaux : idem en colonnes.

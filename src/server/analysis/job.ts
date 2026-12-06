@@ -23,7 +23,7 @@ import { TIMELINE_VERSION, absenceProposal, macroProposal, timelineProposal } fr
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import { alignOffset, checkOffset, findMatchForRecording, recordingTimeHints } from "@/lib/analysis/autoSync";
 import { ANNOTATION_SCHEMA_VERSION } from "@/lib/annotations/schema";
-import { buildStory, readMoment, refineDecision, type RefinedDecision } from "@/lib/analysis/momentStory";
+import { buildStory, measureDeath, readMoment, selfReliable, type RefinedDecision } from "@/lib/analysis/momentStory";
 import type { Proposal } from "@/lib/analysis/rules";
 
 /**
@@ -39,11 +39,16 @@ export function applyRefinedDecision(p: Proposal, ref: RefinedDecision | null, d
   for (const a of p.annotations) if (a.type === "arrow" && a.style === "alternative" && a.startMs === old) a.startMs = r.decisionMs;
   const before = Math.round((deathMs - ref.entryMs) / 100) / 10;
   const who = ref.enemy ?? "Un ennemi";
+  const hpFact = ref.hp
+    ? `Mesuré sur ta barre de vie : ${Math.round(ref.hp.fromHp * 100)} % → 0 en ${String(ref.hp.dropSec).replace(".", ",")} s${ref.hp.halfMs != null ? `, sous 50 % ${String(Math.round((ref.hp.deathMs - ref.hp.halfMs) / 100) / 10).replace(".", ",")} s avant la mort` : ""}.`
+    : null;
   const fact =
-    ref.basis === "tracked_already_close"
+    ref.basis === "hp_drop"
+      ? `${hpFact} C'était le dernier moment pour partir (lecture de l'interface, expérimental).`
+      : ref.basis === "tracked_already_close"
       ? `Mesuré sur la minimap : ${who} était déjà à portée d'engagement (${ref.units.toLocaleString("fr-FR")} unités) 10 s avant la mort — la position était perdue depuis longtemps.`
       : `Mesuré sur la minimap : ${who} entre à portée d'engagement (${ref.units.toLocaleString("fr-FR")} unités)${ref.fromFog ? " en sortant du brouillard" : ""} ${String(before).replace(".", ",")} s avant la mort — c'était le dernier moment pour reculer.`;
-  r.observations = [fact, ...r.observations.filter((o) => !/dernier moment pour reculer|déjà à moins de 1 400 unités/.test(o))].slice(0, 12);
+  r.observations = [fact, ...(hpFact && ref.basis !== "hp_drop" ? [hpFact] : []), ...r.observations.filter((o) => !/dernier moment pour reculer|déjà à moins de 1 400 unités/.test(o))].slice(0, 12);
   p.evidence = { ...(p.evidence as object), refined: ref };
   return ref;
 }
@@ -331,7 +336,11 @@ export async function analyzeRecording(job: AnalysisJob) {
         const trailList = minimap ? (real.some((t) => t.style === "actual") ? real : trails(ct, who, d.t - Math.min(15_000, contextSec * 1000), d.t, rec.gameStartOffsetMs!)) : [];
         const p = timelineProposal(facts, { deathVideoMs, durationMs: rec.durationMs!, contextSec, minimap: !!minimap, trails: trailList });
         if (!p) continue;
-        if (tracked) applyRefinedDecision(p, refineDecision(tracked.out, tracked.roster, deathVideoMs), deathVideoMs);
+        if (tracked) {
+          // La timeline donne la mort à la seconde près ; la vie lue à l'écran affine l'instant (à 0,25 s).
+          const m = measureDeath(tracked.out, tracked.roster, deathVideoMs);
+          applyRefinedDecision(p, m.refined, Math.abs(m.deathMs - deathVideoMs) <= 2000 ? m.deathMs : deathVideoMs);
+        }
         if (tracked?.side) {
           const seen = deathVision(tracked.snaps, deathVideoMs / 1000, tracked.side);
           if (seen.length) p.recommendation.observations = [...p.recommendation.observations, ...seen].slice(0, 12);
@@ -427,8 +436,9 @@ export async function analyzeRecording(job: AnalysisJob) {
     if (tk)
       for (const p of proposals)
         if ((p.evidence as { type?: string }).type === "grey_screen") {
-          const deathMs = p.recommendation.decisionMs + 2000;
-          if (applyRefinedDecision(p, refineDecision(tk.out, tk.roster, deathMs), deathMs)) (p.evidence as { deathVideoMs?: number }).deathVideoMs = deathMs;
+          // L'écran grisé arrive avec un léger retard : la vie à 0 donne l'instant exact de la mort.
+          const m = measureDeath(tk.out, tk.roster, p.recommendation.decisionMs + 2000);
+          if (applyRefinedDecision(p, m.refined, m.deathMs)) (p.evidence as { deathVideoMs?: number }).deathVideoMs = m.deathMs;
         }
 
     // 8 b. Analyse par IA (Claude) des morts probables : observations, alternative, conseil et schéma.
@@ -519,7 +529,8 @@ export async function analyzeRecording(job: AnalysisJob) {
         const r = p.recommendation;
         const eventMs = ev.deathVideoMs ?? ev.eventVideoMs ?? (ev.type === "grey_screen" ? r.decisionMs + 2000 : null);
         const readAt = ev.refined?.entryMs ?? (ev.type === "tracked_risk" ? ev.eventVideoMs : null) ?? r.decisionMs;
-        const read = tk ? readMoment(tk.out, tk.roster, readAt) : null;
+        // Mesures minimap seulement si ta position est fiable autour de l'instant lu (sinon : rien plutôt que faux).
+        const read = tk && selfReliable(tk.out, tk.roster, readAt - 4000, readAt + 500) ? readMoment(tk.out, tk.roster, readAt) : null;
         p.evidence = {
           ...ev,
           story: buildStory({ kind: r.kind, observations: r.observations, interpretation: r.interpretation, alternative: r.alternatives[0] ?? null, advice: r.advice, decisionMs: r.decisionMs, eventMs, evidence: ev, read, refined: ev.refined }),

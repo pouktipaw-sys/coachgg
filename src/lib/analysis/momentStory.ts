@@ -145,7 +145,84 @@ export function readMoment(tr: TrackOutput, roster: RosterEntry[], atMs: number)
   };
 }
 
-export type RefinedDecision = { decisionMs: number; basis: "tracked_entry" | "tracked_already_close"; enemy: string | null; units: number; fromFog: boolean; entryMs: number };
+export type RefinedDecision = {
+  decisionMs: number;
+  basis: "tracked_entry" | "tracked_already_close" | "hp_drop";
+  enemy: string | null;
+  units: number;
+  fromFog: boolean;
+  entryMs: number;
+  /** Chute de vie fatale lue sur l'interface (basis « hp_drop », et en complément des autres). */
+  hp?: HpDrop | null;
+};
+
+/**
+ * Ta position est-elle fiable entre deux instants ? Vue sur au moins 60 % des images, sans téléportation (une seule tolérée au-delà de 6 s)
+ * (saut de plus de 12 % de la carte en moins d'une seconde : impossible même avec Flash, signe d'une icône confondue).
+ * Sur une vidéo floue ou une minimap masquée, mieux vaut ne rien dire que dessiner une position fausse.
+ */
+export function selfReliable(tr: TrackOutput, roster: RosterEntry[], fromMs: number, toMs: number): boolean {
+  const step = 1 / tr.fps;
+  let n = 0;
+  let seen = 0;
+  let jumps = 0;
+  let prev: { t: number; me: P } | null = null;
+  for (let t = fromMs / 1000; t <= toMs / 1000 + 1e-6; t += step) {
+    n++;
+    const r = readMoment(tr, roster, t * 1000);
+    if (!r) continue;
+    seen++;
+    if (prev && t - prev.t <= 1 && Math.hypot(r.me.x - prev.me.x, r.me.y - prev.me.y) > 0.12) jumps++;
+    prev = { t, me: r.me };
+  }
+  return n > 0 && seen / n >= 0.6 && jumps <= (toMs - fromMs > 6000 ? 1 : 0);
+}
+
+export type HpDrop = { deathMs: number; fromHp: number; fromMs: number; halfMs: number | null; dropSec: number };
+
+/**
+ * Chute de vie fatale lue sur la barre de l'interface, autour d'une mort estimée (écran grisé, timeline) :
+ * instant exact de la mort (vie à 0), vie au début de la chute, passage sous 50 %. Ne dépend pas de la minimap :
+ * fonctionne quand le suivi est mauvais (vidéo floue, minimap masquée par une incrustation, caméra libre).
+ * null si la vie n'est pas lue ou si aucune vraie chute (≥ 35 points) ne précède un passage à 0.
+ */
+export function hpDrop(tr: TrackOutput, approxDeathMs: number): HpDrop | null {
+  const hp = tr.hp ?? [];
+  if (hp.length < 8) return null;
+  const a = approxDeathMs / 1000;
+  const zero = hp.findIndex(([t, v], i) => t >= a - 4 && t <= a + 1.5 && v <= 0.02 && hp.slice(Math.max(0, i - 4 * tr.fps * 3), i).some(([, w]) => w >= 0.15));
+  if (zero < 0) return null;
+  const deathT = hp[zero]![0];
+  // On remonte la chute : tant que la vie était plus haute en arrivant (au bruit près), jusqu'à 15 s.
+  let best = zero;
+  for (let i = zero - 1; i >= 0 && deathT - hp[i]![0] <= 15; i--) {
+    if (hp[i]![1] > hp[best]![1]) best = i;
+    if (hp[i]![1] < hp[best]![1] - 0.08) break; // plus bas avant : c'était avant le combat (régénération)
+  }
+  const fromHp = hp[best]![1];
+  if (fromHp < 0.35) return null;
+  const half = fromHp >= 0.6 ? hp.slice(best, zero).find(([, v]) => v < 0.5) : undefined;
+  return { deathMs: Math.round(deathT * 1000), fromHp: Math.round(fromHp * 100) / 100, fromMs: Math.round(hp[best]![0] * 1000), halfMs: half ? Math.round(half[0] * 1000) : null, dropSec: Math.round((deathT - hp[best]![0]) * 10) / 10 };
+}
+
+/** Décision recalée sur la chute de vie : passage sous 50 % (ou début de la chute), bornée à [mort − 8 s ; mort − 1,2 s]. */
+export function refineFromHp(h: HpDrop | null): RefinedDecision | null {
+  if (!h) return null;
+  const at = h.halfMs ?? h.fromMs;
+  const decisionMs = Math.round(Math.min(h.deathMs - 1200, Math.max(h.deathMs - 8000, at)));
+  return { decisionMs, basis: "hp_drop", enemy: null, units: 0, fromFog: false, entryMs: decisionMs, hp: h };
+}
+
+/**
+ * Meilleure mesure disponible pour une mort : instant exact par la vie (si lue), puis décision par l'entrée d'un
+ * ennemi à portée sur la minimap, à défaut par la chute de vie. Renvoie aussi l'instant de mort corrigé.
+ */
+export function measureDeath(tr: TrackOutput, roster: RosterEntry[], approxDeathMs: number): { deathMs: number; refined: RefinedDecision | null } {
+  const h = hpDrop(tr, approxDeathMs);
+  const deathMs = h?.deathMs ?? approxDeathMs;
+  const tracked = refineDecision(tr, roster, deathMs);
+  return { deathMs, refined: tracked ? { ...tracked, hp: h } : refineFromHp(h) };
+}
 
 /**
  * « Dernier moment pour reculer », mesuré sur le suivi : début de la dernière séquence où au moins un ennemi
@@ -155,6 +232,7 @@ export type RefinedDecision = { decisionMs: number; basis: "tracked_entry" | "tr
  */
 export function refineDecision(tr: TrackOutput, roster: RosterEntry[], deathMs: number): RefinedDecision | null {
   const death = deathMs / 1000;
+  if (!selfReliable(tr, roster, Math.max(0, deathMs - 10_000), deathMs - 250)) return null;
   const step = 1 / tr.fps;
   const from = Math.max(0, death - 10);
   const samples: { t: number; hit: { name: string | null; d: number; fromFog: boolean } | null; seen: boolean }[] = [];
@@ -277,9 +355,14 @@ function seeText(read: MomentRead | null | undefined, refined: RefinedDecision |
     return cut(parts.slice(0, 2).join(" "), 210);
   }
   if (refined?.enemy) return `${refined.enemy} arrive à portée${refined.fromFog ? " en sortant du brouillard" : ""} : c'est le signal pour reculer.`;
+  const h = refined?.hp;
+  if (h && h.halfMs != null)
+    return `Regarde ta barre de vie : ${Math.round(h.fromHp * 100)} % au début du combat, sous la moitié ${sec((h.halfMs - h.fromMs) / 1000)} s plus tard. Le combat tourne mal.`;
   const o = obs.map(clean).find((x) => x && !/^écart d'or|^tué/i.test(x)) ?? obs.map(clean)[0];
   return o ? cut(sentence(o)) : "Revois les secondes avant : où étaient les ennemis, et lesquels ne voyais-tu pas ?";
 }
+
+const GENERIC_THREAT = "La position était exposée : un ennemi pouvait engager sans que tu puisses être aidé.";
 
 function threatText(read: MomentRead | null | undefined, facts: TimelineFacts | undefined, ev: { danger?: { enemiesNear: number; alliesNear: number; missing: number; hp: number | null } } | undefined, interp: string | null | undefined, obs: string[]): string {
   if (read && (read.count.enemies > 0 || read.nearestAlly)) {
@@ -312,7 +395,7 @@ function threatText(read: MomentRead | null | undefined, facts: TimelineFacts | 
   }
   if (interp) return cut(firstSentence(interp));
   const o = obs.map(clean)[1];
-  return o ? cut(sentence(o)) : "La position était exposée : un ennemi pouvait engager sans que tu puisses être aidé.";
+  return o ? cut(sentence(o)) : GENERIC_THREAT;
 }
 
 function consequenceText(kind: string, facts: TimelineFacts | undefined, ev: { type?: string; danger?: unknown; absence?: { kind: string } } | undefined): string | null {
@@ -335,9 +418,16 @@ export function buildStory(m: StoryInput): Story {
   const fix = m.alternative
     ? cut(`${sentence(m.alternative.label).replace(/\.$/, "")}${m.alternative.conditions ? ` — ${m.alternative.conditions.replace(/^si /, "si ")}` : ""}.`, 200)
     : "Pas d'alternative évidente : note l'information qui te manquait et revois la scène.";
+  const h = m.refined?.hp;
+  const hpLine = h
+    ? `Ta vie fond : ${Math.round(h.fromHp * 100)} % → 0 en ${sec(h.dropSec)} s (~${Math.round((h.fromHp * 100) / Math.max(0.5, h.dropSec))} % par seconde)${h.halfMs != null ? ` ; sous 50 %, il te restait ${sec((h.deathMs - h.halfMs) / 1000)} s` : ""}.`
+    : null;
+  const rawThreat = threatText(read, ev.facts, ev, m.interpretation, m.observations);
+  // Une phrase générique n'apporte rien à côté d'une mesure : on la retire.
+  const threat = hpLine && rawThreat === GENERIC_THREAT ? "" : rawThreat;
   const beats: Beat[] = [
     { key: "see", label: BEAT_LABEL.see, text: seeText(read, m.refined, m.observations) },
-    { key: "threat", label: BEAT_LABEL.threat, text: threatText(read, ev.facts, ev, m.interpretation, m.observations) },
+    { key: "threat", label: BEAT_LABEL.threat, text: hpLine ? cut(`${hpLine} ${threat}`.trim(), 230) : threat },
     { key: "fix", label: BEAT_LABEL.fix, text: fix },
     { key: "rule", label: BEAT_LABEL.rule, text: cut(sentence(m.advice || "Revois les 10 secondes avant : quelle information te manquait ?"), 200) },
   ];
