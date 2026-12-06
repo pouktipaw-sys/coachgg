@@ -82,6 +82,19 @@ export const ddSummonerSpells = () =>
     return Object.fromEntries(Object.values(j.data).map((s) => [s.key, { name: s.name, image: s.image.full }]));
   });
 
+/** Sorts d'invocateur de la Faille (mode CLASSIC) avec leur temps de recharge officiel du patch actuel. */
+export const ddSummonerCooldowns = () =>
+  cached("summoners-cd", async () => {
+    const v = await ddVersion();
+    const j = await getJson<{ data: Record<string, { id: string; name: string; cooldownBurn: string; modes?: string[] }> }>(`/cdn/${v}/data/fr_FR/summoner.json`);
+    return {
+      version: v,
+      spells: Object.values(j.data)
+        .filter((s) => !s.modes || s.modes.includes("CLASSIC"))
+        .map((s) => ({ id: s.id, name: s.name, cooldown: s.cooldownBurn })),
+    };
+  });
+
 /** Normalise un nom de champion (« Kai'Sa », « kaisa », « MonkeyKing »/« Wukong ») pour comparer. */
 export const normChamp = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 

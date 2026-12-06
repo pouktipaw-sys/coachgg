@@ -2,7 +2,7 @@
 // bible à vérifier en priorité, et fiches des champions concernés (sorts, temps de recharge et conseils
 // officiels de Riot, via Data Dragon). Tout est facultatif : une donnée manquante est simplement omise.
 import { RANK_GUIDANCE, phaseOf, rankBand, selectFiches, type Role } from "@/lib/coaching/bible";
-import { ddChampionDetail, ddChampions, type DdChampionDetail } from "../riot/ddragon";
+import { ddChampionDetail, ddChampions, ddSummonerCooldowns, type DdChampionDetail } from "../riot/ddragon";
 
 const KEYS = ["Q", "W", "E", "R"];
 const PHASE_FR = { early: "début de partie", mid: "milieu de partie", late: "fin de partie" } as const;
@@ -46,7 +46,57 @@ export async function championBrief(me: string | null, enemies: string[], opts: 
   return out;
 }
 
+/** Recharges officielles des sorts d'invocateur (patch actuel), ex. « Flash 300 s ». */
+export async function summonerLine(): Promise<string | null> {
+  try {
+    const { version, spells } = await ddSummonerCooldowns();
+    const list = spells.filter((s) => s.cooldown && s.cooldown !== "0").map((s) => `${s.name} ${s.cooldown} s`);
+    return list.length ? `Sorts d'invocateur (données Riot, patch ${version}) : ${list.join(", ")}.` : null;
+  } catch {
+    return null;
+  }
+}
+
 export type PlayerContext = { champion: string | null; role: Role | null; tier: string | null; division?: string | null };
+/** Ta partie, par minute (statistiques Riot du match lié). */
+export type MyStats = { csPerMin: number | null; goldPerMin: number | null; visionPerMin: number | null; deaths: number | null };
+type Bench = { games: number; csSum: number; goldSum: number; visionSum: number; deathsSum: number; scope?: string } | null;
+export type BenchLookup = (o: { role: string; championId: number | null; tier: string }) => Promise<Bench>;
+
+/** Repères MESURÉS sur les parties classées collectées par CoachGG (table MetaBenchmark), par rang et par rôle. */
+const defaultBench: BenchLookup = async (o) => {
+  try {
+    const { metaBenchmark } = await import("../meta");
+    return (await metaBenchmark({ role: o.role, championId: o.championId, tier: o.tier, tierOnly: true })) as Bench;
+  } catch {
+    return null;
+  }
+};
+const NEXT_TIER: Record<string, string> = { IRON: "BRONZE", BRONZE: "SILVER", SILVER: "GOLD", GOLD: "PLATINUM", PLATINUM: "EMERALD", EMERALD: "DIAMOND", DIAMOND: "MASTER", MASTER: "GRANDMASTER", GRANDMASTER: "CHALLENGER", CHALLENGER: "CHALLENGER" };
+const f1 = (x: number) => x.toFixed(1).replace(".", ",");
+
+/** « Toi : 5,8 sbires/min · Platine (rang visé, 412 parties) : 7,1 · Challenger : 8,4 » */
+export async function benchLine(player: PlayerContext, me: MyStats | null, lookup: BenchLookup = defaultBench): Promise<string | null> {
+  if (!player.role) return null;
+  let championId: number | null = null;
+  try {
+    const id = player.champion ? await resolveChampionId(player.champion) : null;
+    championId = id ? Number((await ddChampions()).find((c) => c.id === id)?.key) || null : null;
+  } catch {
+    /* champion inconnu : repères du rôle */
+  }
+  const tiers = [...new Set([player.tier ? NEXT_TIER[player.tier.toUpperCase()] : "DIAMOND", "CHALLENGER"].filter(Boolean))] as string[];
+  const parts: string[] = [];
+  for (const tier of tiers) {
+    const b = await lookup({ role: player.role, championId, tier });
+    if (!b || !b.games) continue;
+    const label = `${TIER_FR[tier] ?? tier}${player.tier && tier === NEXT_TIER[player.tier.toUpperCase()] ? " (rang visé)" : ""}, ${b.games} parties${b.scope?.startsWith("champion") ? " sur ce champion" : ""}`;
+    parts.push(`${label} : ${f1(b.csSum / b.games)} sbires/min, ${Math.round(b.goldSum / b.games)} or/min, ${f1(b.visionSum / b.games)} vision/min, ${f1(b.deathsSum / b.games)} morts`);
+  }
+  if (!parts.length) return null;
+  const mine = me ? [me.csPerMin != null && `${f1(me.csPerMin)} sbires/min`, me.goldPerMin != null && `${Math.round(me.goldPerMin)} or/min`, me.visionPerMin != null && `${f1(me.visionPerMin)} vision/min`, me.deaths != null && `${me.deaths} morts`].filter(Boolean).join(", ") : "";
+  return `Repères mesurés par CoachGG sur des parties classées (${ROLE_FR[player.role]}) — ${parts.join(" · ")}${mine ? ` · cette partie : ${mine}` : ""}. Utilise ces chiffres pour dire où se situe l'écart, sans les réciter.`;
+}
 
 /** Bloc de texte « savoir de jeu » ajouté à la demande d'analyse d'une mort. */
 export async function knowledgeBlock(args: {
@@ -57,11 +107,15 @@ export async function knowledgeBlock(args: {
   killer?: string | null;
   enemies?: string[];
   roster?: string[];
+  myStats?: MyStats | null;
+  bench?: BenchLookup;
 }): Promise<{ text: string; fiches: string[]; names: string[] }> {
   const phase = phaseOf(args.gameMs);
   const band = rankBand(args.player.tier);
   const fiches = selectFiches({ flags: args.flags, role: args.player.role, phase, category: args.category });
   const involved = [...new Set([args.killer, ...(args.enemies ?? [])].filter((x): x is string => !!x))];
+  const summoners = await summonerLine();
+  const bench = await benchLine(args.player, args.myStats ?? null, args.bench);
   const champs = await championBrief(args.player.champion, involved.length ? involved : (args.roster ?? []), { full: involved.length > 0 });
   const lines = [
     "Savoir de jeu pour cette mort :",
@@ -69,6 +123,8 @@ export async function knowledgeBlock(args: {
     band ? `- Niveau du conseil : ${RANK_GUIDANCE[band]}` : "- Rang inconnu : vise un conseil précis, compréhensible par un joueur Or.",
     fiches.length ? `- Fiches de la bible à vérifier en priorité : ${fiches.map((f) => `${f.title} [${f.id}]`).join(" ; ")}. Elles ne s'appliquent que si les images ou les faits le confirment.` : "",
     involved.length ? `- Ennemis impliqués (timeline Riot) : ${involved.join(", ")}${args.killer ? ` ; tueur : ${args.killer}` : ""}.` : "",
+    summoners ? `- ${summoners}` : "",
+    bench ? `- ${bench}` : "",
     champs.length ? `- Champions (données officielles Riot, patch actuel ; une recharge baisse avec le rang du sort et la hâte) :\n${champs.map((c) => `  • ${c}`).join("\n")}` : "",
   ].filter(Boolean);
   const names = [...new Set([args.player.champion, ...involved, ...(args.roster ?? [])].filter((x): x is string => !!x))];

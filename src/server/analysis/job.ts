@@ -17,7 +17,7 @@ import { buildProposals, RULES_VERSION } from "@/lib/analysis/rules";
 import { autoClipsFrom } from "@/lib/analysis/autoClips";
 import { AI_MOMENT_RESERVE_MICROS, AI_VERSION, AiAnalysisError, aiBudgetMicros, aiMaxMoments, aiSpentThisMonthMicros, aiDeps, aiEnabled, aiModel, gameReportAi, gameReportRules, proposalFromReview, reviewMoment, type GameReport } from "./ai";
 import { requestRecap } from "../recap";
-import { knowledgeBlock, type PlayerContext } from "./gameKnowledge";
+import { knowledgeBlock, type MyStats, type PlayerContext } from "./gameKnowledge";
 import { gameTimeMs } from "@/lib/annotations/coaching";
 import type { Role } from "@/lib/coaching/bible";
 import { ensureTimelineFacts } from "../riot/import";
@@ -668,20 +668,24 @@ export async function analyzeRecording(job: AnalysisJob) {
 
 // ───────────────────────────── Savoir de jeu (bible + champions) ─────────────────────────────
 
-type KnowledgeBase = { player: PlayerContext; roster: string[] };
+type KnowledgeBase = { player: PlayerContext; roster: string[]; myStats: MyStats | null };
 
 /** Contexte du joueur pour l'IA : champion, rôle, rang (file solo de préférence) et adversaires de la partie. */
 async function playerKnowledge(ownerId: string, matchId: string | null): Promise<KnowledgeBase> {
   const player: PlayerContext = { champion: null, role: null, tier: null, division: null };
   let roster: string[] = [];
+  let myStats: MyStats | null = null;
   try {
     if (matchId) {
-      const players = await prisma.matchParticipant.findMany({ where: { matchId }, select: { championName: true, role: true, teamSide: true, userId: true, puuid: true } });
+      const players = await prisma.matchParticipant.findMany({ where: { matchId }, select: { championName: true, role: true, teamSide: true, userId: true, statistics: true, match: { select: { durationSec: true } } } });
       const me = players.find((x) => x.userId === ownerId);
       if (me) {
         player.champion = me.championName;
         player.role = (me.role as Role | null) ?? null;
         roster = players.filter((x) => x.teamSide !== me.teamSide).map((x) => x.championName);
+        const min = (me.match?.durationSec ?? 0) / 60;
+        const st = me.statistics;
+        if (st && min > 5) myStats = { csPerMin: st.creepScore != null ? st.creepScore / min : null, goldPerMin: st.goldEarned != null ? st.goldEarned / min : null, visionPerMin: st.visionScore != null ? st.visionScore / min : null, deaths: st.deaths };
       }
     }
     const ids = await prisma.gameIdentity.findMany({ where: { userId: ownerId }, select: { rank: true, isPrimary: true }, orderBy: { isPrimary: "desc" } });
@@ -697,7 +701,7 @@ async function playerKnowledge(ownerId: string, matchId: string | null): Promise
   } catch {
     /* contexte facultatif */
   }
-  return { player, roster };
+  return { player, roster, myStats };
 }
 
 async function momentKnowledge(base: KnowledgeBase, p: { recommendation: { category: string; decisionMs: number }; evidence: unknown }, offset: number | null) {
@@ -712,6 +716,7 @@ async function momentKnowledge(base: KnowledgeBase, p: { recommendation: { categ
       killer: ev.facts?.killer ?? null,
       enemies: Array.isArray(ev.facts?.enemies) ? ev.facts!.enemies : [],
       roster: base.roster,
+      myStats: base.myStats,
     });
   } catch {
     return null;

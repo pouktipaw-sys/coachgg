@@ -8,7 +8,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { BIBLE, bibleText, phaseOf, rankBand, selectFiches } from "@/lib/coaching/bible";
 import { adviceSpecificity, sharpenRequest } from "@/lib/coaching/specificity";
 import { setDdragonFetcher } from "@/server/riot/ddragon";
-import { championBrief, knowledgeBlock } from "@/server/analysis/gameKnowledge";
+import { benchLine, championBrief, knowledgeBlock } from "@/server/analysis/gameKnowledge";
+import { FACTS } from "@/lib/coaching/facts";
 import { MOMENT_SYSTEM, reviewMoment, type AiClient, type MomentReview } from "@/server/analysis/ai";
 
 describe("bible de coaching", () => {
@@ -50,6 +51,39 @@ describe("bible de coaching", () => {
     expect(phaseOf(5 * 60_000)).toBe("early");
     expect(phaseOf(20 * 60_000)).toBe("mid");
     expect(phaseOf(30 * 60_000)).toBe("late");
+  });
+});
+
+describe("faits vérifiés du jeu", () => {
+  it("chaque fait a une source sur le wiki et un identifiant unique", () => {
+    expect(new Set(FACTS.map((f) => f.id)).size).toBe(FACTS.length);
+    for (const f of FACTS) expect(f.source).toMatch(/^https:\/\/wiki\.leagueoflegends\.com\//);
+  });
+  it("timers du patch 26.x dans le prompt, plus aucun ancien timer dans les fiches", () => {
+    const t = bibleText();
+    expect(t).toContain("Faits vérifiés du jeu");
+    expect(t).toContain("0:55"); // camps
+    expect(t).toContain("Héraut de la Faille : une seule fois, à 15:00");
+    expect(t).toContain("Baron Nashor à 20:00");
+    const fiches = BIBLE.map((f) => [f.principle, f.fix, f.better, ...f.signs].join(" ")).join(" ");
+    expect(fiches).not.toMatch(/3:00-3:30|2:45 et 3:30/); // anciens timings d'avant 26.01
+    expect(fiches).not.toMatch(/Atakhan/);
+  });
+});
+
+describe("repères mesurés par rang", () => {
+  it("compare la partie au rang visé et au Challenger, avec le nombre de parties", async () => {
+    setDdragonFetcher(async () => new Response("null", { status: 500 }));
+    const seen: string[] = [];
+    const lookup = async (o: { tier: string }) => (seen.push(o.tier), o.tier === "PLATINUM" ? { games: 400, csSum: 2840, goldSum: 160000, visionSum: 400, deathsSum: 2000 } : o.tier === "CHALLENGER" ? { games: 100, csSum: 840, goldSum: 45000, visionSum: 150, deathsSum: 400 } : null);
+    const line = await benchLine({ champion: "Ahri", role: "MIDDLE", tier: "GOLD" }, { csPerMin: 5.8, goldPerMin: 360, visionPerMin: 0.6, deaths: 7 }, lookup);
+    expect(seen).toEqual(["PLATINUM", "CHALLENGER"]);
+    expect(line).toContain("Platine (rang visé), 400 parties : 7,1 sbires/min, 400 or/min");
+    expect(line).toContain("Challenger, 100 parties : 8,4 sbires/min");
+    expect(line).toContain("cette partie : 5,8 sbires/min");
+    expect(await benchLine({ champion: null, role: null, tier: null }, null, lookup)).toBeNull();
+    expect(await benchLine({ champion: null, role: "TOP", tier: null }, null, async () => null)).toBeNull();
+    setDdragonFetcher(null);
   });
 });
 
@@ -104,7 +138,7 @@ describe("fiches champions (Data Dragon)", () => {
 
   it("bloc de savoir : joueur, rang, fiches prioritaires, ennemis impliqués", async () => {
     setDdragonFetcher(fetcher);
-    const k = await knowledgeBlock({ player: { champion: "MonkeyKing", role: "TOP", tier: "GOLD", division: "II" }, gameMs: 6 * 60_000, flags: ["isolated"], category: "POSITIONING", killer: "Malphite", enemies: ["Malphite"], roster: ["Malphite"] });
+    const k = await knowledgeBlock({ player: { champion: "MonkeyKing", role: "TOP", tier: "GOLD", division: "II" }, gameMs: 6 * 60_000, flags: ["isolated"], category: "POSITIONING", killer: "Malphite", enemies: ["Malphite"], roster: ["Malphite"], bench: async () => null });
     expect(k.text).toContain("voie du haut");
     expect(k.text).toContain("rang Or II");
     expect(k.text).toContain("début de partie");
@@ -117,7 +151,7 @@ describe("fiches champions (Data Dragon)", () => {
 
   it("Data Dragon injoignable : pas de fiches champions, le reste est là", async () => {
     setDdragonFetcher(async () => new Response("", { status: 500 }));
-    const k = await knowledgeBlock({ player: { champion: "Malphite", role: null, tier: null }, gameMs: null, roster: ["Wukong"] });
+    const k = await knowledgeBlock({ player: { champion: "Malphite", role: null, tier: null }, gameMs: null, roster: ["Wukong"], bench: async () => null });
     expect(k.text).toContain("Rang inconnu");
     expect(k.text).not.toContain("données officielles");
     setDdragonFetcher(null);

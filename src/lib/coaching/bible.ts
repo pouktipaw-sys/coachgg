@@ -5,6 +5,7 @@
 //
 // Utilisation : toute la bible part dans le prompt système de l'analyse (mise en cache, payée une fois par
 // partie) ; pour chaque mort, `selectFiches` désigne en plus les 3-4 fiches à vérifier en priorité.
+import { FACTS_CHECKED, factsText } from "./facts";
 
 export type Role = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
 export type Phase = "early" | "mid" | "late";
@@ -61,7 +62,7 @@ export const BIBLE: Fiche[] = [
     categories: ["VISION", "POSITIONING", "MOVEMENT"],
     flags: ["blind", "isolated"],
     principle:
-      "Le jungler est toujours quelque part : chaque apparition (camp pris, carapateur, gank, balise) dit où il NE PEUT PAS être pendant 20-40 s. Un premier tour complet de jungle se termine vers 3:00-3:30 du côté opposé à son départ ; le premier gank arrive souvent juste après.",
+      "Le jungler est toujours quelque part : chaque apparition (camp pris, carapateur, gank, balise) dit où il NE PEUT PAS être pendant 20-40 s. Les camps apparaissent à 0:55 : un tour complet (6 camps) se termine vers 2:30-2:45 du côté opposé au départ, juste avant les carapateurs de 2:55 ; un gank niveau 3 (3 camps) arrive dès 1:45-2:15.",
     signs: ["Mort par un jungler qui n'était plus visible depuis longtemps", "Le jungler a été vu de l'autre côté de la carte récemment (le joueur pouvait jouer agressif) ou n'a pas été vu du tout (il fallait jouer sûr)", "Camp de jungle adverse pris récemment près de la voie"],
     fix: "Avant d'avancer, demande-toi : où a-t-il été vu pour la dernière fois, et combien de temps lui faut-il pour arriver ? Traverser la carte prend ~20-25 s.",
     highElo: "Les meilleurs joueurs suivent aussi les camps (le temps de réapparition des camps révèle le trajet) et jouent agressif quand le jungler est montré de l'autre côté, pas seulement prudent quand il est absent.",
@@ -101,7 +102,7 @@ export const BIBLE: Fiche[] = [
     flags: ["level"],
     phases: ["early", "mid"],
     principle:
-      "Les niveaux 2, 3 et 6 changent l'équilibre d'une voie : le niveau 2 tombe après la 1re vague + 3 sbires de mêlée de la 2e (plus tôt en bot à deux), le 6 débloque l'ultime. Avec 2 niveaux de retard, un combat égal en apparence est perdu d'avance.",
+      "Les niveaux 2, 3 et 6 changent l'équilibre d'une voie : le niveau 2 (280 XP) tombe pendant la 2e vague, le 3 (660 XP) à la 3e seul ou la 4e à deux, le 6 débloque l'ultime. Avec 2 niveaux de retard, un combat égal en apparence est perdu d'avance.",
     signs: ["Échange pris alors que l'ennemi vient de passer niveau 2/3/6 et pas le joueur", "Écart de 2 niveaux ou plus avec les ennemis impliqués", "Jungler adverse niveau 6 qui gank"],
     fix: "Repère qui passe le palier en premier : celui qui l'atteint d'abord engage, l'autre recule pendant les quelques secondes d'avance.",
     highElo: "Pousser la vague juste avant le niveau 2 pour l'atteindre en premier et engager immédiatement : c'est une des fenêtres de kill les plus fiables du jeu.",
@@ -140,7 +141,7 @@ export const BIBLE: Fiche[] = [
     categories: ["ROTATIONS", "VISION"],
     flags: ["objective_lost", "absent_objective", "bad_back"],
     principle:
-      "Un objectif se gagne 45-60 s avant son apparition : vagues écrasées, retour à la base, balises et balaies autour de la fosse, arrivée en premier. Mourir dans les 60 s avant un objectif le donne presque toujours.",
+      "Un objectif se gagne 45-60 s avant son apparition : vagues écrasées, retour à la base, balises et balaies autour de la fosse, arrivée en premier. Mourir dans les 60 s avant un objectif le donne presque toujours. Calendrier (patch 26.x) : dragon 5:00 puis 5:00 après chaque mort, larves 8:00 (une seule fois, jusqu'à 14:45), Héraut 15:00 (une seule fois, jusqu'à 19:45), Nashor 20:00 puis 6:00.",
     signs: ["Mort peu avant un dragon ou un Nashor perdu", "Retour à la base 20-30 s avant l'apparition", "Entrée dans la zone de l'objectif sans balise, après l'ennemi"],
     fix: "À 1 min de l'objectif : plus de prise de risque en voie, écrase, rentre si besoin, et entre dans le fleuve avec ton équipe, balise de contrôle en main.",
     highElo: "Quand un objectif est perdu d'avance, l'échanger : prendre une tour, un héraut ou des camps de l'autre côté pendant qu'ils le font.",
@@ -297,11 +298,11 @@ export const BIBLE: Fiche[] = [
     roles: ["TOP", "MIDDLE", "BOTTOM"],
     phases: ["early"],
     principle:
-      "Les premiers ganks arrivent souvent entre 2:45 et 3:30 (après le premier tour de jungle). La balise qui sauve se pose avant ce moment, sur le trajet de gank (buisson du fleuve, tribrush), pas après.",
-    signs: ["Mort sur un gank vers 3:00-4:00", "Balise posée trop tard ou pas du tout", "Le joueur pousse sa vague vers l'ennemi juste au moment typique du premier gank"],
-    fix: "Garde ta balise pour 2:45 et pose-la sur le trajet le plus probable selon le côté de départ du jungler adverse.",
+      "Depuis le patch 26.01, les camps apparaissent à 0:55 : un gank niveau 3 arrive dès 1:45-2:15, un gank après un tour complet vers 2:30-2:45, juste avant les carapateurs de 2:55. La balise qui sauve se pose avant ce moment, sur le trajet de gank (buisson du fleuve, tribrush), pas après.",
+    signs: ["Mort sur un gank entre 1:45 et 3:30", "Balise posée trop tard ou pas du tout", "Le joueur pousse sa vague vers l'ennemi juste au moment typique du premier gank"],
+    fix: "Pose ta balise vers 1:40, sur le trajet le plus probable selon le côté de départ du jungler adverse (côté du premier buff vu), et joue près de ta tour entre 2:15 et 3:00 sans information.",
     obvious: "Pose une balise contre les ganks.",
-    better: "Leur jungler a commencé en haut : vers 3:15 il arrivait bot par le tribrush. Ta balise posée au fleuve à 1:30 avait expiré ; pose-la plutôt vers 2:50 au tribrush.",
+    better: "Leur jungler a commencé par le buff du haut à 0:55 : son tour complet finissait côté bot vers 2:40. Ta mort à 2:48 au tribrush était son premier gank prévisible ; la balise du tribrush posée vers 2:00 te le montrait.",
   },
   {
     id: "spacing",
@@ -378,7 +379,8 @@ export function selectFiches(ctx: { flags?: string[]; role?: Role | null; phase?
 
 /** Texte de la bible pour le prompt système. */
 export function bibleText(): string {
-  return BIBLE.map(
+  const facts = `## Faits vérifiés du jeu (wiki League of Legends, vérifiés le ${FACTS_CHECKED}) — tes timings viennent d'ici, des données Riot ou de la timeline de la partie, jamais d'une estimation\n${factsText()}\n\n## Fiches\n`;
+  return facts + BIBLE.map(
     (f) =>
       `### ${f.title} [${f.id}]\nPrincipe : ${f.principle}\nSignes : ${f.signs.join(" ; ")}.\nCorrection : ${f.fix}${f.highElo ? `\nHaut niveau : ${f.highElo}` : ""}\n✗ Évident (à ne pas donner) : « ${f.obvious} »\n✓ Précis (le niveau attendu) : « ${f.better} »`,
   ).join("\n\n");
