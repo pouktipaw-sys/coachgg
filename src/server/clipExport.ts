@@ -1,5 +1,6 @@
-// Tâche EXPORT_CLIP : rendu d'un clip avec ses corrections incrustées (Python/Pillow + FFmpeg).
+// Tâche EXPORT_CLIP : rendu d'un clip avec ses corrections incrustées (moteur Liamsi, repli Python/Pillow + FFmpeg).
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +17,7 @@ import { CONFIDENCE_LABELS } from "@/lib/annotations/schema";
 import { momentChips } from "@/lib/analysis/chips";
 
 const RENDERER = path.resolve(process.cwd(), "analysis/render_clip.py");
+const LIAMSI = path.resolve(process.cwd(), "liamsi/montage/render.mjs");
 
 export async function exportClip(job: AnalysisJob) {
   const clipId = (job.payload as { clipId?: string } | null)?.clipId;
@@ -95,9 +97,37 @@ export async function exportClip(job: AnalysisJob) {
   }
 }
 
-export function runRenderer(specPath: string, jobId: string) {
+/** Le moteur de montage Liamsi peut-il tourner ici (Chromium de Playwright installé) ? Résultat mis en cache. */
+let liamsiReady: Promise<boolean> | null = null;
+export function liamsiAvailable(): Promise<boolean> {
+  if (env.montageEngine !== "liamsi") return Promise.resolve(false);
+  liamsiReady ??= (async () => {
+    try {
+      const { chromium } = await import("playwright-core");
+      return existsSync(chromium.executablePath());
+    } catch {
+      return false;
+    }
+  })();
+  return liamsiReady;
+}
+
+/** Montage : Liamsi (motion design) si disponible, sinon ancien rendu Python ; un échec de Liamsi bascule sur l'ancien rendu. */
+export async function runRenderer(specPath: string, jobId: string) {
+  if (await liamsiAvailable()) {
+    try {
+      return await runProcess(process.execPath, [LIAMSI, specPath], jobId);
+    } catch (e) {
+      if (e instanceof JobCancelledError) throw e;
+      console.error("[montage] Liamsi a échoué, repli sur l'ancien rendu :", (e as Error).message);
+    }
+  }
+  return runProcess(env.pythonBin, [RENDERER, specPath], jobId);
+}
+
+function runProcess(bin: string, args: string[], jobId: string) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(env.pythonBin, [RENDERER, specPath], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
     let err = "";
     let last = 0;
     const timer = setTimeout(() => {
@@ -117,7 +147,7 @@ export function runRenderer(specPath: string, jobId: string) {
     });
     child.on("error", (e) => {
       clearTimeout(timer);
-      reject(new PermanentJobError(`Python introuvable : ${e.message}`));
+      reject(new PermanentJobError(`Moteur de rendu introuvable (${path.basename(bin)}) : ${e.message}`));
     });
     child.on("close", (code) => {
       clearTimeout(timer);

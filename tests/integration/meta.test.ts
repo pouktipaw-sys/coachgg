@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { RiotClient } from "@/server/riot/client";
+import { claimNextJob } from "@/server/jobs";
 import { crawlMeta, draftAdvice, metaBuild, metaTierList, scheduleMetaCrawls } from "@/server/meta";
 import { fakeRanked } from "../fixtures/metaMatch";
 
@@ -54,13 +55,23 @@ describe("statistiques méta", () => {
     expect(d.bans.map((x) => x.championId)).not.toContain(8);
   });
 
-  it("planification désactivée par défaut, une collecte par heure et par serveur sinon", async () => {
+  it("planification : EUW1 par défaut dès qu'une clé existe, « OFF » pour couper, une collecte par créneau et par serveur", async () => {
     const before = process.env.META_CRAWL_PLATFORMS;
     const key = process.env.RIOT_API_KEY;
     delete process.env.META_CRAWL_PLATFORMS;
-    expect(await scheduleMetaCrawls()).toBe(0);
-    process.env.META_CRAWL_PLATFORMS = "euw1,kr";
+    delete process.env.RIOT_API_KEY;
+    expect(await scheduleMetaCrawls()).toBe(0); // pas de clé : rien
     process.env.RIOT_API_KEY = "k";
+    process.env.META_CRAWL_PLATFORMS = "OFF";
+    expect(await scheduleMetaCrawls()).toBe(0);
+    process.env.META_CRAWL_PLATFORMS = "";
+    expect(await scheduleMetaCrawls(new Date("2026-11-23T08:00:00Z"))).toBe(1);
+    expect((await prisma.analysisJob.findFirstOrThrow({ where: { type: "META_CRAWL" } })).payload).toMatchObject({ platform: "EUW1" });
+    // File dédiée : l'analyse vidéo ne prend jamais une collecte, la boucle des statistiques ne prend qu'elles.
+    expect(await claimNextJob("video", { except: ["META_CRAWL"] })).toBeNull();
+    expect((await claimNextJob("stats", { only: ["META_CRAWL"] }))?.type).toBe("META_CRAWL");
+    await prisma.analysisJob.deleteMany({ where: { type: "META_CRAWL" } });
+    process.env.META_CRAWL_PLATFORMS = "euw1,kr";
     const at = new Date("2026-11-23T10:15:00Z");
     expect(await scheduleMetaCrawls(at)).toBe(2);
     await scheduleMetaCrawls(at);

@@ -15,6 +15,13 @@ import { formatMs, gameTimeMs } from "@/lib/annotations/coaching";
 import type { Proposal } from "@/lib/analysis/rules";
 
 export const AI_VERSION = "ia-1.0.0";
+/** Tours d'enquête maximum par moment (ANALYSIS_AI_LOOKS, 3 par défaut ; 0 = les 6 images seules). */
+export const aiMaxLooks = () => {
+  const v = Number(process.env.ANALYSIS_AI_LOOKS);
+  return Number.isFinite(v) && v >= 0 ? Math.min(6, Math.floor(v)) : 3;
+};
+const LOOK_MAX_IMAGES = 4; // images par demande
+const LOOK_BACK_MS = 60_000; // l'enquête peut remonter jusqu'à 60 s avant la mort
 /** Morts analysées au maximum par vidéo (plafond de coût) — ANALYSIS_AI_MAX_MOMENTS, 8 par défaut. */
 export const aiMaxMoments = () => Math.max(1, Math.min(20, Number(process.env.ANALYSIS_AI_MAX_MOMENTS) || 8));
 const aiEffort = () => (["low", "medium", "high"].includes(process.env.ANALYSIS_AI_EFFORT ?? "") ? process.env.ANALYSIS_AI_EFFORT : "medium") as "low" | "medium" | "high";
@@ -34,7 +41,7 @@ export async function aiSpentThisMonthMicros(now = new Date()) {
   return (jobs._sum.costMicros ?? 0) + (coach._sum.costMicros ?? 0);
 }
 /** Coût maximal estimé d'un moment, pour ne jamais dépasser le budget (prudent). */
-export const AI_MOMENT_RESERVE_MICROS = 120_000; // ~4 500 tokens envoyés + jusqu'à 4 500 générés (grille, causes, preuves)
+export const AI_MOMENT_RESERVE_MICROS = 300_000; // 6 images + jusqu'à 3 tours d'enquête (4 images chacun) + réponse
 const FRAMES = 6;
 
 export const aiModel = () => process.env.ANALYSIS_MODEL?.trim() || "claude-opus-5-5";
@@ -102,7 +109,53 @@ Règles :
 - Si une minimap agrandie est fournie, sers-t'en pour compter les ennemis (icônes rouges) et alliés (bleues) proches, et dis-le dans les observations. Les faits mesurés (timeline Riot) fournis dans le texte font foi : ne les contredis pas.
 - « clicks » montre le geste à la souris : où le joueur aurait dû faire ses clics droits pour suivre l'alternative (ex. un clic loin derrière, vers la tourelle).
 - L'alternative et le conseil doivent être concrets et actionnables (se replacer, attendre la vague, utiliser la minimap, garder un sort de fuite…), en français, au tutoiement, phrases courtes.
-- Si les images ne montrent pas clairement une partie (menu, chargement, image illisible) : readable = false et listes de dessin vides.`;
+- Si les images ne montrent pas clairement une partie (menu, chargement, image illisible) : readable = false et listes de dessin vides.
+
+Enquête (outil « regarder ») :
+- Avant de conclure, vérifie ce qui te manque, comme un coach qui revient en arrière dans la vidéo : pourquoi le joueur était là (remonter 15 à 40 s avant), d'où viennent les ennemis, si Flash et les sorts étaient disponibles (zoom « hud »), où étaient les alliés (zoom « minimap »).
+- Demande peu d'images bien choisies, plusieurs à la fois dans un même appel. Chaque image reçue porte un numéro (Image 7, Image 8…) que tu peux citer dans « evidence » et « decisionImage ».
+- « decisionImage » et les coordonnées du dessin se rapportent toujours à une image en zoom « plein ».
+- Quand tu as assez d'éléments (ou quand l'outil te dit que l'enquête est finie), rends ta réponse finale.`;
+
+const LOOK_TOOL: Anthropic.Beta.BetaTool = {
+  name: "regarder",
+  description:
+    "Extrait des images de la vidéo à des instants choisis, pour vérifier une hypothèse. Instants en secondes RELATIVES à la mort (négatif = avant, ex. -25). Zooms : « plein » (image entière), « minimap » (minimap agrandie, icônes lisibles), « hud » (interface du bas : vie, sorts, Flash, objets), « centre » (autour du champion du joueur).",
+  strict: true,
+  input_schema: {
+    type: "object",
+    properties: {
+      vues: {
+        type: "array",
+        description: `1 à ${LOOK_MAX_IMAGES} images`,
+        items: {
+          type: "object",
+          properties: {
+            secondes: { type: "number", description: "Instant relatif à la mort, entre -60 et 2" },
+            zoom: { type: "string", enum: ["plein", "minimap", "hud", "centre"] },
+          },
+          required: ["secondes", "zoom"],
+          additionalProperties: false,
+        },
+      },
+      pourquoi: { type: "string", description: "Hypothèse que ces images doivent vérifier" },
+    },
+    required: ["vues", "pourquoi"],
+    additionalProperties: false,
+  },
+};
+
+type LookZoom = "plein" | "minimap" | "hud" | "centre";
+const HUD: Region = { x: 0.28, y: 0.8, w: 0.44, h: 0.2 };
+const CENTER: Region = { x: 0.3, y: 0.22, w: 0.4, h: 0.5 };
+/** Bornes d'une demande d'images : dans [mort − 60 s, mort + 2 s], dans la vidéo, au plus 4. */
+export function lookPlan(vues: { secondes: number; zoom: string }[], deathMs: number, hasMinimap: boolean) {
+  return vues.slice(0, LOOK_MAX_IMAGES).map((v) => {
+    const rel = Math.max(-LOOK_BACK_MS / 1000, Math.min(2, Number.isFinite(v.secondes) ? v.secondes : -3));
+    const zoom = (["plein", "minimap", "hud", "centre"].includes(v.zoom) ? v.zoom : "plein") as LookZoom;
+    return { ms: Math.max(0, Math.round(deathMs + rel * 1000)), zoom: zoom === "minimap" && !hasMinimap ? ("plein" as const) : zoom, wanted: zoom };
+  });
+}
 
 export class AiAnalysisError extends Error {
   constructor(public kind: "refusal" | "rate_limit" | "auth" | "unavailable" | "invalid_output", message: string) {
@@ -114,9 +167,9 @@ export class AiAnalysisError extends Error {
 type Region = { x: number; y: number; w: number; h: number };
 
 /** Extrait une image (768 px de large) ; avec `crop`, la minimap seule, agrandie en 512 × 512. */
-function grabFrame(ffmpeg: string, video: string, ms: number, out: string, crop?: Region) {
+function grabFrame(ffmpeg: string, video: string, ms: number, out: string, crop?: Region, size = "512:512") {
   const vf = crop
-    ? `crop=iw*${crop.w.toFixed(4)}:ih*${crop.h.toFixed(4)}:iw*${crop.x.toFixed(4)}:ih*${crop.y.toFixed(4)},scale=512:512:flags=lanczos`
+    ? `crop=iw*${crop.w.toFixed(4)}:ih*${crop.h.toFixed(4)}:iw*${crop.x.toFixed(4)}:ih*${crop.y.toFixed(4)},scale=${size}:flags=lanczos`
     : "scale=768:-2";
   return new Promise<void>((resolve, reject) => {
     const p = spawn(ffmpeg, ["-v", "error", "-nostdin", "-y", "-ss", (ms / 1000).toFixed(3), "-i", video, "-frames:v", "1", "-vf", vf, "-q:v", "3", out], { stdio: "ignore" });
@@ -157,28 +210,82 @@ export async function reviewMoment(
     }
   }
   const content = momentContent(images, times, { ...args, minimapImage });
+  // Le gros bloc d'images initial est mis en cache : chaque tour d'enquête ne repaie que ce qu'il ajoute.
+  const last = content[content.length - 1]!;
+  if (last.type === "text") content[content.length - 1] = { ...last, cache_control: { type: "ephemeral" } };
 
-  let response;
-  try {
-    response = await client.beta.messages.parse({
-      model: aiModel(),
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-      output_config: { effort: aiEffort(), format: betaZodOutputFormat(MomentReviewSchema) },
-      messages: [{ role: "user", content }],
-    });
-  } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) throw new AiAnalysisError("rate_limit", "Limite de requêtes de l'IA atteinte.");
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new AiAnalysisError("auth", "Clé API Anthropic invalide ou non autorisée.");
-    if (e instanceof Anthropic.APIError) throw new AiAnalysisError("unavailable", `Service d'IA indisponible (${e.status ?? "réseau"}).`);
-    throw new AiAnalysisError("unavailable", "Service d'IA injoignable.");
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content }];
+  const maxLooks = aiMaxLooks();
+  const allTimes = [...times];
+  const zooms: string[] = times.map(() => "plein");
+  const looks: { atMs: number[]; zoom: string[]; why: string }[] = [];
+  let costMicros = 0;
+  let model = aiModel();
+  for (let round = 0; ; round++) {
+    let response;
+    try {
+      response = await client.beta.messages.parse({
+        model: aiModel(),
+        max_tokens: 16000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+        ...(maxLooks > 0 ? { tools: [LOOK_TOOL] } : {}),
+        output_config: { effort: aiEffort(), format: betaZodOutputFormat(MomentReviewSchema) },
+        messages,
+      });
+    } catch (e) {
+      const err = (kind: AiAnalysisError["kind"], msg: string) => Object.assign(new AiAnalysisError(kind, msg), { costMicros });
+      if (e instanceof Anthropic.RateLimitError) throw err("rate_limit", "Limite de requêtes de l'IA atteinte.");
+      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw err("auth", "Clé API Anthropic invalide ou non autorisée.");
+      if (e instanceof Anthropic.APIError) throw err("unavailable", `Service d'IA indisponible (${e.status ?? "réseau"}).`);
+      throw err("unavailable", "Service d'IA injoignable.");
+    }
+    costMicros += computeCost(response.model, response.usage) ?? 0;
+    model = response.model;
+    if (response.stop_reason === "refusal") throw Object.assign(new AiAnalysisError("refusal", "L'IA a décliné l'analyse de ce moment."), { costMicros });
+    if (response.stop_reason === "tool_use") {
+      // L'IA enquête : on lui donne les images demandées (numérotées à la suite), puis elle continue.
+      messages.push({ role: "assistant", content: response.content });
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const block of response.content) {
+        if (block.type !== "tool_use") continue;
+        if (block.name !== LOOK_TOOL.name || round >= maxLooks) {
+          results.push({ type: "tool_result", tool_use_id: block.id, content: "Enquête terminée : rends maintenant ta réponse finale avec les images déjà reçues." });
+          continue;
+        }
+        const input = block.input as { vues?: { secondes: number; zoom: string }[]; pourquoi?: string };
+        const plan = lookPlan(Array.isArray(input.vues) ? input.vues : [], args.deathMs, !!args.minimap);
+        const parts: Anthropic.Beta.BetaToolResultBlockParam["content"] = [];
+        const look = { atMs: [] as number[], zoom: [] as string[], why: String(input.pourquoi ?? "").slice(0, 200) };
+        for (const [k, v] of plan.entries()) {
+          const f = path.join(args.tmp, `ai-${args.index}-look-${round}-${k}.jpg`);
+          const crop = v.zoom === "minimap" ? args.minimap! : v.zoom === "hud" ? HUD : v.zoom === "centre" ? CENTER : undefined;
+          try {
+            await grabFrame(ffmpeg, args.video, v.ms, f, crop, v.zoom === "hud" ? "1024:-2" : v.zoom === "centre" ? "768:-2" : "512:512");
+            allTimes.push(v.ms);
+            zooms.push(v.zoom);
+            look.atMs.push(v.ms);
+            look.zoom.push(v.zoom);
+            const label = v.wanted === "minimap" && v.zoom !== "minimap" ? "plein (zone minimap non réglée)" : v.zoom;
+            parts.push({ type: "text", text: `Image ${allTimes.length} — ${formatMs(v.ms)} (${((v.ms - args.deathMs) / 1000).toFixed(1)} s par rapport à la mort), zoom ${label}` });
+            parts.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: (await readFile(f)).toString("base64") } });
+          } catch {
+            parts.push({ type: "text", text: `Image impossible à extraire à ${formatMs(v.ms)}.` });
+          }
+        }
+        if (!parts.length) parts.push({ type: "text", text: "Aucune vue demandée." });
+        if (round + 1 >= maxLooks) parts.push({ type: "text", text: "Dernier tour d'enquête : la prochaine réponse doit être la réponse finale." });
+        looks.push(look);
+        results.push({ type: "tool_result", tool_use_id: block.id, content: parts });
+      }
+      messages.push({ role: "user", content: results });
+      if (round > maxLooks + 1) throw Object.assign(new AiAnalysisError("invalid_output", "L'IA n'a pas conclu son enquête."), { costMicros });
+      continue;
+    }
+    if (response.stop_reason === "max_tokens" || !response.parsed_output) throw Object.assign(new AiAnalysisError("invalid_output", "Réponse de l'IA incomplète."), { costMicros });
+    return { review: response.parsed_output, times: allTimes, zooms, model, costMicros, looks };
   }
-  const costMicros = computeCost(response.model, response.usage) ?? 0;
-  if (response.stop_reason === "refusal") throw Object.assign(new AiAnalysisError("refusal", "L'IA a décliné l'analyse de ce moment."), { costMicros });
-  if (response.stop_reason === "max_tokens" || !response.parsed_output) throw Object.assign(new AiAnalysisError("invalid_output", "Réponse de l'IA incomplète."), { costMicros });
-  return { review: response.parsed_output, times, model: response.model, costMicros };
 }
 
 /** Contenu envoyé à Claude pour un moment (images horodatées + mesures) — partagé avec le test gratuit. */
@@ -239,14 +346,24 @@ export function guardReview(r: MomentReview, imageCount: number, hasMinimap: boo
   };
 }
 
-export function proposalFromReview(base: Proposal, r: MomentReview, times: number[], model: string, durationMs: number, opts: { hasMinimap?: boolean } = {}): Proposal | null {
+export function proposalFromReview(
+  base: Proposal,
+  r: MomentReview,
+  times: number[],
+  model: string,
+  durationMs: number,
+  opts: { hasMinimap?: boolean; zooms?: string[]; looks?: { atMs: number[]; zoom: string[]; why: string }[] } = {},
+): Proposal | null {
   if (!r.readable) return null;
   const g = guardReview(r, times.length, !!opts.hasMinimap);
-  const idx = Math.min(times.length, Math.max(1, r.decisionImage)) - 1;
+  let idx = Math.min(times.length, Math.max(1, r.decisionImage)) - 1;
+  // Le dessin se fait sur l'image entière : une image zoomée (hud, minimap…) ne peut pas servir de repère.
+  const zoomed = !!opts.zooms && (opts.zooms[idx] ?? "plein") !== "plein";
+  if (zoomed) idx = Math.max(0, opts.zooms!.slice(0, idx + 1).lastIndexOf("plein"));
   const decisionMs = Math.max(base.recommendation.contextStartMs + 500, Math.min(times[idx]!, base.recommendation.endMs - 500));
   const slowdownStartMs = Math.max(base.recommendation.contextStartMs, decisionMs - 2500);
   const win = (from: number, to: number) => ({ startMs: Math.max(0, from), endMs: Math.min(durationMs, Math.max(from + 500, to)) });
-  const d = r.drawing;
+  const d = zoomed ? { ...r.drawing, actualPath: [], saferPath: [], danger: null, enemies: [], clicks: [] } : r.drawing;
   const annotations: Proposal["annotations"] = [];
   if (d.actualPath.length >= 2)
     annotations.push({ type: "path", style: "actual", space: "FRAME", ...win(decisionMs - 1500, decisionMs + 1500), geometry: { points: d.actualPath.slice(0, 6).map(cp) }, label: "Trajet réel" });
@@ -281,7 +398,7 @@ export function proposalFromReview(base: Proposal, r: MomentReview, times: numbe
       advice: r.advice.slice(0, 500),
     },
     annotations,
-    evidence: { ...base.evidence, ai: { version: AI_VERSION, model, frames: times, checklist: r.checklist, evidence: g.evidence, rejected: g.rejected } },
+    evidence: { ...base.evidence, ai: { version: AI_VERSION, model, frames: times, checklist: r.checklist, evidence: g.evidence, rejected: g.rejected, ...(opts.looks?.length ? { investigation: opts.looks } : {}) } },
     sheet: base.sheet,
   };
 }

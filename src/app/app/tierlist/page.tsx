@@ -28,7 +28,7 @@ export default async function TierListPage({ searchParams }: { searchParams: Pro
   const MODES = [["RANKED", "Classée solo/duo"], ["ARAM", "ARAM"], ["ARENA", "Arena"]] as const;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Explorer" title="Tier list" subtitle={ov ? `Patch ${ov.patch} · ${ov.games.toLocaleString("fr-FR")} parties ${mode === "RANKED" ? "classées solo/duo" : mode} collectées (joueurs Challenger et Grand maître).` : "Classement des champions par rôle, à partir de parties classées publiques."} />
+      <PageHeader eyebrow="Explorer" title="Tier list" subtitle={ov ? `Patch ${ov.patch} · ${ov.games.toLocaleString("fr-FR")} parties ${mode === "RANKED" ? "classées solo/duo" : mode} collectées, mises à jour en continu.` : "Classement des champions par rôle, à partir de parties classées publiques."} />
       <form className="card flex flex-wrap items-end gap-2" aria-label="Filtres de la tier list">
         <input type="hidden" name="mode" value={mode} />
         {mode === "RANKED" && <input type="hidden" name="role" value={role} />}

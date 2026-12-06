@@ -6,7 +6,10 @@ Chaque vidéo : carte texturée qui défile (caméra), champions, interface du b
 points bleus/rouges, et selon le scénario : écrans de mort (le jeu se grise en ~0,3 s, l'interface et la minimap
 restent en couleur, comme dans LoL), webcam et chat de streamer, compression forte, 60 i/s, ultra-large, minimap à
 gauche, et des PIÈGES qui ne sont pas des morts : scène sombre, tableau des scores (Tab), boutique ouverte, fondu au noir.
-labels.json : morts (temps vidéo, s), zone minimap exacte, pièges.
+Toutes : sbires et barres de vie, toi au centre (caméra verrouillée), un allié et un ennemi qui se promènent.
+Combats (scénarios 39+) : ennemis et alliés mêlés, sorts, projectiles, vie qui baisse ; pièges : caméra rapide, sauts de
+caméra, ennemi proche mais calme, farm aux sorts sans ennemi.
+labels.json : morts (temps vidéo, s), combats, zone minimap exacte, pièges.
 """
 import json
 import math
@@ -92,6 +95,133 @@ def grey(img: np.ndarray, k: float) -> np.ndarray:
     return np.clip(out * (1 - 0.15 * k), 0, 255).astype(np.uint8)
 
 
+TINTS = {"bleue": (190, 120, 50), "sepia": (60, 110, 160), "rouge": (50, 50, 170)}  # BGR
+
+
+def death_look(img: np.ndarray, k: float, style: str) -> np.ndarray:
+    """Écran de mort selon le rendu : gris (jeu), teinté (filtre de stream, ReShade, mode daltonien d'un overlay),
+    partiel (enregistrement qui garde un peu de couleur)."""
+    if style == "partiel":
+        return grey(img, 0.7 * k)
+    out = grey(img, k)
+    if style in TINTS:
+        tint = np.array(TINTS[style], np.float32)
+        lum = out.astype(np.float32).mean(axis=2, keepdims=True) / 255
+        out = np.clip(out.astype(np.float32) * (1 - 0.45 * k) + tint * lum * 1.6 * 0.45 * k, 0, 255).astype(np.uint8)
+    return out
+
+
+def grade(img: np.ndarray, sc: dict) -> np.ndarray:
+    """Étalonnage de toute la vidéo (filtre de stream, capture délavée, teinte chaude)."""
+    if "global_sat" in sc:
+        g = cv2.cvtColor(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR).astype(np.float32)
+        img = np.clip(g + (img.astype(np.float32) - g) * sc["global_sat"], 0, 255).astype(np.uint8)
+    if "global_tint" in sc:
+        img = np.clip(img.astype(np.float32) * np.array(sc["global_tint"], np.float32), 0, 255).astype(np.uint8)
+    return img
+
+
+def in_windows(t: float, wins) -> tuple | None:
+    for w in wins or []:
+        if w[0] <= t < w[1]:
+            return w
+    return None
+
+
+def camera(t: float, sc: dict, W: int, H: int) -> tuple[int, int]:
+    """Caméra : dérive lente ; pièges « caméra rapide » (panoramiques), « sauts » (clic minimap, barre espace)."""
+    cx = 1.5 * W + 0.7 * W * math.sin(t * 0.13 + sc["seed"])
+    cy = 1.5 * H + 0.7 * H * math.cos(t * 0.11 + sc["seed"])
+    if in_windows(t, sc.get("pans")):
+        cx += 0.55 * W * math.sin(t * 2 * math.pi / 3.5)
+        cy += 0.45 * H * math.cos(t * 2 * math.pi / 4.2)
+    j = in_windows(t, sc.get("jumps"))
+    if j:
+        k = int((t - j[0]) / 1.5)
+        r = np.random.default_rng(sc["seed"] * 1000 + k)
+        cx, cy = r.uniform(0.6 * W, 2.4 * W), r.uniform(0.6 * H, 2.4 * H)
+    return int(np.clip(cx, W / 2 + 1, 2.5 * W - 1)), int(np.clip(cy, H / 2 + 1, 2.5 * H - 1))
+
+
+def hp_bar(frame, x: int, y: int, color, frac: float, champion: bool = True, k: float = 1.0) -> None:
+    """Barre de vie au-dessus d'une unité : cadre noir, partie vide sombre, remplissage coloré (comme dans LoL).
+    Champion : ~108 × 9 px en 1080p ; sbire : ~36 × 3 px."""
+    bw, bh = (round(36 * k), round(3 * k)) if champion else (round(12 * k), max(1, round(k)))  # k : échelle (rendu > 640 px)
+    x0, y0 = int(x - bw / 2), int(y)
+    cv2.rectangle(frame, (x0 - 1, y0 - 1), (x0 + bw, y0 + bh), (12, 12, 12), -1)
+    fill = max(1, int(bw * min(1.0, max(0.0, frac))))
+    cv2.rectangle(frame, (x0, y0), (x0 + fill - 1, y0 + bh - 1), color, -1)
+
+
+RED, BLUE, GREEN = (40, 40, 210), (220, 140, 40), (40, 190, 60)  # BGR : ennemi, allié, toi
+VFX = [(60, 230, 255), (255, 255, 120), (255, 90, 230), (255, 255, 255), (40, 160, 255), (120, 255, 120)]
+
+
+def draw_entities(frame, t: float, i: int, sc: dict, cx: int, cy: int, W: int, H: int) -> None:
+    """Sbires (voie), champions alliés et ennemis (coordonnées de la carte), toi au centre (caméra verrouillée),
+    et selon le scénario : combats (ennemis et alliés mêlés, sorts, projectiles, vie qui baisse), ennemi proche mais
+    calme, farm aux sorts sans ennemi."""
+    s = sc["seed"]
+    to_screen = lambda wx, wy: (int(wx - cx + W / 2), int(wy - cy + H / 2))  # noqa: E731
+    on = lambda p: -40 < p[0] < W + 40 and -40 < p[1] < H + 40  # noqa: E731
+    r_ch = H // 30
+    sk = H / 360  # tailles (barres, sorts) proportionnelles à la résolution du rendu, comme dans le jeu
+    # Voie : 10 sbires qui avancent et reculent le long d'une diagonale de la carte.
+    for j in range(10):
+        u = 0.15 + 0.07 * j + 0.05 * math.sin(t * 0.4 + j)
+        wx, wy = 0.5 * W + u * 2 * W, 2.5 * H - u * 2 * H
+        p = to_screen(wx, wy)
+        if on(p):
+            col = RED if j >= 5 else BLUE
+            cv2.circle(frame, p, max(4, int(4 * sk)), tuple(int(c * 0.8) for c in col), -1)
+            hp_bar(frame, p[0], p[1] - int(9 * sk), col, 0.4 + 0.6 * (0.5 + 0.5 * math.sin(t + j)), champion=False, k=sk)
+    fight = in_windows(t, sc.get("fights"))
+    calm = in_windows(t, sc.get("calm"))
+    farm = in_windows(t, sc.get("farm"))
+    champs = []  # (x, y, couleur, vie)
+    if fight:
+        f = (t - fight[0]) / max(0.1, fight[1] - fight[0])
+        for k, (col, ph) in enumerate([(RED, 0.0), (RED, 2.1), (RED, 4.0), (BLUE, 1.3)][: 3 + s % 2]):
+            x = W / 2 + 0.17 * W * math.cos(t * (2.6 + 0.3 * k) + ph + s) + 0.04 * W * math.sin(t * 9 + k)
+            y = H / 2 + 0.13 * H * math.sin(t * (3.1 + 0.2 * k) + ph) + 0.03 * H * math.cos(t * 11 + k)
+            champs.append((int(x), int(y), col, 1 - 0.8 * f * (0.6 + 0.4 * ((k + s) % 2))))
+    else:
+        # Un allié et un ennemi qui se promènent sur la carte (visibles par moments, rarement proches).
+        for col, ph in ((BLUE, 1.0), (RED, 3.0)):
+            wx = 1.5 * W + 1.2 * W * math.sin(t * 0.05 + ph + s)
+            wy = 1.5 * H + 1.2 * H * math.cos(t * 0.04 + 2 * ph + s)
+            if farm and col == RED:
+                continue
+            champs.append((*to_screen(wx, wy), col, 0.8))
+        if calm:  # ennemi juste à côté, qui ne fait rien (repositionnement, attente)
+            champs.append((int(W / 2 + 0.11 * W + 0.02 * W * math.sin(t * 0.7)), int(H / 2 - 0.05 * H), RED, 0.9))
+    for x, y, col, hp in champs:
+        if on((x, y)):
+            cv2.circle(frame, (x, y), r_ch, tuple(int(c * 0.85) for c in col), -1)
+            hp_bar(frame, x, y - r_ch - int(8 * sk), col, hp, k=sk)
+    cv2.circle(frame, (W // 2, H // 2), r_ch, (40, 150, 60), -1)  # toi
+    hp_bar(frame, W // 2, H // 2 - r_ch - int(8 * sk), GREEN, 0.85 - (0.5 * (t - fight[0]) / max(0.1, fight[1] - fight[0]) if fight else 0), k=sk)
+    if fight or farm:
+        # Sorts : cercles qui grandissent, éclairs, projectiles — renouvelés plusieurs fois par seconde.
+        rr = np.random.default_rng(s * 100_000 + int(t * 6))
+        n = 7 if fight else 5
+        for k in range(n):
+            ph = (t * 6) % 1
+            if fight:
+                ox, oy = W / 2 + rr.uniform(-0.25, 0.25) * W, H / 2 + rr.uniform(-0.2, 0.2) * H
+            else:  # sur les sbires de la voie
+                u = rr.uniform(0.15, 0.85)
+                ox, oy = to_screen(0.5 * W + u * 2 * W, 2.5 * H - u * 2 * H)
+            col = VFX[int(rr.integers(len(VFX)))]
+            rad = int((4 + ph * rr.uniform(10, 30)) * sk)
+            cv2.circle(frame, (int(ox), int(oy)), rad, col, max(1, int(rr.integers(1, 4) * sk)) if rr.random() < 0.6 else -1)
+        if fight:
+            for x, y, col, _ in champs:  # projectiles vers toi
+                a = (t * 5 + x) % 1
+                px, py = int(x + (W / 2 - x) * a), int(y + (H / 2 - y) * a)
+                cv2.line(frame, (px, py), (int(px + 8 * sk * math.cos(t * 13)), int(py + 8 * sk * math.sin(t * 13))), (200, 255, 255), max(2, int(2 * sk)))
+
+
 def render(path: str, sc: dict) -> dict:
     W, H = sc["internal"]
     fps, dur = sc["fps"], sc["dur"]
@@ -118,20 +248,16 @@ def render(path: str, sc: dict) -> dict:
     for i in range(n):
         t = i / fps
         # Caméra : centre qui se promène dans la carte (3W × 3H), cadre toujours entièrement dedans.
-        cx = int(1.5 * W + 0.9 * W * math.sin(t * 0.13 + sc["seed"]))
-        cy = int(1.5 * H + 0.9 * H * math.cos(t * 0.11 + sc["seed"]))
+        cx, cy = camera(t, sc, W, H)
         frame = world[cy - H // 2: cy - H // 2 + H, cx - W // 2: cx - W // 2 + W].copy()
-        for (px, py, sp, ph, blue) in champs[:4]:
-            x = int(W * (0.3 + 0.4 * (0.5 + 0.5 * math.sin(t * sp + ph))))
-            y = int(H * (0.2 + 0.4 * (0.5 + 0.5 * math.cos(t * sp * 0.8 + ph))))
-            cv2.circle(frame, (x, y), H // 30, (220, 120, 40) if blue else (40, 50, 220), -1)
+        draw_entities(frame, t, i, sc, cx, cy, W, H)
         # Écran de mort : le jeu (pas l'interface) se grise en 0,3 s, puis se recolore au retour.
         k = 0.0
         for (a, b) in deaths:
             if a <= t < b:
                 k = max(k, min(1.0, (t - a) / 0.3)) * (0.92 if t - a > 0.3 else 1)
         if k:
-            frame = grey(frame, k)
+            frame = death_look(frame, k, sc.get("death_style", "gris"))
         for tr in traps:
             if tr["from"] <= t < tr["to"]:
                 kind = tr["kind"]
@@ -152,6 +278,10 @@ def render(path: str, sc: dict) -> dict:
                         cv2.rectangle(frame, (xx, yy), (xx + 36, yy + 36), tuple(int(v) for v in RNG.integers(40, 255, 3)), -1)
                 elif kind == "black":  # fondu au noir (chargement, coupure)
                     frame[:] = 0
+                elif kind == "terne":  # zone terne (rivière, brouillard) : couleurs à moitié
+                    frame = grey(frame, 0.5)
+                elif kind == "flash":  # éclair gris très bref (effet de sort, coupure de montage)
+                    frame = grey(frame, 1.0)
         # Interface du bas (reste en couleur, même mort)
         hud_y = int(H * 0.86)
         cv2.rectangle(frame, (int(W * 0.3), hud_y), (int(W * 0.7), H), (35, 30, 25), -1)
@@ -196,6 +326,7 @@ def render(path: str, sc: dict) -> dict:
             for q in range(12):
                 yy = int(H * 0.35) + q * 14
                 cv2.rectangle(frame, (6, yy), (6 + int(W * 0.18), yy + 8), (200, 80 + (q * 37) % 150, 255 - q * 15), -1)
+        frame = grade(frame, sc)
         proc.stdin.write(frame.tobytes())
     proc.stdin.close()
     proc.wait()
@@ -236,6 +367,31 @@ SCENARIOS = [
     {"name": "23-suivi-petites-icones", "track": True, "internal": (1280, 720), "icon_d": 0.062, "dur": 40},
     {"name": "24-suivi-grandes-icones-1440p", "track": True, "internal": (1280, 720), "out": (2560, 1440), "icon_d": 0.098, "dur": 40, "deaths": [(30, 36)]},
     {"name": "25-suivi-webcam", "track": True, "internal": (1280, 720), "webcam": True, "chat": True, "dur": 40, "deaths": [(10, 16)]},
+    # Couleur et durée de l'écran de mort : tout ce qui n'est pas « gris standard, 6 s au milieu de la vidéo ».
+    {"name": "26-mort-teintee-bleue", "death_style": "bleue", "deaths": [(12, 20), (35, 41)]},
+    {"name": "27-mort-sepia", "death_style": "sepia", "deaths": [(20, 27)]},
+    {"name": "28-mort-teintee-rouge-webcam", "death_style": "rouge", "webcam": True, "chat": True, "deaths": [(14, 19)], "dur": 35},
+    {"name": "29-mort-partielle", "death_style": "partiel", "deaths": [(18, 26)]},
+    {"name": "30-video-delavee", "global_sat": 0.35, "deaths": [(15, 22), (40, 47)]},
+    {"name": "31-teinte-chaude-globale", "global_tint": (0.75, 0.95, 1.25), "deaths": [(14, 21)]},
+    {"name": "32-mort-au-debut", "deaths": [(0, 5), (30, 37)]},
+    {"name": "33-mort-tres-courte-fin", "dur": 40, "deaths": [(38.8, 45)]},
+    {"name": "34-mort-courte-1s5", "deaths": [(25, 26.5)]},
+    {"name": "35-mort-majoritaire", "dur": 50, "deaths": [(5, 40)]},
+    {"name": "36-piege-zone-terne", "traps": [{"kind": "terne", "from": 10, "to": 19}], "deaths": [(35, 42)]},
+    {"name": "37-piege-flash-gris", "traps": [{"kind": "flash", "from": 12, "to": 12.6}, {"kind": "flash", "from": 30, "to": 30.4}]},
+    {"name": "38-delavee-compressee-courte", "global_sat": 0.45, "crf": 35, "deaths": [(20, 22.5)]},
+    # Combats contre simples mouvements de caméra : ce qui bouge « tout seul », barres de vie ennemies et alliées mêlées.
+    {"name": "39-combat-simple", "fights": [(20, 28)]},
+    {"name": "40-combat-webcam-compression", "webcam": True, "chat": True, "crf": 34, "fights": [(12, 19), (36, 42)]},
+    {"name": "41-combat-camera-qui-bouge", "fights": [(18, 25)], "pans": [(14, 30)]},
+    {"name": "42-combat-1440p-60fps", "out": (2560, 1440), "fps": 60, "dur": 40, "fights": [(15, 22)]},
+    {"name": "43-combat-720p-court", "out": (1280, 720), "fights": [(30, 33)]},
+    {"name": "44-piege-camera-rapide", "pans": [(8, 40)]},
+    {"name": "45-piege-sauts-camera", "jumps": [(10, 35)]},
+    {"name": "46-piege-ennemi-calme", "calm": [(12, 32)]},
+    {"name": "47-piege-farm-aux-sorts", "farm": [(10, 30)]},
+    {"name": "48-combat-et-mort", "fights": [(12, 18)], "deaths": [(40, 47)], "pans": [(25, 35)]},
 ]
 
 
@@ -255,7 +411,10 @@ def main():
         sc["deaths"] = [(a, min(b, sc["dur"])) for a, b in sc.get("deaths", [])]
         path = os.path.join(out_dir, f"{sc['name']}.mp4")
         mm, trk = render(path, sc)
-        labels[f"{sc['name']}.mp4"] = {"deaths": [a for a, _ in sc["deaths"]], "minimap": mm, "traps": sc.get("traps", []), **({"tracking": trk} if trk else {})}
+        labels[f"{sc['name']}.mp4"] = {"deaths": [a for a, _ in sc["deaths"]], "minimap": mm, "traps": sc.get("traps", []),
+                                       "fights": [list(f) for f in sc.get("fights", [])],
+                                       "fightTraps": {k: [list(w) for w in sc[k]] for k in ("pans", "jumps", "calm", "farm") if sc.get(k)},
+                                       **({"tracking": trk} if trk else {})}
         print("✓", sc["name"], flush=True)
     with open(os.path.join(out_dir, "labels.json"), "w") as f:
         json.dump(labels, f, indent=1)

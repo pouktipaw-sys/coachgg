@@ -1,11 +1,13 @@
 // Statistiques « méta » : collecte de parties classées publiques (tâche META_CRAWL) et lecture des agrégats
 // (tier list, build d'un champion, contres, aide à la sélection).
-// • Désactivé par défaut (META_CRAWL_PLATFORMS vide) : la collecte consomme le quota de la clé Riot.
-// • Avec une clé de développement (100 requêtes / 2 min) : quelques centaines de parties par heure.
+// • Active dès qu'une clé Riot est configurée (EUW1 par défaut) ; META_CRAWL_PLATFORMS="OFF" pour la couper.
+//   Elle tourne dans sa propre boucle du worker : l'analyse vidéo n'attend jamais.
+// • Clé de développement (100 requêtes / 2 min) : environ 1 000 parties par heure, soit ~20 000 par jour.
+//   Clé « Production » (demande à Riot) : même code, des centaines de milliers par jour (META_CRAWL_MATCHES_PER_RUN).
 import type { AnalysisJob } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
-import { enqueueJob } from "./jobs";
+import { enqueueJob, setJobProgress } from "./jobs";
 import { type RiotClient, type RiotMatch, riotClient } from "./riot/client";
 import { META_MODES, META_TIERS, type MetaMode, bucketKeys, metaPatchKey, metaRows, parseMetaKey, patchOfKey, tierList, timelineChoices, type MetaRows } from "@/lib/riot/meta";
 import { ddItems, isFinishedItem } from "./riot/ddragon";
@@ -13,19 +15,21 @@ import { ddItems, isFinishedItem } from "./riot/ddragon";
 const RANKED_SOLO = 420;
 
 export function metaConfig() {
-  const platforms = (process.env.META_CRAWL_PLATFORMS ?? "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+  const raw = (process.env.META_CRAWL_PLATFORMS ?? "").trim().toUpperCase();
+  const platforms = raw === "OFF" || raw === "NONE" || raw === "0" ? [] : (raw || "EUW1").split(",").map((s) => s.trim()).filter(Boolean);
   const modes = (process.env.META_CRAWL_MODES ?? "RANKED").split(",").map((s) => s.trim().toUpperCase()).filter((m): m is MetaMode => m in META_MODES);
-  const tiers = (process.env.META_CRAWL_TIERS ?? "CHALLENGER,GRANDMASTER").split(",").map((s) => s.trim().toUpperCase()).filter((t) => (META_TIERS as readonly string[]).includes(t));
+  const tiers = (process.env.META_CRAWL_TIERS ?? "ALL").split(",").map((s) => s.trim().toUpperCase()).filter((t) => (META_TIERS as readonly string[]).includes(t));
   return {
     platforms,
-    perRun: Math.max(10, Math.min(100_000, Number(process.env.META_CRAWL_MATCHES_PER_RUN) || 150)),
+    perRun: Math.max(10, Math.min(100_000, Number(process.env.META_CRAWL_MATCHES_PER_RUN) || 300)),
     modes: modes.length ? modes : (["RANKED"] as MetaMode[]),
     // Rangs dont on collecte les parties (seaux « par rang ») : « IRON,…,CHALLENGER » ou « ALL » pour tous.
-    tiers: process.env.META_CRAWL_TIERS?.trim().toUpperCase() === "ALL" ? [...META_TIERS] : tiers.length ? tiers : ["CHALLENGER", "GRANDMASTER"],
+    tiers: process.env.META_CRAWL_TIERS?.trim().toUpperCase() === "ALL" ? [...META_TIERS] : tiers.length ? tiers : [...META_TIERS],
     // Timeline (ordre des sorts et des objets) : une requête de plus par partie. META_CRAWL_TIMELINES=0 pour s'en passer.
     timelines: process.env.META_CRAWL_TIMELINES !== "0",
-    // Fréquence des collectes (minutes) : 60 par défaut ; plus court avec une clé de production.
-    everyMin: Math.max(5, Math.min(1440, Number(process.env.META_CRAWL_EVERY_MIN) || 60)),
+    // Fréquence des collectes (minutes) : 20 par défaut (une collecte de 300 parties dure ~13 min avec une clé de
+    // développement) ; plus court avec une clé de production.
+    everyMin: Math.max(5, Math.min(1440, Number(process.env.META_CRAWL_EVERY_MIN) || 20)),
   };
 }
 
@@ -117,7 +121,7 @@ async function seedsFor(client: RiotClient, platform: string, tier: string): Pro
  * du joueur par lequel on l'a trouvée (approximation habituelle des sites de statistiques). Parties déjà comptées
  * ignorées sans requête. Avec `timelines`, une requête de plus par partie (ordre des sorts et des objets).
  */
-export async function crawlMeta(platform: string, max: number, client: RiotClient, opts: { modes?: MetaMode[]; timelines?: boolean; tiers?: string[] } = {}) {
+export async function crawlMeta(platform: string, max: number, client: RiotClient, opts: { modes?: MetaMode[]; timelines?: boolean; tiers?: string[]; onProgress?: (added: number) => Promise<void> } = {}) {
   const modes = opts.modes?.length ? opts.modes : (["RANKED"] as MetaMode[]);
   const tiers = opts.tiers?.length ? opts.tiers : ["CHALLENGER", "GRANDMASTER"];
   const items = opts.timelines ? await ddItems().catch(() => null) : null;
@@ -163,6 +167,7 @@ export async function crawlMeta(platform: string, max: number, client: RiotClien
           }
           await applyMetaRows(id, platform, rows, tier);
           added++;
+          if (opts.onProgress && added % 20 === 0) await opts.onProgress(added); // garde le verrou de la tâche
           n++;
           byMode[mode] = (byMode[mode] ?? 0) + 1;
           byTier[tier] = (byTier[tier] ?? 0) + 1;
@@ -179,7 +184,8 @@ export async function runMetaCrawl(job: AnalysisJob) {
   const cfg = metaConfig();
   // Le limiteur suit les quotas de Riot : attentes jusqu'à 2 min au lieu d'erreurs 429.
   const c = riotClient(undefined, { maxRetries: 6, maxWaitSec: 120 });
-  return crawlMeta(p.platform ?? "EUW1", p.max ?? cfg.perRun, c, { modes: cfg.modes, timelines: cfg.timelines, tiers: cfg.tiers });
+  const max = p.max ?? cfg.perRun;
+  return crawlMeta(p.platform ?? "EUW1", max, c, { modes: cfg.modes, timelines: cfg.timelines, tiers: cfg.tiers, onProgress: (n) => setJobProgress(job.id, (n / max) * 100) });
 }
 
 /**

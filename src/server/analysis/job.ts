@@ -434,7 +434,7 @@ export async function analyzeRecording(job: AnalysisJob) {
               aiDeps.client(),
             );
             costMicros += r.costMicros;
-            const replaced = proposalFromReview(p, r.review, r.times, r.model, rec.durationMs!, { hasMinimap: !!minimap });
+            const replaced = proposalFromReview(p, r.review, r.times, r.model, rec.durationMs!, { hasMinimap: !!minimap, zooms: r.zooms, looks: r.looks });
             if (replaced) {
               if ((p.evidence as { type?: string }).type === "riot_death") {
                 // Les faits mesurés restent en tête ; le schéma minimap (positions réelles) est conservé.

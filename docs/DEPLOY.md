@@ -51,7 +51,7 @@ icacls C:\Users\Vega\Downloads\ssh-key.key /inheritance:r /grant:r "%USERNAME%:R
 Puis, sur le serveur :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/upbeat-dirac-5jhznv/deploy/install.sh | bash
 ```
 
 À la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.

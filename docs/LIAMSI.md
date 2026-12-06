@@ -1,0 +1,53 @@
+# Liamsi — l'agent vidéo de CoachGG
+
+Liamsi est l'agent vidéo de CoachGG : il **analyse** les parties (quand tu meurs, pourquoi, quoi faire à la place) et
+**monte** le résultat en vidéo. Cette première brique est le **moteur de montage** ; l'analyse « surpuissante » (agent
+Claude qui enquête dans la vidéo, détection indépendante de la couleur et de la durée) vient ensuite.
+
+## Le montage (`liamsi/montage/`)
+
+Il remplace l'ancien rendu Python (`analysis/render_clip.py`, conservé comme repli) pour la **vidéo récap** et les
+**clips annotés exportés**. Même entrée (spec JSON construite par `src/server/recap.ts` et `src/server/clipExport.ts`),
+même protocole (`PROGRESS n` sur stderr, JSON sur stdout).
+
+**Principe, repris du monteur Kenzo** : chaque image du film est une page web (`stage/`) dessinée pour 1920 px de large
+— vraies polices de la marque, dégradés, verre, lueurs, courbes d'animation — mise à jour image par image puis capturée
+par Chromium. Tout est une fonction pure du temps : le rendu est déterministe et peut être découpé entre plusieurs
+onglets qui travaillent en parallèle (un par cœur, 4 au plus), puis réassemblé sans réencodage.
+
+| Fichier | Rôle |
+|---|---|
+| `plan.cjs` | Plan de montage (pur, testé) : images sources, ralenti, durée des pauses, karaoké, piste son, bruitages. |
+| `geometry.cjs` | Géométrie des annotations, identique au lecteur web (trajets horodatés, « non vu », fondus). |
+| `stage/stage.css`, `stage/stage.js` | Direction artistique et animations de chaque écran. |
+| `render.mjs` | Orchestration : images sources (FFmpeg), Chromium en parallèle, encodage, son du jeu + bruitages. |
+
+### Ce que montre la récap
+1. **Intro** : titre qui monte mot à mot, tuiles de la partie (les chiffres défilent), programme des moments.
+2. **Chapitre** : grand numéro qui se remplit à la couleur du type de moment, titre, progression.
+3. **Extrait** : phase en cours (contexte, ralenti ×0,5 feutré, décision, conséquence), frise du moment, annotations
+   redessinées en vectoriel avec lueur.
+   **Pause sur la décision** : impact, zoom, image assombrie ; la minimap **s'envole** de sa place jusqu'en grand avec
+   les trajets ; le panneau « ce qui s'est passé / à faire à la place » arrive ; le conseil s'écrit en **karaoké**.
+   La pause dure le temps de lire (5 à 11 s selon la longueur du conseil).
+4. **Bilan** : résumé, 3 priorités, objectif de la prochaine partie, puis signature.
+
+Son : le son du jeu est gardé (feutré pendant le ralenti, coupé pendant la pause), plus des bruitages doux aux temps
+forts (kit de Kenzo, `analysis/sfx/`). Formats : 16:9, ou **vertical 9:16** (`RECAP_FORMAT=vertical`) avec la minimap
+en grand sous le jeu.
+
+### Lancer, mettre au point
+```bash
+npx playwright-core install chromium          # une fois
+node liamsi/montage/render.mjs spec.json      # vidéo complète
+node liamsi/montage/render.mjs spec.json --stills 1.5,8,20 ./images   # quelques images, pour régler le design
+python analysis/bench/demo_recap.py <banc> sortie.mp4 --liamsi [--vertical]   # démo sur le banc d'essai
+```
+Vitesse mesurée (4 cœurs, 1080p) : environ 3 s de calcul par seconde de vidéo.
+
+## Ce qui vient ensuite
+- **Détecter** : morts exactes via l'app desktop et la timeline Riot ; détection dans l'image indépendante de la couleur
+  et de la durée (compte à rebours de réapparition, K/D/A, barre de sorts) pour les vidéos importées.
+- **Enquêter** : agent Claude avec des outils (voir des images à un instant, zoomer la minimap, lire les événements
+  Riot) pour expliquer chaque mort.
+- **Monter plus** : formats courts automatiques par moment (reel 9:16 d'une mort), à partir du même moteur.

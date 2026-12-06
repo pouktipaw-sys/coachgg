@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { annotationInputSchema, recommendationInputSchema } from "@/lib/annotations/schema";
 import { contentRect, drawProgress, fadeOpacity, pointAlong, projectPoint, projectRadius, unprojectPoint } from "@/lib/annotations/geometry";
-import { crossedDecision, effectiveRate, formatMs, gameTimeMs, nextMoment, parseClock, prevMoment, resetSeenAfterSeek } from "@/lib/annotations/coaching";
+import { crossedDecision, effectiveRate, formatMs, gameTimeMs, nextMoment, parseClock, prevMoment, resetSeenAfterSeek, skipCloseDecisions } from "@/lib/annotations/coaching";
 
 describe("schéma d'annotation", () => {
   const base = { startMs: 1000, endMs: 4000, style: "actual" as const };
@@ -123,6 +123,16 @@ describe("parcours pédagogique", () => {
   it("met en pause au franchissement de la décision pendant la lecture continue", () => {
     expect(crossedDecision([m], 6980, 7010, new Set())?.id).toBe("m1");
     expect(crossedDecision([m], 7010, 7040, new Set())).toBeNull();
+  });
+
+  it("reprise après une pause : les décisions des 4 s suivantes ne re-bloquent pas la lecture", () => {
+    const at = (id: string, decisionMs: number) => ({ id, contextStartMs: decisionMs - 5000, slowdownStartMs: decisionMs - 2000, decisionMs, endMs: decisionMs + 3000, slowdownRate: 0.5 });
+    const ms = [at("mort", 7000), at("ia", 7300), at("combat", 9500), at("plus-tard", 20_000)];
+    const seen = new Set(["mort"]);
+    skipCloseDecisions(ms, seen, 7000);
+    expect(crossedDecision(ms, 7000, 7400, seen)).toBeNull();
+    expect(crossedDecision(ms, 9400, 9600, seen)).toBeNull();
+    expect(crossedDecision(ms, 19_990, 20_010, seen)?.id).toBe("plus-tard");
   });
 
   it("ne déclenche pas lors d'un saut (seek) par-dessus la décision", () => {

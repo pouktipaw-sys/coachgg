@@ -12,6 +12,7 @@ import {
   parseClock,
   prevMoment,
   resetSeenAfterSeek,
+  skipCloseDecisions,
 } from "@/lib/annotations/coaching";
 import { KIND_LABELS, type AnnotationInput } from "@/lib/annotations/schema";
 import { api, errorMessage } from "@/lib/client";
@@ -60,6 +61,10 @@ export function CoachingStudio({
   const [showAnn, setShowAnn] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [pausedAt, setPausedAt] = useState<{ momentId: string; since: number } | null>(null);
+  const pausedAtRef = useRef(pausedAt);
+  useEffect(() => {
+    pausedAtRef.current = pausedAt;
+  }, [pausedAt]);
   const [pauseElapsed, setPauseElapsed] = useState(0);
   const [panel, setPanel] = useState<Panel>({ k: "moments" });
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -85,6 +90,10 @@ export function CoachingStudio({
   const internalSeekRef = useRef(false);
 
   const timings = useMemo(() => moments.map((m) => ({ ...m })), [moments]);
+  const timingsRef = useRef(timings);
+  useEffect(() => {
+    timingsRef.current = timings;
+  }, [timings]);
   const frame: Rect = useMemo(() => contentRect(size.w, size.h, videoDims.w, videoDims.h), [size, videoDims]);
   const minimap = recording.minimapRegion;
   const editing = panel.k === "annotate";
@@ -201,6 +210,7 @@ export function CoachingStudio({
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
+      if (pausedAtRef.current) skipCloseDecisions(timingsRef.current, seenRef.current, v.currentTime * 1000);
       setPausedAt(null);
       void v.play().catch(() => {});
     } else v.pause();
@@ -230,6 +240,8 @@ export function CoachingStudio({
   }
 
   function continuePlayback() {
+    const v = videoRef.current;
+    if (v) skipCloseDecisions(timings, seenRef.current, v.currentTime * 1000);
     setPausedAt(null);
     void videoRef.current?.play().catch(() => {});
   }
