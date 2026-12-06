@@ -39,3 +39,21 @@ Types : décision à revoir, bonne action, objectif, engagement, occasion manqu�
 ## Parcours du lecteur
 
 Lecture → ralenti (`slowdownStartMs`) → pause exacte à `decisionMs` → éléments mis en évidence → trajectoire réelle → alternative animée pendant la pause → explication structurée → « Revoir » (retour au contexte) ou « Continuer ».
+
+## Leçon en 4 temps (`autoEvidence.story`, story-1.0.0)
+
+Calculée à l'analyse (`src/lib/analysis/momentStory.ts`), reconstruite pour les moments manuels (`storyOf`).
+
+- **Décision recalée sur la minimap** : pour une mort, le « dernier moment pour reculer » est l'entrée du premier
+  ennemi vu à portée d'engagement (~1 400 unités) sur le suivi à 4 i/s, moins 0,5 s de réaction — au lieu des
+  positions interpolées minute par minute de la timeline. Observation ajoutée : « Mesuré sur la minimap : … ».
+- **Lecture du moment** : ennemis vus (distance, direction, sortis du brouillard il y a X s), ennemis disparus
+  (dernière position, non vus depuis X s), allié le plus proche, rapport de force à portée, vie lue à l'écran.
+- **Beats** : ① Ce que tu vois ② Le danger ③ La bonne option ④ À retenir, plus la conséquence (« Mort · 28 s hors
+  de la carte · le dragon perdu 40 s après ») et le délai décision → conséquence.
+
+Vidéo récap (`analysis/lesson.py`) : pendant la pause, projecteur sur le jeu, carte d'étapes animée, mesures
+dessinées sur la minimap agrandie (portée, distances, fantômes des ennemis disparus, « 1 CONTRE 2 »), flèche
+conseillée dessinée seulement à l'étape ③, compte à rebours pendant le ralenti, impact à la conséquence.
+Les 3 erreurs les plus coûteuses ont la leçon complète ; les autres une version courte (danger, bonne option).
+Démo : `npm run setup:analysis` puis `python analysis/bench/demo_recap.py <banc> sortie.mp4 --frames dossier`.

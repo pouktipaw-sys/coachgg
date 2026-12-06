@@ -61,6 +61,20 @@ def main():
         "advice": "Quand 2 ennemis ont disparu de la minimap, recule d'un cran avant d'avancer.",
         "confidence": "Moyenne", "origin": "Faits mesurés (timeline Riot) + suivi minimap",
     }
+    # Leçon en 4 temps calculée par le vrai code de l'appli (momentStory.ts) sur le suivi : décision recalée, mesures.
+    death_ms = 11000
+    inp = os.path.join(tmp, "story-in.json")
+    json.dump({"kind": "MISTAKE", "observations": moment["observations"], "interpretation": "Tu avançais seul alors que des ennemis manquaient sur la minimap.",
+               "alternative": {"label": "Reculer derrière ta vague", "conditions": "tant que les ennemis disparus ne sont pas revus"}, "advice": moment["advice"],
+               "evidence": {"type": "riot_death", "facts": {"deathTimerSec": 28, "objectiveLost": {"label": "le dragon", "after": 40}}}}, open(inp, "w"))
+    npx = "npx.cmd" if os.name == "nt" else "npx"
+    st = json.loads(subprocess.run([npx, "tsx", os.path.join(ROOT, "..", "scripts", "story-demo.ts"), tj, roster, str(death_ms), inp],
+                                   check=True, capture_output=True, text=True, cwd=os.path.join(ROOT, "..")).stdout)
+    print("décision", st["decisionMs"], "recalée" if st["refined"] else "par défaut", json.dumps(st["story"]["beats"], ensure_ascii=False, indent=1))
+    moment.update({"decisionMs": st["decisionMs"], "slowdownStartMs": max(2000, st["decisionMs"] - 2000), "story": st["story"]})
+    for a in anns:
+        if a["style"] == "alternative":
+            a["startMs"] = st["decisionMs"]
     items = [
         {"mode": "card", "seconds": 5, "title": "Ranked Ahri — mid", "subtitle": "3 moments à revoir · faits mesurés par la timeline Riot",
          "stats": [{"label": "Champion", "value": "Ahri", "color": [240, 240, 250]}, {"label": "Résultat", "value": "Défaite", "color": [248, 113, 113]},

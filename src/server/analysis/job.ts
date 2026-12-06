@@ -23,6 +23,30 @@ import { TIMELINE_VERSION, absenceProposal, macroProposal, timelineProposal } fr
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import { alignOffset, checkOffset, findMatchForRecording, recordingTimeHints } from "@/lib/analysis/autoSync";
 import { ANNOTATION_SCHEMA_VERSION } from "@/lib/annotations/schema";
+import { buildStory, readMoment, refineDecision, type RefinedDecision } from "@/lib/analysis/momentStory";
+import type { Proposal } from "@/lib/analysis/rules";
+
+/**
+ * Recale la décision d'une mort sur le suivi minimap (entrée du premier ennemi à portée, à l'image près) :
+ * ralenti, pause et flèche de repli tombent au bon instant. Renvoie la mesure (ou null si non mesurable).
+ */
+export function applyRefinedDecision(p: Proposal, ref: RefinedDecision | null, deathMs: number): RefinedDecision | null {
+  if (!ref) return null;
+  const r = p.recommendation;
+  const old = r.decisionMs;
+  r.decisionMs = Math.max(r.contextStartMs + 500, Math.min(ref.decisionMs, deathMs - 800));
+  r.slowdownStartMs = Math.max(r.contextStartMs, r.decisionMs - 2000);
+  for (const a of p.annotations) if (a.type === "arrow" && a.style === "alternative" && a.startMs === old) a.startMs = r.decisionMs;
+  const before = Math.round((deathMs - ref.entryMs) / 100) / 10;
+  const who = ref.enemy ?? "Un ennemi";
+  const fact =
+    ref.basis === "tracked_already_close"
+      ? `Mesuré sur la minimap : ${who} était déjà à portée d'engagement (${ref.units.toLocaleString("fr-FR")} unités) 10 s avant la mort — la position était perdue depuis longtemps.`
+      : `Mesuré sur la minimap : ${who} entre à portée d'engagement (${ref.units.toLocaleString("fr-FR")} unités)${ref.fromFog ? " en sortant du brouillard" : ""} ${String(before).replace(".", ",")} s avant la mort — c'était le dernier moment pour reculer.`;
+  r.observations = [fact, ...r.observations.filter((o) => !/dernier moment pour reculer|déjà à moins de 1 400 unités/.test(o))].slice(0, 12);
+  p.evidence = { ...(p.evidence as object), refined: ref };
+  return ref;
+}
 
 type Step = { name: string; status: "ok" | "skipped" | "warning" | "failed"; ms: number; note?: string };
 
@@ -307,6 +331,7 @@ export async function analyzeRecording(job: AnalysisJob) {
         const trailList = minimap ? (real.some((t) => t.style === "actual") ? real : trails(ct, who, d.t - Math.min(15_000, contextSec * 1000), d.t, rec.gameStartOffsetMs!)) : [];
         const p = timelineProposal(facts, { deathVideoMs, durationMs: rec.durationMs!, contextSec, minimap: !!minimap, trails: trailList });
         if (!p) continue;
+        if (tracked) applyRefinedDecision(p, refineDecision(tracked.out, tracked.roster, deathVideoMs), deathVideoMs);
         if (tracked?.side) {
           const seen = deathVision(tracked.snaps, deathVideoMs / 1000, tracked.side);
           if (seen.length) p.recommendation.observations = [...p.recommendation.observations, ...seen].slice(0, 12);
@@ -397,6 +422,15 @@ export async function analyzeRecording(job: AnalysisJob) {
       return { value: n, note: n ? `${n} placement(s) risqué(s) sans mort détecté(s) (danger estimé ≥ 62 % pendant au moins 2 s).` : "Aucun placement risqué prolongé détecté." };
     });
 
+    // 8 d. Morts vues à l'image sans timeline : décision recalée sur le suivi minimap.
+    const tk = tracked as { out: TrackOutput; roster: RosterEntry[] } | null;
+    if (tk)
+      for (const p of proposals)
+        if ((p.evidence as { type?: string }).type === "grey_screen") {
+          const deathMs = p.recommendation.decisionMs + 2000;
+          if (applyRefinedDecision(p, refineDecision(tk.out, tk.roster, deathMs), deathMs)) (p.evidence as { deathVideoMs?: number }).deathVideoMs = deathMs;
+        }
+
     // 8 b. Analyse par IA (Claude) des morts probables : observations, alternative, conseil et schéma.
     // Coût cumulé : une relance réutilise la même tâche, la dépense précédente est conservée.
     const baseCost = job.costMicros ?? 0;
@@ -479,6 +513,18 @@ export async function analyzeRecording(job: AnalysisJob) {
         where: { recordingId: rec.id, provenance: "AUTOMATIC", status: { not: "DRAFT" } },
         select: { decisionMs: true, kind: true },
       });
+      // Leçon en 4 temps de chaque moment (ce que tu vois, le danger, la bonne option, à retenir) + mesures minimap.
+      for (const p of proposals) {
+        const ev = p.evidence as { type?: string; deathVideoMs?: number; eventVideoMs?: number; refined?: RefinedDecision };
+        const r = p.recommendation;
+        const eventMs = ev.deathVideoMs ?? ev.eventVideoMs ?? (ev.type === "grey_screen" ? r.decisionMs + 2000 : null);
+        const readAt = ev.refined?.entryMs ?? (ev.type === "tracked_risk" ? ev.eventVideoMs : null) ?? r.decisionMs;
+        const read = tk ? readMoment(tk.out, tk.roster, readAt) : null;
+        p.evidence = {
+          ...ev,
+          story: buildStory({ kind: r.kind, observations: r.observations, interpretation: r.interpretation, alternative: r.alternatives[0] ?? null, advice: r.advice, decisionMs: r.decisionMs, eventMs, evidence: ev, read, refined: ev.refined }),
+        };
+      }
       let n = 0;
       for (const p of proposals) {
         if (reviewed.some((r) => r.kind === p.recommendation.kind && Math.abs(r.decisionMs - p.recommendation.decisionMs) < 3000)) continue;
