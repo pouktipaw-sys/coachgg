@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation de CoachGG sur un serveur Ubuntu neuf (Oracle Cloud Always Free, ARM ou x86).
+# Installation de CoachGG sur un serveur Ubuntu neuf (VPS OVH, Oracle Cloud, ou tout VPS Ubuntu 22.04/24.04, ARM ou x86).
 # À lancer UNE fois, connecté au serveur :
 #   curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
 # Relançable sans risque : ne remplace jamais un .env existant.
@@ -19,13 +19,22 @@ sudo apt-get install -y -qq git cron >/dev/null
 sudo usermod -aG docker "$USER" || true
 DOCKER="docker"; docker info >/dev/null 2>&1 || DOCKER="sudo docker"
 
-say "2/6 Ouverture des ports 80 et 443 (pare-feu du serveur)"
-# Les images Ubuntu d'Oracle bloquent tout sauf SSH : on autorise le web.
+say "2/6 Ouverture des ports 80 et 443 (pare-feu du serveur) + mémoire d'appoint"
+# Certaines images (Oracle) bloquent tout sauf SSH ; sur OVH tout est ouvert : la règle ne gêne pas.
 for p in 80 443; do
-  sudo iptables -C INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 5 -p tcp --dport "$p" -j ACCEPT
+  sudo iptables -C INPUT -p tcp --dport "$p" -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --dport "$p" -j ACCEPT
 done
+if command -v ufw >/dev/null && sudo ufw status 2>/dev/null | grep -q "Status: active"; then
+  sudo ufw allow 80/tcp >/dev/null; sudo ufw allow 443/tcp >/dev/null
+fi
 if command -v netfilter-persistent >/dev/null; then sudo netfilter-persistent save >/dev/null 2>&1 || true; else
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq iptables-persistent >/dev/null && sudo netfilter-persistent save >/dev/null 2>&1 || true
+fi
+# Fichier d'échange de 4 Go si le serveur n'en a pas : évite les plantages pendant la construction (petits VPS).
+if [ -z "$(swapon --show --noheadings 2>/dev/null)" ] && [ ! -f /swapfile ]; then
+  sudo fallocate -l 4G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096 status=none
+  sudo chmod 600 /swapfile && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
 fi
 
 say "3/6 Code de CoachGG ($BRANCH)"
@@ -50,7 +59,7 @@ ANTHROPIC_API_KEY=""
 SMTP_URL=""
 MAIL_FROM="CoachGG <no-reply@$DOMAIN>"
 
-# ─── Limites (disque gratuit Oracle : 200 Go) ───
+# ─── Limites (à adapter à la taille du disque : df -h /) ───
 MAX_UPLOAD_BYTES=4294967296
 USER_STORAGE_QUOTA_BYTES=5368709120
 FFMPEG_THREADS=2

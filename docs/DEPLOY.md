@@ -1,52 +1,33 @@
-# Mettre CoachGG en ligne gratuitement (Oracle Cloud « Always Free »)
+# Mettre CoachGG en ligne (VPS OVH conseillé)
 
 Résultat : un site accessible partout en HTTPS (`https://coachgg.<ton-ip>.sslip.io`), qui se met à jour **tout seul**
-quelques minutes après chaque modification poussée sur GitHub. Coût : 0 € si tu restes dans l'offre gratuite.
+quelques minutes après chaque modification poussée sur GitHub.
 
-Ce qui tourne sur le serveur (`docker-compose.yml`) : base PostgreSQL, site Next.js, worker vidéo (FFmpeg + Python/OpenCV),
-Caddy (certificat HTTPS gratuit renouvelé automatiquement). Les vidéos et la base sont dans des volumes Docker persistants.
+Ce qui tourne sur le serveur (`docker-compose.yml`) : base PostgreSQL, site Next.js, worker vidéo (FFmpeg + Python/OpenCV,
+montages Liamsi avec Chromium), Caddy (certificat HTTPS gratuit renouvelé automatiquement). Les vidéos et la base sont dans
+des volumes Docker persistants.
 
-## 1. Créer le compte Oracle (10 min, une fois)
+## 1. Commander le VPS OVH (5 min)
 
-1. https://www.oracle.com/cloud/free/ → **Start for free**.
-2. Région d'origine : choisis-en une proche (ex. *France Central (Paris)* ou *Germany Central (Frankfurt)*). **Elle ne pourra plus changer.**
-3. Une carte bancaire est demandée pour vérifier l'identité : rien n'est prélevé tant que tu restes en « Always Free ».
-   Si l'inscription est refusée, réessaie plus tard ou avec une autre carte (ça arrive).
+1. https://www.ovhcloud.com/fr/vps/ → choisis la gamme **VPS**.
+   - **VPS-2** (6 vCores, 12 Go de RAM, 100 Go) : conseillé — analyses et montages Liamsi fluides.
+   - **VPS-1** (4 vCores, 8 Go, 75 Go) : minimum ; ça marche, les montages sont juste plus lents.
+2. **Localisation** : France (Gravelines / Roubaix / Strasbourg).
+3. **Système** : **Ubuntu 24.04** (sans application préinstallée).
+4. Clé SSH : facultative (sinon OVH t'envoie le mot de passe de l'utilisateur `ubuntu` par email).
+5. Valide la commande. L'email « Votre VPS est prêt » donne l'**adresse IP**.
 
-## 2. Créer le serveur (5 min)
+Rien à ouvrir dans un pare-feu chez OVH : tout est ouvert par défaut (le script s'occupe du reste).
 
-1. Menu ☰ → **Compute → Instances → Create instance**.
-2. **Image** : *Canonical Ubuntu 24.04*.
-3. **Shape** : *Change shape* → **Ampere** → `VM.Standard.A1.Flex` → **4 OCPU, 24 Go** (gratuit).
-   Si Oracle répond « Out of capacity », prends 2 OCPU / 12 Go ou réessaie plus tard.
-4. **Add SSH keys** : *Generate a key pair for me* → **Save private key** (garde ce fichier `.key`, c'est ta clé d'accès).
-5. **Boot volume** : coche *Specify a custom boot volume size* → **150 Go** (gratuit jusqu'à 200 Go).
-6. **Create**. Note l'**adresse IP publique** affichée.
+## 2. Installer CoachGG (1 commande, 10-15 min)
 
-## 3. Ouvrir le web dans le pare-feu Oracle (2 min)
-
-Page de l'instance → **Subnet** (lien) → **Security Lists** → *Default Security List* → **Add Ingress Rules** :
-
-| Source CIDR | Protocole | Port de destination |
-|---|---|---|
-| `0.0.0.0/0` | TCP | `80` |
-| `0.0.0.0/0` | TCP | `443` |
-
-(Le pare-feu interne du serveur est ouvert automatiquement par le script d'installation.)
-
-## 4. Installer CoachGG (1 commande, 10-15 min)
-
-Connexion au serveur depuis Windows (PowerShell), en remplaçant le chemin de la clé et l'IP :
+Depuis Windows (PowerShell ou Terminal), en remplaçant l'IP :
 
 ```bash
-ssh -i C:\Users\Vega\Downloads\ssh-key.key ubuntu@IP_DU_SERVEUR
+ssh ubuntu@IP_DU_SERVEUR
 ```
 
-Si Windows refuse la clé (« permissions too open ») :
-
-```bash
-icacls C:\Users\Vega\Downloads\ssh-key.key /inheritance:r /grant:r "%USERNAME%:R"
-```
+(Tape `yes` à la première connexion, puis le mot de passe reçu par email ; il ne s'affiche pas quand tu tapes, c'est normal.)
 
 Puis, sur le serveur :
 
@@ -57,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peacef
 À la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.
 `sslip.io` est un service gratuit qui fait pointer ce nom vers ton IP : aucune inscription, et le HTTPS marche.
 
-## 5. Ajouter les clés (Riot, Anthropic, email)
+## 3. Ajouter les clés (Riot, Anthropic, email)
 
 ```bash
 cd ~/coachgg && nano .env
@@ -176,6 +157,43 @@ change `DOMAIN` et `APP_URL`, et lance `docker compose up -d`. Le certificat HTT
 
 Même code (GitHub), **données séparées** : les comptes et vidéos du site en ligne ne sont pas dans ton localhost, et inversement.
 Le localhost sert de terrain de test sans risque pour les vrais comptes.
+
+---
+
+# Option gratuite : Oracle Cloud « Always Free »
+
+Même script, serveur gratuit (4 cœurs ARM, 24 Go) mais inscription parfois refusée et capacité souvent indisponible.
+Après les étapes ci-dessous, connecte-toi avec `ssh -i chemin\vers\ssh-key.key ubuntu@IP_DU_SERVEUR` (si Windows refuse la
+clé : `icacls chemin\vers\ssh-key.key /inheritance:r /grant:r "%USERNAME%:R"`) et reprends à l'étape 2 ci-dessus.
+
+### a. Créer le compte Oracle (10 min, une fois)
+
+1. https://www.oracle.com/cloud/free/ → **Start for free**.
+2. Région d'origine : choisis-en une proche (ex. *France Central (Paris)* ou *Germany Central (Frankfurt)*). **Elle ne pourra plus changer.**
+3. Une carte bancaire est demandée pour vérifier l'identité : rien n'est prélevé tant que tu restes en « Always Free ».
+   Si l'inscription est refusée, réessaie plus tard ou avec une autre carte (ça arrive).
+
+### b. Créer le serveur (5 min)
+
+1. Menu ☰ → **Compute → Instances → Create instance**.
+2. **Image** : *Canonical Ubuntu 24.04*.
+3. **Shape** : *Change shape* → **Ampere** → `VM.Standard.A1.Flex` → **4 OCPU, 24 Go** (gratuit).
+   Si Oracle répond « Out of capacity », prends 2 OCPU / 12 Go ou réessaie plus tard.
+4. **Add SSH keys** : *Generate a key pair for me* → **Save private key** (garde ce fichier `.key`, c'est ta clé d'accès).
+5. **Boot volume** : coche *Specify a custom boot volume size* → **150 Go** (gratuit jusqu'à 200 Go).
+6. **Create**. Note l'**adresse IP publique** affichée.
+
+### c. Ouvrir le web dans le pare-feu Oracle (2 min)
+
+Page de l'instance → **Subnet** (lien) → **Security Lists** → *Default Security List* → **Add Ingress Rules** :
+
+| Source CIDR | Protocole | Port de destination |
+|---|---|---|
+| `0.0.0.0/0` | TCP | `80` |
+| `0.0.0.0/0` | TCP | `443` |
+
+(Le pare-feu interne du serveur est ouvert automatiquement par le script d'installation.)
+
 
 ---
 

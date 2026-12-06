@@ -1,4 +1,4 @@
-# Mise en ligne de CoachGG sur un serveur (ex. Oracle Cloud Always Free) : docs/DEPLOY.md
+# Mise en ligne de CoachGG sur un serveur (ex. VPS OVH ou Oracle Cloud) : docs/DEPLOY.md
 #   docker compose up -d --build
 # Services : base de données, migrations (une fois au démarrage), site, worker vidéo, HTTPS automatique.
 # Journaux techniques limités en taille (3 × 10 Mo par service), effacés automatiquement : politique de confidentialité.

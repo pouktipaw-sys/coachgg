@@ -15,7 +15,7 @@ export function legalInfo() {
     address: legalVal("LEGAL_ADDRESS"),
     email: legalVal("LEGAL_EMAIL"),
     director: legalVal("LEGAL_DIRECTOR"), // directeur de la publication (souvent l'éditeur lui-même)
-    host: legalVal("LEGAL_HOST") ?? "Oracle Cloud Infrastructure (Oracle Corporation), 2300 Oracle Way, Austin, TX 78741, États-Unis — région de l'Union européenne choisie à l'installation",
+    host: legalVal("LEGAL_HOST") ?? "OVH SAS, 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com",
     storageHost: val("LEGAL_STORAGE_HOST"), // ex. « Cloudflare R2 » si un stockage externe est utilisé
     siteName: val("LEGAL_SITE_NAME") ?? "CoachGG",
   };
