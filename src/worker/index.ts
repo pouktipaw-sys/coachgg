@@ -6,6 +6,10 @@ import { prisma } from "../server/db";
 import { claimNextJob, completeJob, failJob } from "../server/jobs";
 import { markRecordingFailed, processRecording } from "../server/video/process";
 import { purgeExpiredRecordings } from "../server/retention";
+import { storage } from "../server/storage";
+import { offsiteBackups } from "../server/backups";
+import { reportError } from "../server/errorReports";
+import { env } from "../lib/env";
 import { sendWeeklyReviews } from "../server/progress";
 import { exportClip, markExportFailed } from "../server/clipExport";
 import { analyzeRecording, autoRequestAnalysis } from "../server/analysis/job";
@@ -113,6 +117,16 @@ async function main() {
           await scheduleMetaCrawls(new Date(), { rush: r.version }); // statistiques du nouveau patch au plus vite
         })
         .catch(() => {}); // données du jeu injoignables : on réessaie à l'heure suivante
+      // Stockage externe : copies locales anciennes effacées (elles restent dans le stockage externe).
+      if (env.s3)
+        await storage()
+          .trimCache(env.storageCacheDays * 86400_000)
+          .then((r) => r.files && console.log(`[worker] cache disque : ${r.files} fichier(s), ${(r.bytes / 1e9).toFixed(2)} Go libérés`))
+          .catch((e) => console.error("[worker] nettoyage du cache échoué :", e instanceof Error ? e.message : e));
+      // Sauvegardes de la base : copie hors du serveur (stockage externe).
+      await offsiteBackups()
+        .then((r) => (r.uploaded || r.pruned) && console.log(`[worker] sauvegardes : ${r.uploaded} copiée(s) hors du serveur, ${r.pruned} ancienne(s) supprimée(s)`))
+        .catch((e) => console.error("[worker] copie des sauvegardes échouée :", e instanceof Error ? e.message : e));
       await sendWeeklyReviews()
         .then((n) => n && console.log(`[worker] bilans hebdomadaires : ${n} notification(s)`))
         .catch((e) => console.error("[worker] bilans hebdomadaires échoués :", e instanceof Error ? e.message : e));
@@ -125,6 +139,7 @@ async function main() {
     // l'analyse d'une vidéo.
     const n = await drain(10, { except: ["META_CRAWL"] }).catch((e) => {
       console.error("[worker] erreur de boucle :", e instanceof Error ? e.message : e);
+      void reportError("worker", e, { path: "boucle du worker" });
       return 0;
     });
     if (n === 0) await new Promise((r) => setTimeout(r, 1500));

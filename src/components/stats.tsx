@@ -100,7 +100,8 @@ const TIERS: Record<string, string> = {
 
 export function formatRank(r: RankEntry) {
   const apex = ["MASTER", "GRANDMASTER", "CHALLENGER"].includes(r.tier);
-  return `${r.label} : ${TIERS[r.tier] ?? r.tier}${apex ? "" : ` ${r.division}`} · ${r.lp} PL · ${r.wins}V/${r.losses}D`;
+  const label = r.label || ({ RANKED_SOLO_5x5: "Classée solo/duo", RANKED_FLEX_SR: "Classée flexible" } as Record<string, string>)[r.queue] || "Classée";
+  return `${label} : ${TIERS[r.tier] ?? r.tier}${apex ? "" : ` ${r.division}`} · ${r.lp} PL · ${r.wins}V/${r.losses}D`;
 }
 
 /** Courbe cumulative par minute (or, CS) — valeurs réelles de la timeline Riot. */

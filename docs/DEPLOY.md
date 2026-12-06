@@ -51,7 +51,7 @@ icacls C:\Users\Vega\Downloads\ssh-key.key /inheritance:r /grant:r "%USERNAME%:R
 Puis, sur le serveur :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/upbeat-dirac-5jhznv/deploy/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
 ```
 
 À la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.
@@ -91,8 +91,81 @@ tail -f ~/coachgg-update.log
 | Journal du site / du worker | `docker compose logs -f web` · `docker compose logs -f worker` |
 | Redémarrer | `docker compose restart` |
 | Me passer administrateur | `docker compose exec web npm run admin:promote -- ton@email` |
-| Sauvegarder la base | `docker compose exec db pg_dump -U coachgg coachgg > sauvegarde.sql` |
+| Sauvegarde immédiate | `docker compose exec -e BACKUP_ONCE=1 backup sh /backup.sh` |
+| Liste des sauvegardes | `ls -lh ~/coachgg/backups` |
 | Place disque restante | `df -h /` |
+
+## Sauvegardes de la base (automatiques)
+
+Le service `backup` exporte toute la base **chaque jour** dans `~/coachgg/backups` (`coachgg-AAAAMMJJ-HHMM.dump`) et garde
+**14 jours** (`BACKUP_KEEP_DAYS`, `BACKUP_EVERY_HOURS` dans `.env`). Si un stockage externe est configuré (section suivante),
+le worker y copie chaque sauvegarde (dossier `backups/`, 30 jours gardés, `BACKUP_REMOTE_KEEP_DAYS`) : elles survivent
+à la perte du serveur.
+
+**Restaurer** (remplace tout le contenu actuel de la base ; fais d'abord une sauvegarde immédiate) :
+
+```bash
+cd ~/coachgg && docker compose stop web worker
+```
+
+```bash
+docker compose exec -T db pg_restore -U coachgg -d coachgg --clean --if-exists --no-owner --single-transaction < backups/coachgg-AAAAMMJJ-HHMM.dump
+```
+
+```bash
+docker compose start web worker
+```
+
+Sur un PC (lanceur `CoachGG.bat`) : une sauvegarde est faite au démarrage, une fois par jour, dans le dossier `backups`
+du projet (il faut `pg_dump`, installé avec PostgreSQL). Manuellement : `npm run db:backup` ; restauration :
+`npm run db:restore -- backups/coachgg-AAAAMMJJ-HHMM.dump` (confirmation demandée, état actuel sauvegardé avant).
+
+## Stockage externe des vidéos (recommandé)
+
+Sans réglage, les vidéos restent sur le disque du serveur (vite plein). Avec un stockage **compatible S3**, chaque vidéo
+traitée y est copiée ; le disque ne garde que les vidéos récentes (`STORAGE_CACHE_DAYS`, 2 jours par défaut) et les envois
+en cours. Une vidéo plus ancienne est lue directement depuis le stockage externe (lien signé temporaire, après le contrôle
+des droits) et re-téléchargée automatiquement si une analyse ou un export en a besoin.
+
+Deux options gratuites :
+
+- **Oracle Object Storage** (20 Go gratuits, même compte que le serveur) : *Stockage → Buckets → Créer un bucket* (privé).
+  Puis *Profil → Clés secrètes client → Générer* (copie la clé secrète tout de suite). L'adresse est
+  `https://<espace-de-noms>.compat.objectstorage.<région>.oraclecloud.com` (espace de noms affiché sur la page du bucket),
+  et `STORAGE_S3_REGION` est la région (ex. `eu-paris-1`).
+- **Cloudflare R2** (10 Go gratuits, sans frais de sortie) : *R2 → Créer un bucket*, puis *Gérer les jetons d'API R2 →
+  Créer un jeton* (lecture et écriture d'objets). L'adresse est `https://<id-de-compte>.r2.cloudflarestorage.com`, région `auto`.
+
+Dans `.env` :
+
+```
+STORAGE_S3_ENDPOINT="https://…"
+STORAGE_S3_BUCKET="coachgg"
+STORAGE_S3_REGION="auto"
+STORAGE_S3_ACCESS_KEY_ID="…"
+STORAGE_S3_SECRET_ACCESS_KEY="…"
+```
+
+Puis `docker compose up -d`. Pour copier les vidéos déjà sur le serveur (une fois, sans rien supprimer) :
+
+```bash
+docker compose exec worker npm run storage:sync
+```
+
+Le bucket doit rester **privé** : les vidéos ne sont jamais publiques, les liens signés expirent après une heure.
+
+## Appli sur téléphone et notifications push
+
+Le site s'installe comme une appli (Android : menu → « Installer l'application » ; iPhone : Partager → « Sur l'écran
+d'accueil »). Pour que les bilans d'après-partie arrivent sur le téléphone, génère une fois des clés :
+
+```bash
+docker compose exec web npx web-push generate-vapid-keys
+```
+
+Copie-les dans `.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, et `VAPID_SUBJECT="mailto:ton@email"`), puis
+`docker compose up -d`. Chaque joueur active ensuite les notifications dans Paramètres. Ne change plus ces clés : les
+abonnements existants cesseraient de fonctionner.
 
 ## Ton nom de domaine (optionnel)
 
@@ -108,19 +181,18 @@ Le localhost sert de terrain de test sans risque pour les vrais comptes.
 
 # Alternative la plus simple : partager depuis son PC (tunnel Cloudflare)
 
-Gratuit, sans compte ni carte, 5 minutes. Limite : le site n'est accessible que **pendant que ton PC est allumé**
-avec l'appli lancée, et l'adresse change à chaque lancement du tunnel.
+Gratuit, sans compte ni carte. Limite : le site n'est accessible que **pendant que ton PC est allumé** avec la fenêtre
+ouverte, et l'adresse change à chaque lancement.
+
+Double-clique sur **`Partager en ligne.bat`** : il installe `cloudflared` la première fois (via winget), démarre CoachGG
+et affiche l'adresse publique `https://xxxx.trycloudflare.com`, utilisable depuis n'importe quel téléphone ou PC.
+
+À la main (même résultat) :
 
 ```bash
 winget install Cloudflare.cloudflared
 ```
 
-Terminal 1 (l'appli, comme d'habitude) : `npm run dev:all`
-
-Terminal 2 :
-
 ```bash
 cloudflared tunnel --url http://localhost:3000
 ```
-
-L'adresse `https://xxxx.trycloudflare.com` affichée est utilisable depuis n'importe quel téléphone ou PC.

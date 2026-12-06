@@ -1,6 +1,8 @@
 // Statistiques « méta » (fonctions pures, testées) : une partie classée → incréments par patch/champion/rôle,
 // puis tier list (taux de victoire ajusté à la taille de l'échantillon, taux de sélection et de bannissement).
 import type { RiotMatch, RiotTimeline } from "@/server/riot/client";
+import { compactTimeline } from "./timelineFacts";
+import { LANE_MINUTES, laneSnapshot } from "./proStats";
 
 /** Modes collectés : classée solo/duo (par rôle), ARAM et Arena (sans rôle : « ANY »). */
 export const META_MODES = { RANKED: 420, ARAM: 450, ARENA: 1700 } as const;
@@ -52,9 +54,12 @@ export type MetaRows = {
   players: { puuid: string; riotId: string | null; championId: number; win: boolean }[];
   /** Performance par minute de chaque joueur (classée seulement) : base de la comparaison « toi contre ton rang ». */
   perf?: PerfRow[];
+  /** Repères de phase de voie (timeline) : or, sbires, expérience à 5/10/15/20 min et écarts avec l'adversaire direct. */
+  lanes?: LaneRow[];
 };
 
 export type PerfRow = { championId: number; role: string; cs: number; gold: number; dmg: number; vision: number; kp: number; deaths: number };
+export type LaneRow = { championId: number; role: string; minute: number; gold: number; cs: number; xp: number; goldDiff: number; csDiff: number; xpDiff: number };
 
 /** Statistiques par minute d'un joueur (sbires, or, dégâts aux champions, vision), participation aux kills (0..1), morts. */
 export function perfOf(p: { kills: number; deaths: number; assists: number; totalMinionsKilled?: number; neutralMinionsKilled?: number; goldEarned?: number; totalDamageDealtToChampions?: number; visionScore?: number }, teamKills: number, minutes: number) {
@@ -68,6 +73,22 @@ export function perfOf(p: { kills: number; deaths: number; assists: number; tota
     kp: teamKills > 0 ? r((p.kills + p.assists) / teamKills) : 0,
     deaths: p.deaths,
   };
+}
+
+/** Lignes de phase de voie d'une partie classée (chaque joueur ayant un adversaire direct et des relevés complets). */
+export function laneRows(tl: RiotTimeline, m: RiotMatch): LaneRow[] {
+  const ct = compactTimeline(tl as unknown as Parameters<typeof compactTimeline>[0], m.info.participants.map((p) => ({ puuid: p.puuid, teamId: p.teamId, champion: String(p.championId ?? 0), role: p.teamPosition || null })));
+  const out: LaneRow[] = [];
+  for (const p of ct.participants) {
+    const championId = Number(p.champion);
+    if (!championId || !p.role || !ROLES.has(p.role)) continue;
+    for (const minute of LANE_MINUTES) {
+      const s = laneSnapshot(ct, p.pid, minute);
+      if (!s || s.xp == null || s.goldDiff == null || s.csDiff == null || s.xpDiff == null) continue;
+      out.push({ championId, role: p.role, minute, gold: s.gold, cs: s.cs, xp: s.xp, goldDiff: s.goldDiff, csDiff: s.csDiff, xpDiff: s.xpDiff });
+    }
+  }
+  return out;
 }
 
 /** Page de runes complète, sous forme de clé : « principal|secondaire|6 runes|3 fragments ». */

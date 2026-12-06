@@ -37,11 +37,26 @@ CoachGG n'est ni approuvé ni sponsorisé par Riot Games. Aucun conseil pendant 
 | Progression et bilans | ✅ Opérationnel | Forces, difficultés, tendances, par rôle/champion, objectifs accomplis ; bilan hebdomadaire notifié. |
 | Clips et export vidéo annotée | ✅ Opérationnel | Bibliothèque (favoris, catégories, notes), export MP4 avec corrections incrustées (Pillow + FFmpeg, worker) : ralenti, pause à la décision, alternative, explication. Les brouillons automatiques ne sont jamais incrustés. |
 | Visionnage synchronisé multi-vidéos | ✅ Opérationnel | Vidéos d'un même match sur une horloge de jeu commune (lecture, déplacement, vitesse, son, moments). Uniquement les vidéos déjà visibles par l'utilisateur. |
+| **Connaissance** (patchs, nouveautés, chronologie) | ✅ Opérationnel | Changements de chaque patch mesurés sur Data Dragon (renforcés/affaiblis/ajustés, objets, nouveaux champions), derniers champions, frise chronologique interactive 2009 → aujourd'hui. |
+| **Scouting** | ⚙️ Si clé Riot | Riot ID d'une équipe adverse → rang, rôles, champions, forme ; jungler : camp de départ, premier gank (heure, voie, issue), carte de chaleur des 8 premières minutes ; menaces à bannir. Rapports partageables avec un groupe. Testé avec un serveur Riot simulé. |
+| **Carnet de matchups** | ✅ Opérationnel | Notes par matchup, par champion ou contre un adversaire ; affichées automatiquement par l'application PC pendant la sélection des champions ; utilisées par le coach. |
+| **Comparaison haut niveau** | ⚙️ Si collecte méta | Or, sbires, XP et écarts avec l'adversaire direct à 5/10/15/20 min, face aux moyennes Challenger / Grand maître / Maître (collecte méta avec timelines), et moment où l'avance se perd. |
+| **Scrims & draft** | ✅ Opérationnel | Par groupe : scrims (résultat, côté, draft complète, objectifs), bilan par côté et par adversaire, premiers objectifs, champions joués et bannis contre vous ; planificateur de draft avec les champions de chaque membre à chaque poste. |
+| **Overlay stream (OBS)** | ✅ Opérationnel | Page à fond transparent (lien secret) : rang, PL gagnés sur la session, bilan et forme ; carte ou barre, couleur au choix. |
 | Rang (LEAGUE-V4) | ⚙️ Si clé Riot | Bouton « Actualiser le rang » dans les paramètres ; testé avec un serveur simulé. |
 
 Voir [docs/ROADMAP.md](docs/ROADMAP.md) pour l'avancement par phase.
 
 ---
+
+## Lancement en un clic
+
+- **Windows** : double-clique **`CoachGG.bat`**. Pour avoir une icône sur le Bureau, double-clique une fois **`Creer raccourci bureau.bat`**.
+- **macOS** : double-clique **`coachgg.command`** (Linux : `./coachgg.command`).
+
+Le lanceur (`scripts/start.mjs`) crée `.env` s'il manque, installe les dépendances si besoin, met à jour la base,
+démarre le serveur web et le worker, puis ouvre le navigateur. Si CoachGG tourne déjà, il ouvre juste la page.
+Garde la fenêtre ouverte ; ferme-la pour arrêter. PostgreSQL doit être démarré.
 
 ## Démarrage rapide
 

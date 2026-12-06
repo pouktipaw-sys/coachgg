@@ -48,6 +48,7 @@ export async function renderRecap(job: AnalysisJob) {
   const av = await analyzerAvailable();
   if (!av.ok) throw new PermanentJobError(`Récap non configuré : ${av.reason}`);
   const R = rec; // non nul (vérifié ci-dessus), utilisable dans les fonctions internes
+  const videoPath = await storage().ensureLocal(R.playbackKey!); // re-téléchargée si elle n'est plus en cache
   await prisma.recording.update({ where: { id: rec.id }, data: { recapStatus: "RUNNING", recapError: null } });
 
   const all = await prisma.recommendation.findMany({
@@ -124,7 +125,7 @@ export async function renderRecap(job: AnalysisJob) {
     const { startMs, endMs } = seg;
     const ids = new Set(seg.moments.map((m) => m.id));
     return {
-      video: storage().localPath(R.playbackKey!),
+      video: videoPath,
       startMs,
       endMs,
       minimap: R.minimapRegion,

@@ -16,12 +16,13 @@ export function json(data: unknown, init?: number | ResponseInit) {
   );
 }
 
-export function errorResponse(e: unknown) {
+export function errorResponse(e: unknown, path?: string) {
   if (e instanceof HttpError) return json({ error: e.code, message: e.message, details: e.details }, e.status);
   if (e instanceof ZodError)
     return json({ error: "validation", message: "Données invalides.", details: e.flatten() }, 400);
   // Pas de données sensibles dans les logs : uniquement le message.
   console.error("[api] erreur inattendue :", e instanceof Error ? e.message : String(e));
+  void import("./errorReports").then((m) => m.reportError("server", e, { path })).catch(() => {});
   return json({ error: "internal", message: "Erreur interne." }, 500);
 }
 
@@ -49,7 +50,7 @@ export function handler<P = Record<string, string>>(fn: (req: NextRequest, param
       checkOrigin(req);
       return await fn(req, (await ctx?.params) as P);
     } catch (e) {
-      return errorResponse(e);
+      return errorResponse(e, `${req.method} ${req.nextUrl.pathname}`);
     }
   };
 }

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Installation de CoachGG sur un serveur Ubuntu neuf (Oracle Cloud Always Free, ARM ou x86).
 # À lancer UNE fois, connecté au serveur :
-#   curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/upbeat-dirac-5jhznv/deploy/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
 # Relançable sans risque : ne remplace jamais un .env existant.
 set -euo pipefail
 
 REPO="${REPO:-https://github.com/pouktipaw-sys/coachgg.git}"
-BRANCH="${BRANCH:-claude/upbeat-dirac-5jhznv}"
+BRANCH="${BRANCH:-claude/peaceful-pasteur-j5bzj9}"
 DIR="${DIR:-$HOME/coachgg}"
 
 say() { printf '\n\033[1;34m▶ %s\033[0m\n' "$*"; }

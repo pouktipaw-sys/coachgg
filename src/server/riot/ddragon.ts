@@ -31,7 +31,26 @@ async function getJson<T>(path: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-export const ddVersion = () => cached("version", async () => (await getJson<string[]>("/api/versions.json"))[0]!);
+export const ddVersions = () => cached("versions", () => getJson<string[]>("/api/versions.json"));
+export const ddVersion = () => cached("version", async () => (await ddVersions())[0]!);
+
+/** Données complètes d'une version précise (tous les champions avec sorts et statistiques) : non mises en cache (gros fichier). */
+export async function ddChampionsFullAt(version: string) {
+  if (!/^[0-9.]+$/.test(version)) throw new Error("Version inconnue.");
+  return (await getJson<{ data: Record<string, DdChampionDetail & { spells: (DdSpell & { tooltip?: string; effectBurn?: (string | null)[] })[] }> }>(`/cdn/${version}/data/fr_FR/championFull.json`)).data;
+}
+
+/** Liste légère des champions d'une version précise (mise en cache : les anciennes versions ne changent plus). */
+export const ddChampionsAt = (version: string) =>
+  cached(`champions@${version}`, async () => {
+    if (!/^[0-9.]+$/.test(version)) throw new Error("Version inconnue.");
+    return (await getJson<{ data: Record<string, DdChampion> }>(`/cdn/${version}/data/fr_FR/champion.json`)).data;
+  });
+
+export async function ddItemsAt(version: string) {
+  if (!/^[0-9.]+$/.test(version)) throw new Error("Version inconnue.");
+  return (await getJson<{ data: Record<string, DdItem & { stats?: Record<string, number> }> }>(`/cdn/${version}/data/fr_FR/item.json`)).data;
+}
 
 export type DdChampion = { id: string; key: string; name: string; title: string; tags: string[]; blurb: string; image: { full: string }; info?: { attack: number; defense: number; magic: number; difficulty: number } };
 export type DdSpell = { id: string; name: string; description: string; cooldownBurn?: string; costBurn?: string; rangeBurn?: string; image: { full: string } };
@@ -127,6 +146,8 @@ export const img = {
   champion: (v: string, file: string) => `${CDN}/cdn/${v}/img/champion/${file}`,
   passive: (v: string, file: string) => `${CDN}/cdn/${v}/img/passive/${file}`,
   spell: (v: string, file: string) => `${CDN}/cdn/${v}/img/spell/${file}`,
+  splash: (id: string, num = 0) => `${CDN}/cdn/img/champion/splash/${id}_${num}.jpg`,
+  loading: (id: string, num = 0) => `${CDN}/cdn/img/champion/loading/${id}_${num}.jpg`,
   item: (v: string, id: string | number) => `${CDN}/cdn/${v}/img/item/${id}.png`,
   rune: (icon: string) => `${CDN}/cdn/img/${icon}`,
 };

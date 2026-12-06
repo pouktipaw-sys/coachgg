@@ -92,6 +92,25 @@ export class CoachApi {
     );
   }
 
+  /** Partie en cours : habitudes du jungler adverse (scouting automatique, rapport enregistré). */
+  liveScout() {
+    return this.call<{ inGame: boolean; reportId?: string | null; jungler?: { riotId: string; champion: string; summary: string[]; games: number } | null }>("/api/live/scout", { method: "POST" });
+  }
+
+  /** Bilan de la partie qui vient de se terminer (importe d'abord les dernières parties depuis Riot). */
+  postGame(since: string) {
+    return this.call<{ postgame: { matchId: string; champion: string; win: boolean; score: number | null; playedAt: string; links: { match: string; video: string | null } } | null; text: { title: string; body: string } | null }>(
+      "/api/postgame/refresh",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ since }) },
+    );
+  }
+
+  /** Carnet de matchups : notes pour mon champion et/ou mon adversaire de voie (identifiants numériques Riot). */
+  matchupNotes(championId: number | null, opponentId: number | null) {
+    const q = [championId ? `champion=${championId}` : "", opponentId ? `opponent=${opponentId}` : ""].filter(Boolean).join("&");
+    return this.call<{ notes: { id: string; kind: "matchup" | "champion" | "opponent"; champion: string; opponent: string; championName: string; opponentName: string; text: string }[] }>(`/api/notebook/lookup?${q}`);
+  }
+
   /** Partie en cours du compte Riot principal (écran de chargement). */
   liveGame() {
     return this.call<{ account: { gameName: string; tagLine: string }; scouting?: { opponent: { riotId: string | null; champion: string; traits: string[]; winrate: number | null; games: number } | null; plan: string[] } | null; game: null | { mode: string; teams: { teamId: number; bans: string[]; players: { riotId: string | null; isMe: boolean; champion: string; spells: { name: string }[]; rank: { tier: string; division: string; lp: number; wins: number; losses: number } | null; winrate: number | null; mastery: { level: number; points: number } | null }[] }[] } }>("/api/live");

@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/ActionButton";
-import { Badge, PageHeader, formatDate } from "@/components/ui";
+import { Badge, IntegrationNotice, PageHeader, formatDate } from "@/components/ui";
+import { missingLegalFields } from "@/lib/legal";
+import { localBackups } from "@/server/backups";
+import { listErrors } from "@/server/errorReports";
+import { GrantPlanForm } from "@/components/admin/GrantPlanForm";
+import { env } from "@/lib/env";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
 import { integrationStatus } from "@/lib/env";
@@ -36,6 +41,21 @@ export default async function AdminPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Administration" />
+      {missingLegalFields().length > 0 && (
+        <div className="mb-4">
+          <IntegrationNotice title="Mentions légales incomplètes">
+            Avant d&apos;ouvrir le site au public, renseigne dans le fichier .env : {missingLegalFields().join(", ")} (identité et contact de l&apos;éditeur,
+            obligatoires). Vérifie le résultat sur <Link href="/legal/mentions" className="underline">la page des mentions légales</Link>.
+          </IntegrationNotice>
+        </div>
+      )}
+      <BackupStatus />
+      <ErrorList />
+      <section className="card mb-6 space-y-2">
+        <h2 className="h2">Offres</h2>
+        <p className="text-xs text-muted">Aucun paiement intégré : l&apos;offre Premium (limites élargies : coach IA, stockage, scouting) s&apos;attribue ici, par exemple aux testeurs ou à une équipe partenaire.</p>
+        <GrantPlanForm />
+      </section>
       <div className="grid gap-4 md:grid-cols-4">
         <div className="card"><p className="text-xs uppercase text-muted">Utilisateurs</p><p className="text-2xl font-semibold">{users}</p></div>
         <div className="card"><p className="text-xs uppercase text-muted">Vidéos</p><p className="text-2xl font-semibold">{recordings}</p></div>
@@ -165,5 +185,44 @@ export default async function AdminPage() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Dernière sauvegarde de la base et stockage externe (exploitation). */
+async function BackupStatus() {
+  const list = await localBackups();
+  const last = list[0];
+  const old = last ? Date.now() - last.date.getTime() > 36 * 3600_000 : true;
+  return (
+    <p className={`mb-4 text-xs ${old ? "text-warn" : "text-muted"}`} data-testid="backup-status">
+      Sauvegardes de la base : {last ? `dernière le ${last.date.toLocaleString("fr-FR")} (${(last.size / 1e6).toFixed(1)} Mo), ${list.length} conservée(s)` : "aucune trouvée dans le dossier backups"}
+      {old ? " — vérifie le service de sauvegarde." : "."} Stockage externe des vidéos : {env.s3 ? "configuré" : "non configuré (disque local)"}.
+    </p>
+  );
+}
+
+/** Erreurs inattendues (serveur, worker, navigateur), regroupées ; marquer « résolue » les fait disparaître jusqu'à leur retour. */
+async function ErrorList() {
+  const errors = await listErrors();
+  return (
+    <section id="erreurs" className="card mb-6 space-y-2" data-testid="admin-errors">
+      <h2 className="h2">Erreurs {errors.length ? `(${errors.length})` : ""}</h2>
+      {errors.length === 0 ? (
+        <p className="text-sm text-muted">Aucune erreur non résolue. Tu es prévenu par notification dès qu&apos;une nouvelle erreur apparaît.</p>
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {errors.map((e) => (
+            <li key={e.id} className="rounded-lg border border-line/60 p-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium">{e.message.slice(0, 160)}</p>
+                <ActionButton url={`/api/admin/errors/${e.id}`} label="Résolue" className="btn-ghost text-xs" />
+              </div>
+              <p className="text-xs text-muted">{e.source} · {e.path ?? "—"} · {e.count} fois · dernière : {formatDate(e.lastSeen)}</p>
+              {e.stack && <details className="mt-1 text-xs"><summary className="cursor-pointer text-muted">Pile</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-[11px]">{e.stack}</pre></details>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

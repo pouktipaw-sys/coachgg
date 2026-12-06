@@ -185,6 +185,29 @@ describe("conversation avec le coach", () => {
     expect(m2.warning).toMatch(/indisponible/);
   });
 
+  it("budget mensuel atteint : plus d'appel à l'IA, mode sans IA signalé ; illimité sans réglage", async () => {
+    const ana = await makeUser("Ana");
+    await createManualMatch(ana.id, match());
+    const { client, calls } = fakeClaude(() => ({ json: messageJson({ answer: "Réponse IA.", citations: [], missingInformation: [], followUps: [] }) }));
+    const t = await createThread(ana.id, {});
+    process.env.COACH_MONTHLY_BUDGET_USD = "0.02"; // 1 réponse coûte 0,01 $ (800×4 + 300×20 + 4000×0,2 micro-dollars)
+    try {
+      expect((await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+      expect((await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+      const capped = await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client });
+      expect(capped.mode).toBe("llm_fallback_rules");
+      expect(capped.warning).toMatch(/Budget IA du mois atteint \(0,02|0\.02/);
+      expect(calls).toHaveLength(2);
+      // Un autre joueur n'est pas concerné
+      const bob = await makeUser("Bob");
+      const tb = await createThread(bob.id, {});
+      expect((await ask(bob.id, tb.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+    } finally {
+      delete process.env.COACH_MONTHLY_BUDGET_USD;
+    }
+    expect((await ask(ana.id, t.id, { content: "Pourquoi cette note ?" }, { client })).mode).toBe("llm");
+  });
+
   it("n'utilise plus les données d'un groupe quitté", async () => {
     const ana = await makeUser("Ana");
     const bob = await makeUser("Bob");
@@ -214,5 +237,90 @@ describe("progression et bilans", () => {
     const n = await prisma.notification.findFirstOrThrow({ where: { userId: ana.id, type: "weekly_review" } });
     expect(n.body).toMatch(/3 partie\(s\) notée\(s\)/);
     expect(await weeklyReview((await makeUser("Vide")).id)).toBeNull();
+  });
+});
+
+describe("coach : outils de jeu et nouveautés", () => {
+  const champ = (id: string, key: string, hp: number, cd: string) => ({
+    id, key, name: id, title: `titre ${id}`, tags: ["Mage"], blurb: `Histoire de ${id}.`, image: { full: `${id}.png` },
+    lore: "", allytips: [`Astuce pour ${id}`], enemytips: [`Contre ${id}, esquive le Q`], info: { attack: 3, defense: 4, magic: 8, difficulty: 5 },
+    passive: { name: "Passif", description: "Passif", image: { full: "" } }, stats: { hp, hpperlevel: 100, armor: 20, spellblock: 30, attackdamage: 53, attackrange: 550, movespeed: 330 },
+    spells: ["Q", "W", "E", "R"].map((k) => ({ id: `${id}${k}`, name: `${id} ${k}`, description: "Sort", cooldownBurn: k === "Q" ? cd : "10", costBurn: "50", rangeBurn: "600", tooltip: "t", effectBurn: [null], image: { full: "" } })),
+  });
+  // Deux patchs : Ahri renforcée (récupération du Q), Locke apparaît au 16.2.
+  const v1 = { Ahri: champ("Ahri", "103", 590, "7"), Zed: champ("Zed", "238", 650, "6") };
+  const v2 = { ...v1, Ahri: champ("Ahri", "103", 590, "6"), Locke: champ("Locke", "999", 600, "8") };
+  const fake = (async (input: string | URL | Request) => {
+    const url = String(input);
+    const j = (x: unknown) => new Response(JSON.stringify(x), { status: 200 });
+    if (url.endsWith("versions.json")) return j(["16.2.1", "16.1.1"]);
+    const data = url.includes("/16.1.1/") ? v1 : v2;
+    if (url.endsWith("/championFull.json") || url.endsWith("/champion.json")) return j({ data });
+    const m = url.match(/\/champion\/(\w+)\.json$/);
+    if (m) return j({ data: { [m[1]!]: (data as Record<string, unknown>)[m[1]!] } });
+    if (url.endsWith("/item.json")) return j({ data: { "3089": { name: "Coiffe", gold: { total: url.includes("16.1.1") ? 3600 : 3500, purchasable: true }, tags: [], maps: { "11": true }, stats: {}, image: { full: "" } } } });
+    if (url.endsWith("runesReforged.json")) return j([]);
+    return new Response("{}", { status: 404 });
+  }) as unknown as (url: string) => Promise<Response>;
+
+  it("rapport de patch : renforcés, nouveau champion, objets ; conservé ; nouveau champion daté automatiquement", async () => {
+    const { setDdragonFetcher } = await import("@/server/riot/ddragon");
+    const { patchReport, championTimeline } = await import("@/server/knowledge");
+    setDdragonFetcher(fake);
+    const r = await patchReport("16.2.1");
+    expect(r.previous).toBe("16.1.1");
+    expect(r.newChampions.map((c) => c.id)).toEqual(["Locke"]);
+    expect(r.champions).toEqual([expect.objectContaining({ id: "Ahri", verdict: "buff" })]);
+    expect(r.items[0]).toMatchObject({ name: "Coiffe", kind: "changed" });
+    expect(await prisma.appState.findUnique({ where: { key: "knowledge.patch:16.2.1" } })).not.toBeNull();
+    const t = await championTimeline();
+    const locke = t.find((c) => c.id === "Locke")!;
+    expect(locke).toMatchObject({ patch: "16.2", approximate: true, region: "demacia", year: 2026 });
+    expect(t.at(-1)!.id).toBe("Locke"); // la frise va du plus ancien au plus récent
+    setDdragonFetcher(null);
+  });
+
+  it("mode IA : appelle un outil, cite sa source, coût cumulé sur les deux appels", async () => {
+    const { setDdragonFetcher } = await import("@/server/riot/ddragon");
+    setDdragonFetcher(fake);
+    const ana = await makeUser("Ana");
+    await createManualMatch(ana.id, match());
+    let n = 0;
+    const { client, calls } = fakeClaude(() => {
+      n++;
+      if (n === 1)
+        return { json: { ...messageJson({}), content: [{ type: "tool_use", id: "tu_1", name: "matchup", input: { champion: "Ahri", opponent: "Zed" } }], stop_reason: "tool_use" } };
+      return { json: messageJson({ answer: "Contre Zed, garde ton E pour son ombre.", citations: [{ sourceId: "matchup:Ahri:Zed", quote: "esquive" }], missingInformation: [], followUps: [] }) };
+    });
+    const t = await createThread(ana.id, {});
+    const msg = await ask(ana.id, t.id, { content: "Comment jouer Ahri contre Zed ?" }, { client });
+    expect(msg.mode).toBe("llm");
+    expect((msg.citations as { sourceId: string; link: string }[])[0]).toMatchObject({ sourceId: "matchup:Ahri:Zed", link: "/app/champions/Ahri?vs=Zed" });
+    expect(msg.costMicros).toBe(2 * (800 * 4 + 300 * 20 + 4000 * 0.2));
+    expect((calls[0]!.body.tools as { name: string }[]).map((x) => x.name)).toContain("matchup");
+    const second = calls[1]!.body.messages as { role: string; content: { type: string; content?: string; tool_use_id?: string }[] }[];
+    const result = second.at(-1)!.content[0]!;
+    expect(result).toMatchObject({ type: "tool_result", tool_use_id: "tu_1" });
+    expect(result.content).toContain("Contre Zed, esquive le Q");
+    expect(result.content).toContain("Tu n'as aucune partie enregistrée dans ce matchup");
+    setDdragonFetcher(null);
+  });
+
+  it("mode sans IA : questions de jeu (matchup, patch, vivier) répondues et sourcées", async () => {
+    const { setDdragonFetcher } = await import("@/server/riot/ddragon");
+    setDdragonFetcher(fake);
+    const ana = await makeUser("Ana");
+    await createManualMatch(ana.id, match());
+    const t = await createThread(ana.id, {});
+    const m1 = await ask(ana.id, t.id, { content: "Comment jouer Ahri contre Zed ?" });
+    expect(m1.mode).toBe("rules");
+    expect(m1.content).toContain("Contre Zed, esquive le Q");
+    const m2 = await ask(ana.id, t.id, { content: "Qu'est-ce qui change au dernier patch ?" });
+    expect(m2.content).toMatch(/Renforcés : Ahri/);
+    expect(m2.content).toMatch(/Champions du joueur concernés : Ahri renforcé/);
+    expect((m2.citations as { link: string }[])[0]!.link).toBe("/app/knowledge?tab=patchs&v=16.2");
+    const m3 = await ask(ana.id, t.id, { content: "Quel est mon meilleur champion ?" });
+    expect(m3.content).toMatch(/Ahri 1 parties \(100 %/);
+    setDdragonFetcher(null);
   });
 });

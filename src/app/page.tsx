@@ -1,3 +1,4 @@
+import { LegalFooter } from "@/components/legal/LegalFooter";
 import Link from "next/link";
 import { getCurrentUser } from "@/server/auth/session";
 import { Logo } from "@/components/Logo";
@@ -125,14 +126,7 @@ export default async function Home() {
           </Link>
         </section>
 
-        <footer className="space-y-2 py-10 text-center text-xs text-muted">
-          <p>
-            <Link href="/legal/mentions" className="underline hover:text-text">Mentions légales</Link>
-            {" · "}
-            <Link href="/legal/confidentialite" className="underline hover:text-text">Confidentialité</Link>
-          </p>
-          <p>CoachGG a été créé dans le cadre de la politique « Legal Jibber Jabber » de Riot Games, avec des éléments appartenant à Riot Games. CoachGG n&apos;est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games.</p>
-        </footer>
+        <LegalFooter />
       </div>
     </main>
   );

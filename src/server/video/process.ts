@@ -21,7 +21,7 @@ export async function processRecording(job: AnalysisJob) {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "coachgg-"));
   const abort = new AbortController();
   try {
-    const input = st.localPath(rec.originalKey);
+    const input = await st.ensureLocal(rec.originalKey);
     let meta;
     try {
       meta = await probe(input);
@@ -74,6 +74,7 @@ export async function processRecording(job: AnalysisJob) {
     if (thumbOk) await st.importFile(`${prefix}thumb.jpg`, thumb);
     // L'original n'est conservé que s'il diffère réellement du fichier de lecture.
     if (remuxed) await st.delete(rec.originalKey);
+    else await st.persist(rec.originalKey); // copie dans le stockage externe s'il est configuré
 
     await prisma.recording.update({
       where: { id: rec.id },

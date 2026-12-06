@@ -6,9 +6,12 @@ import { HttpError, notFound } from "../errors";
 import { teamMembership } from "../permissions";
 import { rateLimit } from "../rateLimit";
 import { allSources, buildCoachContext } from "./context";
-import { answerWithRules, type CoachAnswer } from "./rules";
+import { answerWithRules, detectIntent, type CoachAnswer } from "./rules";
+import { answerWithKnowledgeRules } from "./rulesKnowledge";
+import type { Source } from "./context";
 import { answerWithLlm, CoachLlmError, llmConfigured, validateCitations, type HistoryTurn, type LlmUsage } from "./llm";
 import type Anthropic from "@anthropic-ai/sdk";
+import { userLimits } from "../plans";
 
 export const askSchema = z.object({ content: z.string().trim().min(2).max(1000) });
 
@@ -51,30 +54,48 @@ export async function ask(userId: string, threadId: string, raw: unknown, opts: 
 
   const t0 = Date.now();
   const ctx = await buildCoachContext(userId, { teamId });
-  const sources = allSources(ctx);
+  const sources: Source[] = allSources(ctx);
+  // Mode sans IA : questions de jeu (champion, build, matchup, patch) avant les règles sur les données du joueur.
+  const rulesAnswer = async () => {
+    if (detectIntent(content) === "unknown") {
+      const k = await answerWithKnowledgeRules(content, userId).catch(() => null);
+      if (k) {
+        sources.push(...k.sources.filter((x) => !sources.some((y) => y.id === x.id)));
+        return k.answer;
+      }
+    }
+    return answerWithRules(content, ctx);
+  };
   let answer: CoachAnswer;
   let mode: "llm" | "rules" | "llm_fallback_rules" = "rules";
   let usage: LlmUsage | null = null;
   const warnings: string[] = [];
   if (thread.teamId && !teamId) warnings.push("Vous n'êtes plus membre du groupe lié à cette conversation : ses données ne sont plus utilisées.");
 
-  if (llmConfigured() || opts.client) {
+  // Plafond mensuel de dépense IA par joueur : au-delà, réponses du mode sans IA jusqu'au mois suivant.
+  const budget = await monthlyBudget(userId);
+  if ((llmConfigured() || opts.client) && budget.exceeded) {
+    answer = await rulesAnswer();
+    mode = "llm_fallback_rules";
+    warnings.push(`Budget IA du mois atteint (${(budget.spentMicros / 1e6).toFixed(2)} $ sur ${(budget.limitMicros! / 1e6).toFixed(2)} $) : réponse du mode sans IA jusqu'au 1er du mois prochain.`);
+  } else if (llmConfigured() || opts.client) {
     try {
       const history: HistoryTurn[] = previous.map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
-      const r = await answerWithLlm(content, sources, history, opts.client);
+      const r = await answerWithLlm(content, sources, history, { client: opts.client, userId });
       answer = r.answer;
+      sources.push(...r.toolSources);
       usage = r.usage;
       mode = "llm";
     } catch (e) {
       const err = e instanceof CoachLlmError ? e : new CoachLlmError("unavailable", "Erreur de l'IA.");
       usage = (e as { usage?: LlmUsage }).usage ?? null;
       console.error("[coach] repli sur le mode règles :", err.kind);
-      answer = answerWithRules(content, ctx);
+      answer = await rulesAnswer();
       mode = "llm_fallback_rules";
       warnings.push(`${err.message} Réponse produite par le mode sans IA.`);
     }
   } else {
-    answer = answerWithRules(content, ctx);
+    answer = await rulesAnswer();
   }
 
   const { valid, invalid } = validateCitations(answer.citations, sources);
@@ -106,6 +127,25 @@ export async function ask(userId: string, threadId: string, raw: unknown, opts: 
     data: { updatedAt: new Date(), ...(previous.length === 0 ? { title: content.slice(0, 80) } : {}) },
   });
   return msg;
+}
+
+/** Limite mensuelle par joueur, en dollars (COACH_MONTHLY_BUDGET_USD ; 0 ou vide = illimité). */
+export function coachBudgetMicros(): number | null {
+  const v = Number(process.env.COACH_MONTHLY_BUDGET_USD ?? "");
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 1e6) : null;
+}
+
+/** Dépense IA du joueur depuis le 1er du mois (UTC), comparée à la limite. */
+export async function monthlyBudget(userId: string, now = new Date()) {
+  // Limite de l'offre de l'utilisateur (gratuite : COACH_MONTHLY_BUDGET_USD ; premium : plus élevée).
+  const usd = (await userLimits(userId)).aiMonthlyUsd;
+  const limitMicros = usd ? Math.round(usd * 1e6) : coachBudgetMicros();
+  const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const agg = limitMicros
+    ? await prisma.coachMessage.aggregate({ where: { role: "assistant", createdAt: { gte: since }, thread: { userId } }, _sum: { costMicros: true } })
+    : null;
+  const spentMicros = agg?._sum.costMicros ?? 0;
+  return { limitMicros, spentMicros, exceeded: limitMicros != null && spentMicros >= limitMicros };
 }
 
 export async function reportMessage(userId: string, messageId: string, comment?: string) {

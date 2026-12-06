@@ -8,6 +8,8 @@ import { MODE_LABELS, ROLE_LABELS, ScorePill, fmtDuration, fmtNum } from "@/comp
 import { requirePageUser } from "@/server/auth/page";
 import { HttpError } from "@/server/errors";
 import { teamDashboard, teamMatchDetail } from "@/server/teams/dashboard";
+import { teamStats } from "@/server/teams/stats";
+import { TeamStatsPanel } from "@/components/teams/TeamStatsPanel";
 import { formatMs } from "@/lib/annotations/coaching";
 import { KIND_LABELS } from "@/lib/annotations/schema";
 
@@ -27,6 +29,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const { team, myRole, reports, stats, goals } = data;
   const selected = matchId ?? reports[0]?.matchId;
   const detail = selected ? await teamMatchDetail(user.id, id, selected) : null;
+  const objectives = await teamStats(user.id, id);
   const isAdmin = myRole === "ADMIN";
 
   return (
@@ -38,6 +41,8 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
           <>
             <Link href="/app/teams" className="btn-ghost">← Groupes</Link>
             {isAdmin && <Link href={`/app/teams/${id}/coach`} className="btn-primary">Espace coach</Link>}
+            <Link href={`/app/teams/${id}/scrims`} className="btn-primary">Scrims</Link>
+            <Link href={`/app/teams/${id}/draft`} className="btn-ghost">Planificateur de draft</Link>
             <ActionButton url={`/api/teams/${id}/leave`} label="Quitter le groupe" className="btn-danger"
               confirmText="Quitter ce groupe ? Vos vidéos partagées avec lui ne le seront plus." redirectTo="/app/teams" />
           </>
@@ -54,6 +59,8 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
           ) : <p className="mt-1 text-sm text-muted">Aucun pour l&apos;instant.</p>}
         </div>
       </div>
+
+      <TeamStatsPanel s={objectives} />
 
       {detail ? (
         <section className="card space-y-4" aria-label="Partie commune">

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { prisma } from "../db";
 import { HttpError, badRequest, notFound } from "../errors";
 import { storage, recordingPrefix } from "../storage";
+import { userLimits } from "../plans";
 import { env } from "@/lib/env";
 import { enqueueJob } from "../jobs";
 import { expectedContainer, extensionOf, mimeAcceptable, sniffContainer } from "./formats";
@@ -60,7 +61,7 @@ export async function createUpload(userId: string, raw: unknown, device: { id: s
     throw new HttpError(429, "too_many_uploads", "Trop d'envois en cours. Terminez ou annulez un envoi.");
   if (today >= MAX_UPLOADS_PER_DAY) throw new HttpError(429, "daily_quota", "Quota journalier d'envois atteint.");
   const usedBytes = Number(used._sum.sizeBytes ?? 0);
-  if (usedBytes + input.sizeBytes > env.userQuotaBytes)
+  if (usedBytes + input.sizeBytes > (await userLimits(userId)).storageBytes)
     throw new HttpError(413, "storage_quota", "Espace de stockage insuffisant. Supprimez d'anciennes vidéos.");
 
   const rec = await prisma.recording.create({

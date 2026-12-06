@@ -43,9 +43,21 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
         { href: "/app/players", label: "Recherche joueur", icon: "friends" },
         { href: "/app/live", label: "Partie en cours", icon: "target" },
         { href: "/app/champions", label: "Champions", icon: "rank" },
+        { href: "/app/knowledge", label: "Connaissance", icon: "book" },
+        { href: "/app/quiz", label: "Quiz", icon: "help" },
         { href: "/app/leaderboard", label: "Classement", icon: "trophy" },
         { href: "/app/tierlist", label: "Tier list", icon: "flame" },
         { href: "/app/draft", label: "Aide à la sélection", icon: "bolt" },
+      ],
+    },
+    {
+      title: "Compétitif",
+      items: [
+        { href: "/app/scouting", label: "Scouting", icon: "target" },
+        { href: "/app/notebook", label: "Carnet de matchups", icon: "book" },
+        { href: "/app/benchmark", label: "Comparaison haut niveau", icon: "progress" },
+        { href: "/app/scrims", label: "Scrims & draft", icon: "trophy" },
+        { href: "/app/overlay", label: "Overlay stream", icon: "play" },
       ],
     },
     {

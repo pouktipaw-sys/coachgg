@@ -20,11 +20,12 @@ import { AnnotationOverlay, Shape } from "./AnnotationOverlay";
 import { AnnotationEditor, buildAnnotation, emptyDraft, requiredPoints, type Draft } from "./AnnotationEditor";
 import { KIND_ICON, KIND_TONE, MomentCard } from "./MomentCard";
 import { MomentForm } from "./MomentForm";
+import { TeamReview } from "./TeamReview";
 import type { AnnotationDTO, RecommendationDTO, RecordingDTO } from "./types";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 
-type Panel = { k: "moments" } | { k: "moment"; id: string } | { k: "annotate" } | { k: "form"; edit?: RecommendationDTO } | { k: "sync" };
+type Panel = { k: "moments" } | { k: "moment"; id: string } | { k: "annotate" } | { k: "form"; edit?: RecommendationDTO } | { k: "sync" } | { k: "team" };
 
 export function CoachingStudio({
   recording: initialRecording,
@@ -32,6 +33,7 @@ export function CoachingStudio({
   initialAnnotations,
   isOwner,
   initialTimeMs = null,
+  viewerId = "",
 }: {
   recording: RecordingDTO;
   initialMoments: RecommendationDTO[];
@@ -39,6 +41,8 @@ export function CoachingStudio({
   isOwner: boolean;
   /** Position de départ (lien « clip à l'horodatage », ex. depuis le coach). */
   initialTimeMs?: number | null;
+  /** Utilisateur qui regarde (relecture en équipe). */
+  viewerId?: string;
 }) {
   const [recording, setRecording] = useState(initialRecording);
   const [moments, setMoments] = useState(initialMoments);
@@ -67,6 +71,10 @@ export function CoachingStudio({
   }, [pausedAt]);
   const [pauseElapsed, setPauseElapsed] = useState(0);
   const [panel, setPanel] = useState<Panel>({ k: "moments" });
+  // Lien de relecture pilotée reçu d'un coéquipier (?watch=…) : onglet « Équipe » ouvert directement.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("watch")) setPanel({ k: "team" });
+  }, []);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -569,7 +577,10 @@ export function CoachingStudio({
           {isOwner && <TabBtn active={panel.k === "annotate"} onClick={() => { videoRef.current?.pause(); setPanel({ k: "annotate" }); }}>Annoter</TabBtn>}
           {isOwner && <TabBtn active={panel.k === "form"} onClick={() => { videoRef.current?.pause(); setPanel({ k: "form" }); }}>+ Moment</TabBtn>}
           {isOwner && <TabBtn active={panel.k === "sync"} onClick={() => setPanel({ k: "sync" })}>Synchro</TabBtn>}
+          <TabBtn active={panel.k === "team"} onClick={() => setPanel({ k: "team" })}>Équipe</TabBtn>
         </div>
+
+        {panel.k === "team" && <TeamReview recordingId={recording.id} viewerId={viewerId} isOwner={isOwner} videoRef={videoRef} seek={seek} />}
 
         {panel.k === "moments" && (
           moments.length === 0 ? (

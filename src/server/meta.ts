@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { enqueueJob, setJobProgress } from "./jobs";
 import { type RiotClient, type RiotMatch, riotClient } from "./riot/client";
-import { META_MODES, META_TIERS, type MetaMode, bucketKeys, metaPatchKey, metaRows, parseMetaKey, patchOfKey, tierList, timelineChoices, type MetaRows } from "@/lib/riot/meta";
+import { META_MODES, META_TIERS, type MetaMode, bucketKeys, metaPatchKey, metaRows, parseMetaKey, patchOfKey, laneRows, tierList, timelineChoices, type MetaRows } from "@/lib/riot/meta";
 import { ddItems, isFinishedItem } from "./riot/ddragon";
 
 const RANKED_SOLO = 420;
@@ -60,6 +60,10 @@ export async function applyMetaRows(riotMatchId: string, platform: string, r: Me
       if (r.matchups.length)
         await tx.$executeRaw`INSERT INTO "MetaMatchup" ("patch","championId","role","opponentId","games","wins") VALUES ${v(r.matchups, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.opponentId}, 1, ${x.win ? 1 : 0})`)}
           ON CONFLICT ("patch","championId","role","opponentId") DO UPDATE SET "games" = "MetaMatchup"."games" + 1, "wins" = "MetaMatchup"."wins" + EXCLUDED."wins"`;
+      if (r.lanes?.length)
+        await tx.$executeRaw`INSERT INTO "MetaLaneStat" ("patch","championId","role","minute","games","gold","cs","xp","goldDiff","csDiff","xpDiff") VALUES ${v(r.lanes, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.minute}, 1, ${x.gold}, ${x.cs}, ${x.xp}, ${x.goldDiff}, ${x.csDiff}, ${x.xpDiff})`)}
+          ON CONFLICT ("patch","championId","role","minute") DO UPDATE SET "games" = "MetaLaneStat"."games" + 1, "gold" = "MetaLaneStat"."gold" + EXCLUDED."gold", "cs" = "MetaLaneStat"."cs" + EXCLUDED."cs", "xp" = "MetaLaneStat"."xp" + EXCLUDED."xp",
+            "goldDiff" = "MetaLaneStat"."goldDiff" + EXCLUDED."goldDiff", "csDiff" = "MetaLaneStat"."csDiff" + EXCLUDED."csDiff", "xpDiff" = "MetaLaneStat"."xpDiff" + EXCLUDED."xpDiff"`;
     }
     // Moyennes de performance : par champion, et tous champions du rôle (championId 0), dans chaque seau.
     if (r.perf?.length)
@@ -163,7 +167,10 @@ export async function crawlMeta(platform: string, max: number, client: RiotClien
           if (opts.timelines && items) {
             const tl = await client.timeline(id).catch(() => null);
             requests++;
-            if (tl) rows.choices.push(...timelineChoices(tl, m, mode, finished));
+            if (tl) {
+              rows.choices.push(...timelineChoices(tl, m, mode, finished));
+              if (mode === "RANKED") rows.lanes = laneRows(tl, m);
+            }
           }
           await applyMetaRows(id, platform, rows, tier);
           added++;

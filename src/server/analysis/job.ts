@@ -114,7 +114,7 @@ export async function analyzeRecording(job: AnalysisJob) {
     const out = await step("Extraction des signaux et sélection des séquences", async () => {
       try {
         const o = await runAnalyzer({
-          video: storage().localPath(rec.playbackKey!),
+          video: await storage().ensureLocal(rec.playbackKey!),
           outDir: tmp,
           width: rec.width!,
           height: rec.height!,
@@ -244,7 +244,7 @@ export async function analyzeRecording(job: AnalysisJob) {
       let lastT = 0;
       try {
         await runTracker({
-          video: storage().localPath(rec.playbackKey!),
+          video: await storage().ensureLocal(rec.playbackKey!),
           width: rec.width!,
           height: rec.height!,
           durationMs: rec.durationMs!,
@@ -425,7 +425,7 @@ export async function analyzeRecording(job: AnalysisJob) {
           try {
             const r = await reviewMoment(
               {
-                video: storage().localPath(rec.playbackKey!),
+                video: await storage().ensureLocal(rec.playbackKey!),
                 tmp,
                 index: i,
                 contextStartMs: p.recommendation.contextStartMs,

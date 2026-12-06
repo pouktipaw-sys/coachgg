@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { LEGAL_LINKS, LegalFooter } from "@/components/legal/LegalFooter";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto max-w-3xl px-5 py-8">
-      <header className="flex items-center justify-between">
+    <div className="flex min-h-screen flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line/60 px-4 py-4 sm:px-8">
         <Logo />
-        <nav className="flex gap-4 text-sm text-muted">
-          <Link href="/legal/mentions" className="hover:text-text">Mentions légales</Link>
-          <Link href="/legal/confidentialite" className="hover:text-text">Confidentialité</Link>
+        <nav className="flex flex-wrap gap-3 text-sm text-muted" aria-label="Textes légaux">
+          {LEGAL_LINKS.map((l) => <Link key={l.href} href={l.href} className="hover:text-text">{l.label}</Link>)}
         </nav>
       </header>
-      <article className="mt-10 space-y-6 text-sm leading-relaxed text-muted [&_h1]:font-display [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:text-text [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-text [&_strong]:text-text">
-        {children}
-      </article>
-    </main>
+      <main className="flex-1 px-4 py-10 sm:px-8">{children}</main>
+      <LegalFooter />
+    </div>
   );
 }

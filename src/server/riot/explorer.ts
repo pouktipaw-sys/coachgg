@@ -43,7 +43,7 @@ const rank = (entries: RiotLeagueEntry[]) =>
     .map((e) => ({ queue: e.queueType, label: RANKED_QUEUES[e.queueType]!, tier: e.tier, division: e.rank, lp: e.leaguePoints, wins: e.wins, losses: e.losses }));
 
 /** Partie MATCH-V5 depuis le cache, sinon Riot (puis mise en cache). */
-async function cachedMatch(c: RiotClient, id: string): Promise<RiotMatch> {
+export async function cachedMatch(c: RiotClient, id: string): Promise<RiotMatch> {
   const hit = await prisma.riotMatchCache.findUnique({ where: { riotMatchId: id } });
   if (hit) return hit.data as unknown as RiotMatch;
   const m = await c.match(id);
@@ -51,7 +51,7 @@ async function cachedMatch(c: RiotClient, id: string): Promise<RiotMatch> {
   return m;
 }
 
-async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {

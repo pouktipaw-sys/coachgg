@@ -8,6 +8,7 @@ import { badRequest, notFound } from "../errors";
 import { PermanentJobError, enqueueJob, retryJob, setJobProgress } from "../jobs";
 import { notify } from "../notifications";
 import { afterMatchSaved } from "../matches/service";
+import { notifyPostGame } from "../postgame";
 import { env } from "@/lib/env";
 import { COMPACT_VERSION, compactTimeline, type CompactTimeline } from "@/lib/riot/timelineFacts";
 import { RANKED_QUEUES, RiotApiError, RiotNotConfiguredError, convertRiotMatch, participantTimeline, riotClient, type RiotClient } from "./client";
@@ -36,6 +37,7 @@ async function importOne(userId: string, puuid: string, riotMatchId: string, cli
     if (mine && !mine.userId) {
       await prisma.matchParticipant.update({ where: { id: mine.id }, data: { userId } });
       await afterMatchSaved(existing.id);
+      await notifyPostGame(userId, existing.id).catch(() => false); // partie récente : bilan d'après-partie
       return "linked";
     }
     return "already";
@@ -86,6 +88,7 @@ async function importOne(userId: string, puuid: string, riotMatchId: string, cli
     }
   }
   await afterMatchSaved(created.id);
+  await notifyPostGame(userId, created.id).catch(() => false); // partie récente : bilan d'après-partie
   return "imported";
 }
 

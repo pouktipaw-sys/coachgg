@@ -27,6 +27,12 @@ model User {
   passwordHash String
   displayName  String
   role         UserRole  @default(USER)
+  // Offre (limites d'utilisation) : FREE par défaut ; PREMIUM attribuée par un administrateur (aucun paiement intégré).
+  plan         String    @default("FREE")
+  planUntil    DateTime?
+  // Conditions d'utilisation et politique de confidentialité acceptées à l'inscription (preuve du consentement).
+  termsAcceptedAt DateTime?
+  termsVersion    String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -63,6 +69,14 @@ model User {
   friendRequestsRecv Friendship[] @relation("FriendAddressee")
   funChallengesSent FunChallenge[] @relation("FunChallengeCreator")
   funChallengesRecv FunChallenge[] @relation("FunChallengeOpponent")
+  scoutReports    ScoutReport[]
+  matchupNotes    MatchupNote[]
+  streamOverlay   StreamOverlay?
+  pushSubscriptions PushSubscription[]
+  challenges      Challenge[]
+  videoComments   VideoComment[]
+  watchSessions   WatchSession[]
+  quizResults     QuizResult[]
 }
 
 // ─────────────────────────── Coach conversationnel ───────────────────────────
@@ -227,6 +241,8 @@ model PlayerProfile {
   autoClipDeaths        Boolean          @default(true)
   autoClipFights        Boolean          @default(false)
   onboardingCompletedAt DateTime?
+  // Tableau de bord : « PROGRESS » (je veux progresser) ou « COMPETITIVE » (joueur avancé, équipe) ; null = selon le niveau.
+  dashboardMode         String?
   updatedAt             DateTime         @updatedAt
 }
 
@@ -381,6 +397,8 @@ model Recording {
   @@unique([deviceId, clientUploadId])
   @@index([ownerId, createdAt])
   @@index([matchId])
+  comments      VideoComment[]
+  watchSessions WatchSession[]
 }
 
 enum MomentKind {
@@ -673,6 +691,9 @@ model Team {
   reports     TeamMatchReport[]
   shares      SharePermission[]
   goals       Goal[]
+  scrims      Scrim[]
+  draftPlans  DraftPlan[]
+  scoutReports ScoutReport[]
 }
 
 model TeamMembership {
@@ -1121,4 +1142,195 @@ model MetaBenchmark {
   deathsSq   Float  @default(0)
 
   @@id([patch, role, championId])
+}
+
+// ───────────────────────────── Outils compétitifs ─────────────────────────────
+
+// Rapport de scouting d'une équipe adverse (Riot ID publics) : calculé une fois, consultable ensuite.
+model ScoutReport {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId    String? // partagé avec un groupe (facultatif)
+  team      Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  name      String
+  platform  String
+  riotIds   String[]
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([teamId])
+}
+
+// Carnet de matchups : note personnelle par champion et adversaire (opponent "" = note générale sur le champion).
+model MatchupNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  champion  String // identifiant Data Dragon (ex. « Ahri »)
+  opponent  String   @default("")
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, champion, opponent])
+}
+
+// Scrim d'un groupe : résultat, draft, objectifs.
+model Scrim {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdById String?
+  opponent    String
+  playedAt    DateTime
+  side        String // BLUE | RED
+  result      String // WIN | LOSS
+  ourPicks    String[] // identifiants Data Dragon, dans l'ordre haut, jungle, milieu, tireur, soutien
+  ourBans     String[]
+  theirPicks  String[]
+  theirBans   String[]
+  stats       Json // { durationMin, kills, deaths, firstBlood, firstTower, firstDragon, dragons, oppDragons, barons, heralds, grubs, towers, oppTowers }
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([teamId, playedAt])
+}
+
+// Draft préparée par un groupe (planificateur).
+model DraftPlan {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdById String?
+  name        String
+  side        String // BLUE | RED
+  picks       String[] // 5 emplacements (haut → soutien), "" si vide
+  bans        String[]
+  enemyBans   String[]
+  notes       String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@index([teamId])
+}
+
+// Overlay OBS : page publique (jeton secret) qui affiche rang et bilan du jour.
+model StreamOverlay {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  options   Json? // { theme, show: [...] }
+  createdAt DateTime @default(now())
+}
+
+// Repères de phase de voie (parties collectées) : sommes à 5, 10, 15 et 20 min, par champion et rôle.
+// Moyennes = somme / parties. Écarts = joueur − adversaire direct.
+model MetaLaneStat {
+  patch      String
+  championId Int
+  role       String
+  minute     Int
+  games      Int @default(0)
+  gold       Int @default(0)
+  cs         Int @default(0)
+  xp         Int @default(0)
+  goldDiff   Int @default(0)
+  csDiff     Int @default(0)
+  xpDiff     Int @default(0)
+
+  @@id([patch, championId, role, minute])
+}
+
+// Notifications push (téléphone, navigateur) : un abonnement par appareil.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+// Défi ciblé : un objectif chiffré sur les prochaines parties (ex. « 4 morts maximum »), vérifié automatiquement.
+model Challenge {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // deaths_max | cs_per_min | vision_per_min | cs_at_10
+  target    Float
+  games     Int       @default(3) // nombre de parties du défi
+  reason    String // pourquoi ce défi (mesure qui l'a motivé)
+  status    String    @default("ACTIVE") // ACTIVE | SUCCEEDED | FAILED | CANCELLED
+  results   Json      @default("[]") // [{ matchId, value, met }]
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+
+  @@index([userId, status])
+}
+
+// Quiz de connaissance : scores (record personnel).
+model QuizResult {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([userId, score])
+}
+
+// Relecture en équipe : commentaire horodaté sur une vidéo (visible par tous ceux qui voient la vidéo).
+model VideoComment {
+  id          String   @id @default(cuid())
+  recordingId String
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  atMs        Int
+  text        String
+  createdAt   DateTime @default(now())
+
+  @@index([recordingId, atMs])
+}
+
+// Relecture pilotée : un joueur (le « coach ») contrôle la lecture ; les autres suivent (lecture, pause, position).
+model WatchSession {
+  id          String    @id @default(cuid())
+  recordingId String
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  leaderId    String
+  leader      User      @relation(fields: [leaderId], references: [id], onDelete: Cascade)
+  playing     Boolean   @default(false)
+  positionMs  Int       @default(0)
+  rate        Float     @default(1)
+  updatedAt   DateTime  @updatedAt
+  endedAt     DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recordingId])
+}
+
+// Erreurs serveur (et navigateur) regroupées par empreinte : vues par les administrateurs, qui sont prévenus.
+model ErrorEvent {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
+  source      String // server | client | worker
+  message     String
+  stack       String?
+  path        String?
+  count       Int       @default(1)
+  firstSeen   DateTime  @default(now())
+  lastSeen    DateTime  @default(now())
+  notifiedAt  DateTime?
+  resolvedAt  DateTime?
+
+  @@index([lastSeen])
 }

@@ -53,7 +53,7 @@ export async function exportClip(job: AnalysisJob) {
   try {
     const out = path.join(tmp, "export.mp4");
     const spec = {
-      video: storage().localPath(rec.playbackKey),
+      video: await storage().ensureLocal(rec.playbackKey),
       out,
       startMs: clip.startMs,
       endMs: clip.endMs,

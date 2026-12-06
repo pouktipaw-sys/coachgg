@@ -1,4 +1,5 @@
 import { AppNav } from "@/components/AppNav";
+import { LegalFooter } from "@/components/legal/LegalFooter";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
 
@@ -14,7 +15,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="lg:flex">
       <AppNav user={user} unread={unread} invites={invites} friendRequests={friendRequests} isAdmin={user.role === "ADMIN"} />
-      <main className="anim-rise min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 lg:pb-10">{children}</main>
+      <main className="anim-rise min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 lg:pb-10">
+        {children}
+        <div className="mt-12 -mx-4 md:-mx-8"><LegalFooter compact /></div>
+      </main>
     </div>
   );
 }
