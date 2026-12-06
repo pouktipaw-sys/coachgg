@@ -16,6 +16,7 @@ import { CONFIDENCE_LABELS } from "@/lib/annotations/schema";
 import { planSegments, type Segment } from "@/lib/analysis/recapPlan";
 import { momentChips } from "@/lib/analysis/chips";
 import { pickMoments, severity } from "@/lib/analysis/severity";
+import { storyOf } from "@/lib/analysis/momentStory";
 import type { GameReport } from "./analysis/ai";
 import { env } from "@/lib/env";
 
@@ -151,6 +152,18 @@ export async function renderRecap(job: AnalysisJob) {
           advice: m.advice,
           confidence: CONFIDENCE_LABELS[m.confidence],
           origin: origin(m),
+          // Leçon en 4 temps jouée pendant la pause + mesures dessinées sur la minimap (portée, distances, disparus).
+          story: (() => {
+            const st = storyOf(m);
+            // Leçon complète (4 temps) pour les erreurs les plus coûteuses ; version courte (le danger, la bonne
+            // option) pour les autres quand la récap en compte beaucoup : le rythme reste soutenu.
+            const full = moments.length <= 4 || !costly.length || costly.includes(m);
+            return {
+              ...st,
+              beats: full ? st.beats : st.beats.filter((b) => b.key === "threat" || b.key === "fix"),
+              eventMs: st.eventMs != null && st.eventMs > startMs && st.eventMs < endMs ? st.eventMs : null,
+            };
+          })(),
         };
       }),
     };

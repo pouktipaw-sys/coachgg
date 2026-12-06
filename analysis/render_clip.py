@@ -415,6 +415,95 @@ def draw_timed_path(d, a, g, clock, alpha, sp, space, small, width, col, label, 
         tag(d, (head[0] + 12, head[1] - 12), f"{name} (non vu)" if hidden else name, col, f)
 
 
+def draw_measures(layer: Image.Image, ms: dict, sp: Space, f, stage: int, be: float, clock: float, alt_arrow: dict | None, fix_e: float | None):
+    """Mesures de la leçon sur la minimap agrandie (story.measures), révélées étape par étape :
+    stage 0 (ce que tu vois) : ennemis disparus (fantômes « ? » à leur dernière position) et ennemis sortis du brouillard ;
+    stage ≥ 1 (le danger)    : portée d'engagement autour de toi, distances aux ennemis à portée, allié le plus proche,
+                               rapport de force ; stage ≥ 2 : « toi » rejoue la bonne option le long de la flèche conseillée."""
+    d = ImageDraw.Draw(layer)
+    P = lambda q: sp.pt(q, "MINIMAP")  # noqa: E731
+    side = sp.rect("MINIMAP")[2]
+    me = P(ms["me"])
+    red, blue, gold, white = COLORS["enemy"], COLORS["ally"], COLORS["actual"], (240, 240, 250)
+    dim0 = 1.0 if stage <= 0 else 0.55
+    # ① Ennemis disparus : fantôme à la dernière position connue.
+    for m in ms.get("missing", []):
+        if stage < 0:
+            break
+        c = P(m)
+        a = int(255 * dim0 * min(1.0, (be if stage == 0 else 1) / 0.4))
+        r = 12
+        dashed(d, [(c[0] + r * math.cos(t), c[1] + r * math.sin(t)) for t in [k * math.pi / 8 for k in range(17)]], red + (a,), 2, dash=5, gap=4)
+        d.text((c[0] - 4, c[1] - 9), "?", font=f, fill=red + (a,))
+        if stage == 0:
+            tag(d, (c[0] + 16, c[1] - 10), f"{m['name']} · non vu {m['unseenSec']} s" if m.get("unseenSec") else f"{m['name']} · jamais vu", red, f)
+    # Ennemis sortis du brouillard : double anneau qui pulse.
+    for e in ms.get("enemies", []):
+        if stage < 0 or not e.get("fromFog"):
+            continue
+        c = P(e)
+        k = (clock % 900) / 900
+        for kk in (k, (k + 0.5) % 1):
+            rr = 10 + 18 * kk
+            d.ellipse([c[0] - rr, c[1] - rr, c[0] + rr, c[1] + rr], outline=red + (int(230 * (1 - kk) * dim0),), width=2)
+        if stage == 0:
+            tag(d, (c[0] + 18, c[1] + 8), f"{e['name'] or 'Ennemi'} sort du brouillard", red, f)
+    if stage < 1:
+        return
+    # ② Le danger : portée d'engagement, distances, allié le plus proche, rapport de force.
+    k_in = 1 - (1 - min(1.0, (be if stage == 1 else 9) / 0.55)) ** 3
+    R = ms["rangeR"] * side * (0.25 + 0.75 * k_in)
+    hot = ms["count"]["enemies"] > 0
+    ring = red if hot else white
+    fill = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+    ImageDraw.Draw(fill).ellipse([me[0] - R, me[1] - R, me[0] + R, me[1] + R], fill=ring + (46 if hot else 22,))
+    layer.alpha_composite(fill)
+    pts = [(me[0] + R * math.cos(t), me[1] + R * math.sin(t)) for t in [k * math.pi / 24 for k in range(49)]]
+    dashed(d, pts, ring + (235,), 2, dash=8, gap=5)
+    if stage == 1 and k_in > 0.9:
+        tag(d, (me[0] + R + 6, me[1] - R), "portée ~1 400", ring, f)
+    for e in ms.get("enemies", []):
+        if not e.get("inRange"):
+            continue
+        c = P(e)
+        tip = (me[0] + (c[0] - me[0]) * k_in, me[1] + (c[1] - me[1]) * k_in)
+        d.line([me, tip], fill=red + (240,), width=3)
+        if k_in > 0.9:
+            tag(d, ((me[0] + c[0]) / 2 + 6, (me[1] + c[1]) / 2 - 10), f"{e['units']:,} u".replace(",", " "), red, f)
+    na = ms.get("nearestAlly")
+    if na:
+        c = P(na)
+        tip = (me[0] + (c[0] - me[0]) * k_in, me[1] + (c[1] - me[1]) * k_in)
+        dashed(d, [me, tip], blue + (235,), 2, dash=7, gap=6)
+        d.ellipse([c[0] - 6, c[1] - 6, c[0] + 6, c[1] + 6], outline=blue + (255,), width=2)
+        if k_in > 0.9:
+            far = na["units"] > 2500
+            tag(d, ((me[0] + c[0]) / 2 + 6, (me[1] + c[1]) / 2 + 6), f"{na['name'] or 'Allié'} · {na['units']:,} u{' — trop loin' if far else ''}".replace(",", " "), blue, f)
+    d.ellipse([me[0] - 7, me[1] - 7, me[0] + 7, me[1] + 7], fill=gold + (255,), outline=(8, 8, 18, 255), width=2)
+    # Rapport de force en grand, en haut de la minimap agrandie.
+    cnt = ms["count"]
+    if cnt["enemies"] > 0:
+        bad = cnt["enemies"] > cnt["allies"]
+        txt = f"{cnt['allies']} CONTRE {cnt['enemies']}"
+        bf = font(22, True)
+        tw = d.textlength(txt, font=bf)
+        x0, y0, sw, _ = sp.rect("MINIMAP")
+        bx, by = x0 + (sw - tw) / 2 - 16, y0 + 10 - (1 - k_in) * 14
+        d.rounded_rectangle([bx, by, bx + tw + 32, by + 38], radius=19, fill=(8, 8, 18, 235), outline=(red if bad else white) + (255,), width=2)
+        d.text((bx + 16, by + 6), txt, font=bf, fill=(red if bad else white) + (255,))
+        PLACED.append((bx, by, bx + tw + 32, by + 38))
+    # ③ La bonne option : un « toi » fantôme suit la flèche conseillée jusqu'à la zone sûre.
+    if stage >= 2 and alt_arrow and fix_e is not None and fix_e > ALT_DRAW_SEC:
+        g = alt_arrow["geometry"]
+        a_, b_ = P(g["from"]), P(g["to"])
+        k = min(1.0, (fix_e - ALT_DRAW_SEC) / 1.1)
+        k = k * k * (3 - 2 * k)
+        q = (a_[0] + (b_[0] - a_[0]) * k, a_[1] + (b_[1] - a_[1]) * k)
+        d.ellipse([q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8], fill=gold + (150,), outline=COLORS["alternative"] + (255,), width=2)
+        if k >= 1:
+            tag(d, (q[0] + 14, q[1] - 6), "hors de portée", COLORS["alternative"], f)
+
+
 def wrap(d, text, f, max_w):
     words, lines, cur = text.split(), [], ""
     for w in words:
@@ -588,27 +677,52 @@ def render(spec: dict):
     cues: list[tuple[str, float]] = []  # bruitages (nom, seconde dans cette partie)
     seam_in, seam_out = spec.get("seamIn"), spec.get("seamOut")
     from motion_cards import SEAM_SEC, ease_out as _ease, karaoke, seam  # noqa: E402
+    import lesson  # noqa: E402
     s_ui = out_w / 1280
+    plans = {m["id"]: lesson.beat_plan(m.get("story")) for m in moments}
 
     def emit(img: Image.Image, t: float, freeze=None):
         nonlocal written
         PLACED.clear()
         PENDING.clear()
         src = img
+        plan = plans.get(freeze["id"], []) if freeze else []
+        stage, be = (lesson.active(plan, freeze["elapsed"]) if plan else (-1, 0.0))
+        fix_t0 = lesson.beat_start(plan, "fix") if plan else None
         if freeze:
-            # Pause sur la décision : petit coup de zoom de caméra (Kenzo), puis immobilité avant l'explication.
-            z = 1 + 0.06 * _ease(freeze["elapsed"] / 0.6)
-            if z > 1.001:
-                zw, zh = int(out_w * z), int(out_h * z)
-                img = src.resize((zw, zh), Image.BILINEAR).crop(((zw - out_w) // 2, (zh - out_h) // 2, (zw - out_w) // 2 + out_w, (zh - out_h) // 2 + out_h))
-            if freeze["elapsed"] == 0:
+            e = freeze["elapsed"]
+            if plan:
+                # Leçon : zoom puis poussée lente, projecteur sur le jeu (désaturé, assombri), schémas vifs par-dessus.
+                img = lesson.spotlight(lesson.camera_zoom(src, e), e / 0.5)
+                for b in plan:  # un déclic à chaque étape, un carillon sur la règle à retenir
+                    if abs(e - b["t0"]) < 0.5 / FPS:
+                        cues.append(("chime" if b["key"] == "rule" else "click", written / FPS))
+            else:
+                # Pause sur la décision : petit coup de zoom de caméra (Kenzo), puis immobilité avant l'explication.
+                z = 1 + 0.06 * _ease(e / 0.6)
+                if z > 1.001:
+                    zw, zh = int(out_w * z), int(out_h * z)
+                    img = src.resize((zw, zh), Image.BILINEAR).crop(((zw - out_w) // 2, (zh - out_h) // 2, (zw - out_w) // 2 + out_w, (zh - out_h) // 2 + out_h))
+                if abs(e - 0.9) < 0.5 / FPS and freeze.get("advice"):
+                    cues.append(("click", written / FPS))
+            if e == 0:
                 cues.append(("hit", written / FPS))
-            if abs(freeze["elapsed"] - 0.9) < 0.5 / FPS and freeze.get("advice"):
-                cues.append(("click", written / FPS))
+        ev_m = next((m for m in moments if (m.get("story") or {}).get("eventMs") is not None and 0 <= t - m["story"]["eventMs"] <= 2200), None) if not freeze else None
+        if ev_m:
+            kev = (t - ev_m["story"]["eventMs"]) / 1000
+            img = lesson.event_flash(img, kev)
+            if kev < 0.5 / FPS * 2 and not any(c[0] == "hit" and abs(c[1] - written / FPS) < 0.5 for c in cues):
+                cues.append(("hit", written / FPS))
         active = []
         for a in anns:
             if freeze and a.get("recommendationId") == freeze["id"] and a["startMs"] <= freeze["decisionMs"] + 50 and a["endMs"] >= freeze["decisionMs"] - 50:
-                prog = min(1.0, freeze["elapsed"] / ALT_DRAW_SEC) if a["style"] == "alternative" else 1.0
+                if a["style"] == "alternative" and plan:
+                    # On pose le problème avant la réponse : la bonne option se dessine à l'étape « la bonne option ».
+                    if fix_t0 is None or freeze["elapsed"] < fix_t0:
+                        continue
+                    prog = lesson.ease_io((freeze["elapsed"] - fix_t0) / ALT_DRAW_SEC)
+                else:
+                    prog = lesson.ease_io(freeze["elapsed"] / ALT_DRAW_SEC) if a["style"] == "alternative" else 1.0
                 alpha = 1.0
             else:
                 alpha = fade(a, t)
@@ -628,7 +742,8 @@ def render(spec: dict):
         PATH_NAMES.clear()
         PATH_NAMES.update((x[0].get("label") or "") for x in active if x[0]["type"] == "path" and "times" in x[0]["geometry"])
         tracked_paths = any("suivi" in (x[0].get("label") or "") for x in mm_active)
-        if sp.mm and mm_active:
+        measures = (freeze.get("story") or {}).get("measures") if (freeze and plan) else None
+        if sp.mm and (mm_active or measures):
             crop, (ix, iy, side), (mx, my, mw, mh) = minimap_inset(src, sp)
             img = img.copy()
             img.paste(crop, (ix, iy))
@@ -657,14 +772,21 @@ def render(spec: dict):
             inset = InsetSpace(out_w, out_h, sp.mm, (ix, iy, side, side))
             for a, prog, alpha, clock in mm_active:
                 draw_annotation(layer, a, prog, alpha, inset, fonts["tag"], clock)
-        zoomed = bool(sp.mm and mm_active)
+            if measures:
+                alt = next((x[0] for x in mm_active if x[0]["type"] == "arrow" and x[0]["style"] == "alternative"), None)
+                draw_measures(layer, measures, inset, fonts["tag"], stage if stage >= 0 else -1, be, freeze["elapsed"] * 1000, alt, (freeze["elapsed"] - fix_t0) if fix_t0 is not None else None)
+        zoomed = bool(sp.mm and (mm_active or measures))
         for a, prog, alpha, clock in active:
             if zoomed and a.get("space") == "MINIMAP":
                 continue  # déjà dessinée en grand dans l'encart ; la vraie minimap est seulement encadrée
             draw_annotation(layer, a, prog, alpha, sp, fonts["tag"], clock)
         flush_tags()
         m = next((m for m in moments if m["contextStartMs"] <= t <= m["endMs"]), None)
-        if freeze:
+        if freeze and plan:
+            banner(layer, f"Pause · la leçon — {freeze['title']}", fonts["banner"], (251, 191, 36))
+            lesson.lesson_card(layer, freeze, plan, freeze["elapsed"], s_ui, CHIP_TONE)
+            phase_bar(layer, freeze, freeze["decisionMs"], fonts, out_w, out_h)
+        elif freeze:
             banner(layer, f"Pause · décision — {freeze['title']}", fonts["banner"], (251, 191, 36))
             if freeze["elapsed"] >= 0.6:
                 explanation_panel(layer, freeze, fonts, out_w, out_h)
@@ -677,9 +799,13 @@ def render(spec: dict):
                 banner(layer, f"Contexte — {m['title']}", fonts["banner"], (89, 213, 255))
             elif t < m["decisionMs"]:
                 banner(layer, f"Ralenti ×{str(m['slowdownRate']).replace('.', ',')} — {m['title']}", fonts["banner"], (196, 139, 255))
+                # Compte à rebours jusqu'à la décision (en temps de jeu) : le regard se prépare.
+                lesson.countdown_chip(layer, (m["decisionMs"] - t) / 1000, s_ui, int(58 * s_ui))
             else:
                 banner(layer, f"Conséquence — {m['title']}", fonts["banner"], (248, 113, 113))
             phase_bar(layer, m, t, fonts, out_w, out_h)
+        if ev_m:
+            lesson.event_slam(layer, ev_m["story"].get("consequence") or "", (t - ev_m["story"]["eventMs"]) / 1000, s_ui)
         footer(layer, spec.get("footer", "CoachGG"), fonts["small"])
         out = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
         # Raccords de la récap (loi du vecteur de Kenzo : même sens, coupe en plein mouvement) ;
@@ -707,7 +833,7 @@ def render(spec: dict):
         for m in moments:
             if m["id"] not in seen and t >= m["decisionMs"] and t - 1000 / FPS < m["decisionMs"]:
                 seen.add(m["id"])
-                for k in range(int(FREEZE_SEC * FPS)):
+                for k in range(int(lesson.pause_seconds(m.get("story"), FREEZE_SEC) * FPS)):
                     emit(img, m["decisionMs"], {**m, "elapsed": k / FPS})
         slow = next((m for m in moments if m["slowdownStartMs"] <= t < m["decisionMs"]), None)
         repeats = max(1, round(1 / slow["slowdownRate"])) if slow else 1

@@ -245,7 +245,7 @@ export function riskyProposal(m: RiskyMoment, opts: { durationMs: number; side: 
   };
 }
 
-function direction(dx: number, dy: number) {
+export function direction(dx: number, dy: number) {
   const a = (Math.atan2(-dy, dx) * 180) / Math.PI; // y vers le bas sur la minimap : nord = y négatif
   const names = ["à l'est", "au nord-est", "au nord", "au nord-ouest", "à l'ouest", "au sud-ouest", "au sud", "au sud-est"];
   return names[Math.round(((a + 360) % 360) / 45) % 8]!;

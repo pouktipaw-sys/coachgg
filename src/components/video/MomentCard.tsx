@@ -1,5 +1,9 @@
 "use client";
 import { momentChips, momentConsequences } from "@/lib/analysis/chips";
+import { storyOf, type BeatKey } from "@/lib/analysis/momentStory";
+
+// Mêmes teintes que la vidéo récap (analysis/lesson.py, BEAT_COLOR).
+const BEAT_TONE: Record<BeatKey, string> = { see: "#59d5ff", threat: "#f87171", fix: "#34d399", rule: "#fbbf24" };
 import { Icon, type IconName } from "@/components/icons";
 // Explication structurée d'un moment : 1 ce qui s'est passé · 2 pourquoi · 3 conséquences mesurées ·
 // 4 ce que tu aurais dû faire · 5 le conseil ; confiance et références repliées.
@@ -101,6 +105,7 @@ export function MomentCard({
   }
 
   const chips = momentChips(m.autoEvidence);
+  const story = storyOf(m);
   const consequences = momentConsequences(m.autoEvidence);
   const tone = KIND_TONE[m.kind];
   const why =
@@ -135,6 +140,32 @@ export function MomentCard({
           </ul>
         )}
       </header>
+
+      {/* La leçon en 4 temps (identique à la pause de la vidéo récap) : on pose le problème avant la réponse. */}
+      <section className="rounded-xl border border-line bg-panel-2/60 p-3.5" data-testid="moment-lesson" aria-label="La leçon en 4 temps">
+        <h4 className="label">La leçon en {story.beats.length} temps</h4>
+        <ol className="mt-2 space-y-2.5">
+          {story.beats.map((b, i) => (
+            <li key={b.key} className="flex gap-2.5">
+              <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold text-bg" style={{ background: BEAT_TONE[b.key] }}>
+                {i + 1}
+              </span>
+              <p>
+                <span className="font-display text-[11px] font-bold uppercase tracking-wide" style={{ color: BEAT_TONE[b.key] }}>{b.label}</span>
+                <br />
+                <span className={b.key === "fix" ? "text-win" : "text-text/90"}>{b.text}</span>
+              </p>
+            </li>
+          ))}
+        </ol>
+        {(story.consequence || story.reactionSec != null) && (
+          <p className="mt-2.5 text-xs text-muted">
+            {story.consequence && <span className="text-loss">{story.consequence}</span>}
+            {story.consequence && story.reactionSec != null && " · "}
+            {story.reactionSec != null && `${String(story.reactionSec).replace(".", ",")} s entre la décision et la conséquence`}
+          </p>
+        )}
+      </section>
 
       {pending && isOwner && (
         <div className="rounded-xl border border-warn/40 bg-warn/5 p-3 text-xs" data-testid="review-box">
