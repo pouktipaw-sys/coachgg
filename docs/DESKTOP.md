@@ -9,7 +9,7 @@
 | Découpage après match, file d'envoi reprenable, reprise après interruption | ✅ Testé |
 | Interface locale (configuration, appairage, test d'enregistrement) | ✅ Testé |
 | **Capture réelle de la fenêtre du jeu sous Windows (`gdigrab`)** | ⚠️ **Écrite, non testée** (environnement de développement Linux) |
-| Installeur Windows signé, démarrage automatique, icône de zone de notification | ⏳ Non fait |
+| Exécutable unique, installeur, démarrage automatique (voir « Packaging ») | ✅ Écrits ; signature et icône de zone de notification à faire |
 
 ## Choix technique
 Un **agent Node.js/TypeScript** pilote **FFmpeg** (un seul moteur pour la capture, l'encodage et le découpage) :
@@ -54,8 +54,26 @@ Rien n'est affiché ni conseillé pendant la partie. Aucune lecture mémoire, au
 6. Couper le réseau pendant l'envoi → reprise.
 7. Vérifier l'absence de toute alerte de l'anti-triche.
 
-## Packaging (à faire)
-Exécutable unique (Node SEA ou `pkg`) + `ffmpeg.exe` (build LGPL), installeur signé (MSIX ou Inno Setup), démarrage avec Windows, icône de zone de notification. Licence FFmpeg : utiliser une build LGPL et fournir les sources/notice correspondantes ; libx264 est GPL — en cas de distribution d'une build GPL, l'agent doit respecter la GPL, sinon privilégier les encodeurs matériels.
+## Packaging
+| Élément | État |
+|---|---|
+| Exécutable unique `CoachGG Agent.exe` (Node SEA, `scripts/build-desktop.mjs`) | ✅ Construit et lancé sous Linux (`status`, `start` + interface locale) ; Windows : construit par la CI |
+| `ffmpeg.exe` livré à côté (build **LGPL** BtbN), trouvé automatiquement (`desktop/src/runtime.ts`, ou `COACHGG_FFMPEG`) | ✅ |
+| Encodeur « auto » : NVIDIA → AMD → Intel → Windows Media Foundation → libx264, chacun **essayé** sur une image (`encoders.ts`) | ✅ Testé (Linux) ; à vérifier sur de vrais PC |
+| Installeur Inno Setup par utilisateur, sans droits admin, raccourci menu Démarrer, démarrage avec Windows (case cochée), désinstallation propre (`desktop/installer/coachgg.iss`) | ✅ Écrit ; compilé par la CI Windows |
+| CI GitHub Actions Windows (`.github/workflows/desktop.yml`) : exe, FFmpeg, licences, installeur, artefact | ✅ Écrite ; lancement manuel (« Run workflow ») ou étiquette `agent-v*` |
+| Signature du code | ⏳ Nécessite un certificat de signature de code (secrets `WINDOWS_CERT_PFX`, `WINDOWS_CERT_PASSWORD`) ; sans lui, SmartScreen avertit à l'installation |
+| Icône de zone de notification | ⏳ Non fait (l'agent tourne dans une fenêtre console réduite) |
+
+Construire localement : `node scripts/build-desktop.mjs` (exécutable pour la plateforme courante, dans `dist-desktop/`).
+
+**Licences embarquées** (`dist-desktop/licenses/`, installées dans `{app}\licenses`) : notice FFmpeg (LGPL 2.1+, build
+non modifiée, appelée comme programme séparé, remplaçable, lien vers les sources exactes et offre de les fournir),
+texte de licence de chaque bibliothèque npm embarquée (généré depuis le bundle), et Node.js (MIT). libx264 (GPL) n'est
+**pas** distribué : il n'est utilisé que si l'utilisateur installe lui-même un FFmpeg qui le contient.
+
+**Fenêtre en jeu** : dans l'exécutable installé, elle s'appuie encore sur `npx electron` (Node.js requis). À faire :
+livrer un petit exécutable Electron à côté, ou la remplacer par une fenêtre native.
 
 ## Sélection des champions (runes, objets, conseils)
 
@@ -79,7 +97,7 @@ npm run agent -- autostart on
 
 Ajoute un raccourci dans le dossier « Démarrage » de l'utilisateur (sans droits administrateur) : l'agent démarre
 réduit à l'ouverture de session et attend le client et les parties. `npm run agent -- autostart off` pour l'enlever.
-Ce n'est pas encore un installateur `.exe` : Node.js et le dossier du projet restent nécessaires.
+Avec l'installeur (`CoachGG-Agent-Setup-x.y.z.exe`), la case « Démarrer avec Windows » fait la même chose sans Node.js.
 
 ## Sorts d'invocateur, acceptation automatique, compagnon de partie
 

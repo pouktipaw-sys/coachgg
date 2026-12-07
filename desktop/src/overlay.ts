@@ -11,6 +11,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import type { MyStats } from "./liveclient";
 import type { GoldDiff, Timer } from "./ingame";
+import { appDir } from "./runtime";
 
 export type Skill = "Q" | "W" | "E" | "R";
 export type AbilityLevels = Record<Skill, number>;
@@ -84,7 +85,7 @@ export const ELECTRON_VERSION = "33.2.1";
 
 /** Lance la fenêtre (processus Electron séparé) ; la ferme à la fin de la partie. */
 export function launchOverlay(url: string, log: (m: string) => void): ChildProcess | null {
-  const main = path.join(__dirname, "..", "overlay", "main.cjs");
+  const main = path.join(appDir(), "overlay", "main.cjs");
   try {
     const child = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["--yes", `electron@${ELECTRON_VERSION}`, main, url], { stdio: "ignore", windowsHide: true });
     child.on("error", (e) => log(`fenêtre en jeu indisponible : ${e.message}`));

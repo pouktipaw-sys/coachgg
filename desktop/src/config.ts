@@ -24,7 +24,8 @@ export const configSchema = z.object({
       windowTitle: z.string().default("League of Legends (TM) Client"),
       fps: z.number().int().min(10).max(60).default(30),
       maxHeight: z.number().int().min(360).max(2160).default(1080),
-      encoder: z.enum(["libx264", "h264_nvenc", "h264_amf", "h264_qsv"]).default("libx264"),
+      // « auto » : premier encodeur qui fonctionne vraiment sur ce PC (carte graphique d'abord, voir encoders.ts).
+      encoder: z.enum(["auto", "libx264", "h264_nvenc", "h264_amf", "h264_qsv", "h264_mf", "libopenh264"]).default("auto"),
       quality: z.number().int().min(18).max(35).default(26),
       // Désactivés par défaut et non configurables dans cette version : aucune capture audio, micro ou webcam.
       audio: z.literal(false).default(false),

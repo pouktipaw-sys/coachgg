@@ -19,3 +19,4 @@ __pycache__/
 analysis/vision/.cache/
 analysis/vision/models/*.pt
 /backups/
+/dist-desktop/

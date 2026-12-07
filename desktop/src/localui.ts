@@ -136,7 +136,7 @@ table{width:100%;font-size:13px;border-collapse:collapse}td{padding:4px;border-t
 <label>Titre de la fenêtre du jeu</label><input id="title">
 <label>Images par seconde</label><select id="fps"><option>30</option><option>60</option></select>
 <label>Hauteur maximale</label><select id="height"><option>720</option><option>1080</option><option>1440</option></select>
-<label>Encodeur</label><select id="encoder"><option value="libx264">Processeur (libx264)</option><option value="h264_nvenc">NVIDIA (NVENC)</option><option value="h264_amf">AMD (AMF)</option><option value="h264_qsv">Intel (Quick Sync)</option></select>
+<label>Encodeur</label><select id="encoder"><option value="auto">Automatique (conseillé)</option><option value="h264_mf">Windows (Media Foundation)</option><option value="libx264">Processeur (libx264)</option><option value="h264_nvenc">NVIDIA (NVENC)</option><option value="h264_amf">AMD (AMF)</option><option value="h264_qsv">Intel (Quick Sync)</option></select>
 <label>Envoi</label><select id="mode"><option value="full">Partie entière</option><option value="clips">Séquences autour de mes événements (morts, éliminations, objectifs)</option></select>
 <label>Limite d'espace disque (Go)</label><input id="disk" type="number" min="1">
 <label><input id="del" type="checkbox" style="width:auto"> Supprimer la vidéo locale après envoi</label>

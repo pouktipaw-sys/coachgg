@@ -12,6 +12,7 @@ import { AGENT_VERSION, appHome, configSchema, loadConfig, saveConfig } from "./
 import { ffmpegAvailable, testRecording } from "./diagnostics";
 import { startLocalUi } from "./localui";
 import { setAutostart } from "./autostart";
+import { ffmpegBin, isPackaged } from "./runtime";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(name);
@@ -40,12 +41,12 @@ async function main() {
   }
   if (cmd === "status") {
     const a = new Agent(cfg);
-    console.log(JSON.stringify({ ...a.status(), paired: !!cfg.deviceToken, home: appHome(), ffmpeg: ffmpegAvailable() }, null, 2));
+    console.log(JSON.stringify({ ...a.status(), paired: !!cfg.deviceToken, home: appHome(), ffmpeg: ffmpegAvailable(), ffmpegPath: ffmpegBin(), packaged: isPackaged() }, null, 2));
     return;
   }
   if (cmd === "autostart") {
     const on = process.argv[3] !== "off";
-    const r = setAutostart(on, process.cwd());
+    const r = setAutostart(on, process.cwd(), undefined, isPackaged() ? process.execPath : null);
     console.log(on ? `✓ L'agent démarrera avec Windows (${r.file}).` : "✓ Lancement automatique désactivé.");
     return;
   }
