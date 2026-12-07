@@ -340,7 +340,7 @@ FIGHT_BARS_SEC = 3       # caméra non suivie : barres de vie mêlées pendant a
 FIGHT_CLOSE_BLIND = 0.15 # ... à moins de 15 % de la largeur
 FIGHT_GAP_SEC = 2.0
 HP_HIT = 0.06            # ta vie (interface) baisse d'au moins 6 % …
-HP_HIT_SEC = 3.0         # … en 3 s, avec un champion ennemi au contact à ±2 s : tu es dans un combat
+HP_HIT_SEC = 3.0         # … en 3 s, avec un champion ennemi au contact pendant la perte : tu es dans un combat
                          # (vraies parties : le mouvement de l'image ne suffit pas, la caméra bouge sans arrêt)
 HP_HIT_OWN = 0.01        # … et de l'action à l'écran : ≥ 1 % de l'image bouge par elle-même (vrais combats : 2-8 %)
 MAX_FIGHTS = 15
@@ -557,10 +557,11 @@ def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tu
         if ok.sum() >= 3:
             hp = np.interp(np.arange(n), np.nonzero(ok)[0], hp[ok])
             lag = max(1, int(round(HP_HIT_SEC * fps)))
-            k2 = max(1, int(round(2 * fps)))
-            # Ennemi au contact (≤ 30 % de la largeur de toi ou d'un allié) à ± 2 s : un ennemi qui passe au loin
-            # pendant que tu perds de la vie (tourelle, monstre, sort lointain) ne fait pas un combat.
-            enemy_near = np.array([engaged[max(0, i - k2) : i + k2 + 1].any() for i in range(n)])
+            k2 = max(1, int(round(2 * fps)))  # fenêtre de l'action à l'écran
+            # Ennemi au contact (≤ 30 % de la largeur de toi ou d'un allié, ± 1 s) DÈS LE DÉBUT de la perte : un ennemi
+            # qui passe au loin, ou qui n'arrive qu'après (tourelle, monstre, sort lointain), ne fait pas un combat.
+            enemy_near = np.zeros(n, bool)
+            enemy_near[lag:] = engaged_d[: n - lag]
             # De l'action à l'écran (sorts, coups) ; mouvement non mesurable (caméra trop rapide) : on ne refuse pas.
             def action(i: int) -> bool:
                 w = s.own[max(0, i - k2) : i + k2 + 1]
