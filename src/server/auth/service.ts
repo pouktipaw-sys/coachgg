@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TERMS_VERSION } from "@/lib/legal";
 import { prisma } from "../db";
 import { HttpError, badRequest } from "../errors";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "./password";
@@ -12,6 +13,8 @@ export const registerSchema = z.object({
   password: z.string().max(200),
   displayName: z.string().trim().min(2).max(40),
   inviteToken: z.string().max(200).optional(),
+  // Conditions d'utilisation, politique de confidentialité et âge minimal : acceptation obligatoire.
+  acceptTerms: z.literal(true, { message: "Accepte les conditions d'utilisation et la politique de confidentialité pour créer un compte." }),
 });
 
 export const loginSchema = z.object({
@@ -31,6 +34,8 @@ export async function register(raw: unknown) {
       email: input.email,
       displayName: input.displayName,
       passwordHash: await hashPassword(input.password),
+      termsAcceptedAt: new Date(),
+      termsVersion: TERMS_VERSION,
       profile: { create: {} },
     },
   });

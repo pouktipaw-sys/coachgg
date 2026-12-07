@@ -63,13 +63,16 @@ describe("client LoL : sélection des champions", () => {
     const api = {
       metaBuild: async () => (builds++, { build: { patch: "15.20", role: "MIDDLE", games: 400, winrate: 53, runes: { primaryStyleId: 8100, subStyleId: 8000, selectedPerkIds: [1, 2, 3, 4, 5, 6, 7, 8, 9] }, items: [{ itemId: 3089, name: "Coiffe" }] } }),
       draftAdvice: async () => ({ advice: { patch: "15.20", counters: [{ championId: 1, name: "Annie", winrate: 55, games: 40 }], best: [], bans: [] } }),
+      matchupNotes: async (champion: number | null, opponent: number | null) => (notesAsked.push([champion, opponent]), { notes: [{ id: "n1", kind: "champion", champion: "Ahri", opponent: "", championName: "Ahri", opponentName: "", text: "Garder le E" }] }),
     } as unknown as CoachApi;
+    const notesAsked: [number | null, number | null][] = [];
     const unpaired = new ChampSelectAssistant(configSchema.parse({}), api, lcuOf);
     await unpaired.tick();
     expect(unpaired.message).toMatch(/appaire ce PC/);
     const a = new ChampSelectAssistant(configSchema.parse({ deviceToken: "t" }), api, lcuOf);
     await a.tick();
-    expect(a.snapshot()).toMatchObject({ status: "in_champ_select", advice: { counters: [{ name: "Annie" }] } });
+    expect(a.snapshot()).toMatchObject({ status: "in_champ_select", advice: { counters: [{ name: "Annie" }] }, notes: [{ text: "Garder le E" }] });
+    expect(notesAsked).toHaveLength(1); // carnet demandé une fois tant que la sélection ne change pas
     expect(builds).toBe(0); // pas encore verrouillé
     s = session(true);
     await a.tick();
@@ -80,6 +83,7 @@ describe("client LoL : sélection des champions", () => {
     s = null;
     await a.tick();
     expect(a.status).toBe("idle");
+    expect(a.notes).toEqual([]);
     expect(new ChampSelectAssistant(configSchema.parse({ deviceToken: "t" }), api, () => null).status).toBe("client_closed");
   });
 

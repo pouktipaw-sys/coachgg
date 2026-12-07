@@ -12,3 +12,7 @@ par le code, libres d'usage). Convertis en Opus mono 32 kb/s pour rester légers
 | `chime.ogg` | objectif de la prochaine partie (fin du bilan) |
 
 Règle de Kenzo : peu de bruitages, seulement aux temps forts, volume bas. Pas de musique par défaut.
+| `daf-dum.ogg` | grosse frappe grave : ouverture de la récap et numéro de chapitre (montage Liamsi) |
+| `daf-tak.ogg` | petite frappe sèche (réserve, montage Liamsi) |
+
+`daf-dum` et `daf-tak` viennent aussi du kit de Kenzo (Earshot, MIT), convertis en Vorbis.

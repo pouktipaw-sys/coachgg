@@ -91,11 +91,11 @@ export const EXERCISES: Exercise[] = [
   },
   {
     id: "first-ward",
-    title: "Première balise posée avant 3:30",
-    why: "La première balise te protège du premier passage du jungler adverse.",
-    check: (f) => (f.wardsBefore10 == null ? null : f.firstWardSec != null && f.firstWardSec <= 210),
+    title: "Première balise posée avant 2:30",
+    why: "Depuis le patch 26.01, les camps apparaissent à 0:55 : le premier passage du jungler adverse arrive entre 1:45 et 2:45. La balise doit être là avant.",
+    check: (f) => (f.wardsBefore10 == null ? null : f.firstWardSec != null && f.firstWardSec <= 150),
     gap: (fs) => {
-      const g = fs.filter((f) => f.wardsBefore10 != null).map((f) => (f.firstWardSec == null ? 2 : Math.max(0, f.firstWardSec - 210) / 60));
+      const g = fs.filter((f) => f.wardsBefore10 != null).map((f) => (f.firstWardSec == null ? 2 : Math.max(0, f.firstWardSec - 150) / 60));
       return g.length ? g.reduce((a, b) => a + b, 0) / g.length : 0;
     },
   },

@@ -7,6 +7,7 @@ import { type Lcu, orderSpells, readChampSelect } from "./lcu";
 
 type Advice = Awaited<ReturnType<CoachApi["draftAdvice"]>>["advice"];
 type Comp = Awaited<ReturnType<CoachApi["draftAdvice"]>>["comp"];
+type Notes = Awaited<ReturnType<CoachApi["matchupNotes"]>>["notes"];
 
 export class ChampSelectAssistant {
   status: "client_closed" | "idle" | "in_champ_select" = "client_closed";
@@ -16,6 +17,8 @@ export class ChampSelectAssistant {
   comp: Comp = null;
   /** Dernier build importé (fenêtre en jeu : ordre des sorts, prochain objet, objectif de sbires). */
   build: Awaited<ReturnType<CoachApi["metaBuild"]>>["build"] = null;
+  notes: Notes = [];
+  private notesKey = "";
   private applied: number | null = null; // champion pour lequel l'import a déjà été fait dans cette sélection
   private adviceKey = "";
   private adviceAt = 0;
@@ -28,7 +31,7 @@ export class ChampSelectAssistant {
   ) {}
 
   snapshot() {
-    return { status: this.status, message: this.message, advice: this.advice, comp: this.comp };
+    return { status: this.status, message: this.message, advice: this.advice, comp: this.comp, notes: this.notes };
   }
 
   async tick() {
@@ -53,6 +56,8 @@ export class ChampSelectAssistant {
       this.advice = null;
       this.comp = null;
       this.adviceKey = "";
+      this.notes = [];
+      this.notesKey = "";
       return;
     }
     this.status = "in_champ_select";
@@ -69,6 +74,18 @@ export class ChampSelectAssistant {
       const r = await this.api.draftAdvice(info.role, info.enemyLaner, info.taken, { allies: info.allies, enemies: info.enemies }).catch(() => ({ advice: null, comp: null }));
       this.advice = r.advice;
       this.comp = r.comp ?? null;
+    }
+    // Carnet de matchups : dès que mon champion ou celui de mon adversaire de voie est connu.
+    const nk = `${info.championId}|${info.enemyLaner}`;
+    if (nk !== this.notesKey && (info.championId || info.enemyLaner)) {
+      this.notesKey = nk;
+      const before = this.notes.length;
+      try {
+        this.notes = (await this.api.matchupNotes(info.championId || null, info.enemyLaner)).notes;
+      } catch {
+        this.notes = [];
+      }
+      if (this.notes.some((n) => n.kind === "matchup") && before !== this.notes.length) this.log(`carnet : ${this.notes.length} note(s) pour ce matchup`);
     }
     if (!info.locked) {
       this.message = info.championId ? "Champion survolé : les runes seront importées quand tu le verrouilles." : "Choisis ton champion.";

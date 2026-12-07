@@ -73,6 +73,7 @@ export default async function VideoPage({ params, searchParams }: { params: Prom
           initialAnnotations={toPlain<AnnotationDTO[]>(data.annotations)}
           isOwner={isOwner}
           initialTimeMs={initialTimeMs}
+          viewerId={user.id}
         />
       ) : (
         <RecordingStatusPanel id={rec.id} status={rec.status} errorMessage={rec.errorMessage} isOwner={isOwner} />

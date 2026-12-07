@@ -169,7 +169,7 @@ export function AnalysisPanel({
         <summary className="cursor-pointer">Ce que l&apos;analyse détecte — et ne détecte pas</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li><strong>Écran grisé</strong> (désaturation de la vue de jeu) → mort probable. Une mort n&apos;est jamais classée « erreur » automatiquement.</li>
-          <li><strong>Forte activité visuelle</strong> → engagement probable, ou simple mouvement de caméra (non distinguables).</li>
+          <li><strong>Combat</strong> : mouvement propre de l&apos;image <em>caméra retirée</em> (un simple déplacement de la caméra ou un saut via la minimap ne compte pas) et barres de vie de champions ennemis et alliés au contact. Le déroulé du combat n&apos;est pas jugé.</li>
           <li><strong>Marqueurs rouges sur la minimap</strong> apparus <em>avant</em> l&apos;événement — seulement si la zone minimap est définie. Leur nature n&apos;est pas identifiée.</li>
           <li>Pour chaque séquence : planche des secondes précédentes, observations chiffrées, confiance (jamais « élevée »).</li>
           <li>Non détecté : placement, compétences, ressources, objectifs, positions des champions, communications. Aucune lecture mémoire, aucune donnée de Riot.</li>

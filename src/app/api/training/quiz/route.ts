@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authed, json, readJson } from "@/server/http";
 import { prisma } from "@/server/db";
-import { buildQuiz } from "@/lib/quiz";
+import { buildQuiz } from "@/lib/videoQuiz";
 
 export const GET = authed(async (_req, user) => {
   const recs = await prisma.recommendation.findMany({

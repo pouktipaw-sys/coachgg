@@ -23,6 +23,7 @@ async function register(page: Page, name: string) {
   await page.fill("#displayName", name);
   await page.fill("#email", email);
   await page.fill("#password", "motdepasse-e2e");
+  await page.check("[data-testid=accept-terms]");
   await page.click("button:has-text('Créer un compte')");
   await page.waitForURL("**/app/onboarding");
   return email;

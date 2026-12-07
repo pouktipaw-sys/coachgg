@@ -1,7 +1,7 @@
 "use client";
 // Quiz vidéo : l'extrait se lance avant la décision et se met en pause pile au moment où tu devais choisir.
 import { useEffect, useRef, useState } from "react";
-import type { QuizQuestion } from "@/lib/quiz";
+import type { QuizQuestion } from "@/lib/videoQuiz";
 
 export function VideoQuiz() {
   const [qs, setQs] = useState<QuizQuestion[] | null>(null);

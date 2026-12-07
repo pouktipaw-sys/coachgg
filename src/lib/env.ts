@@ -66,6 +66,14 @@ export const env = {
   get analysisTimeoutSec() {
     return int("ANALYSIS_TIMEOUT_SEC", 1800);
   },
+  /** Montage des vidéos (récap, clips annotés) : « liamsi » (motion design, Chromium) par défaut, « classic » = ancien rendu Python. */
+  get montageEngine(): "liamsi" | "classic" {
+    return process.env.MONTAGE_ENGINE?.trim().toLowerCase() === "classic" ? "classic" : "liamsi";
+  },
+  /** Format de la vidéo récap : paysage (16:9) ou vertical (9:16, Shorts / Reels / TikTok). */
+  get recapFormat(): "landscape" | "vertical" {
+    return process.env.RECAP_FORMAT?.trim().toLowerCase() === "vertical" ? "vertical" : "landscape";
+  },
   get riotApiKey() {
     return process.env.RIOT_API_KEY?.trim() || null;
   },
@@ -79,6 +87,22 @@ export const env = {
   /** Nombre maximal de parties importées lors de la synchronisation de l'historique Riot. */
   get riotHistoryMax() {
     return int("RIOT_HISTORY_MAX", 200);
+  },
+  /**
+   * Stockage externe S3 compatible (Cloudflare R2, Backblaze B2, Oracle Object Storage, Scaleway, MinIO…).
+   * Les 4 variables STORAGE_S3_ENDPOINT, _BUCKET, _ACCESS_KEY_ID, _SECRET_ACCESS_KEY sont nécessaires ; sinon disque local.
+   */
+  get s3() {
+    const endpoint = process.env.STORAGE_S3_ENDPOINT?.trim();
+    const bucket = process.env.STORAGE_S3_BUCKET?.trim();
+    const accessKeyId = process.env.STORAGE_S3_ACCESS_KEY_ID?.trim();
+    const secretAccessKey = process.env.STORAGE_S3_SECRET_ACCESS_KEY?.trim();
+    if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) return null;
+    return { endpoint, bucket, accessKeyId, secretAccessKey, region: process.env.STORAGE_S3_REGION?.trim() || "auto" };
+  },
+  /** Jours pendant lesquels une vidéo déjà copiée dans le stockage externe reste aussi sur le disque (cache). */
+  get storageCacheDays() {
+    return int("STORAGE_CACHE_DAYS", 2);
   },
   get isProd() {
     return process.env.NODE_ENV === "production";

@@ -1,6 +1,6 @@
 """Récap de démonstration sur une vidéo du banc d'essai (pour travailler le montage et le motion design).
 
-    python analysis/bench/demo_recap.py <dossier_banc> <sortie.mp4> [--frames dossier]
+    python analysis/bench/demo_recap.py <dossier_banc> <sortie.mp4> [--frames dossier] [--liamsi] [--vertical]
 
 Utilise 25-suivi-webcam.mp4 et le vrai suivi (track.py) : même structure que la récap de l'appli (src/server/recap.ts),
 carte d'intro, chapitre, extrait annoté (ralenti, pause, schéma, conseil), carte de bilan.
@@ -99,7 +99,15 @@ def main():
     spec = {"mode": "recap", "out": out, "width": 1920, "height": 1080, "items": items}
     sp = os.path.join(tmp, "spec.json")
     json.dump(spec, open(sp, "w"))
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "render_clip.py"), sp], capture_output=True, text=True)
+    if "--spec-out" in sys.argv:  # spec seule (mise au point du montage : liamsi/montage/render.mjs --stills)
+        json.dump(spec, open(sys.argv[sys.argv.index("--spec-out") + 1], "w"))
+        return
+    if "--vertical" in sys.argv:
+        spec["format"] = "vertical"
+        json.dump(spec, open(sp, "w"))
+    # --liamsi : nouveau moteur de montage (liamsi/montage/render.mjs) au lieu de l'ancien rendu Python.
+    cmd = ["node", os.path.join(ROOT, "..", "liamsi", "montage", "render.mjs"), sp] if "--liamsi" in sys.argv else [sys.executable, os.path.join(ROOT, "render_clip.py"), sp]
+    r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         print(r.stderr[-800:])
         sys.exit(1)

@@ -12,6 +12,7 @@ import {
   parseClock,
   prevMoment,
   resetSeenAfterSeek,
+  skipCloseDecisions,
 } from "@/lib/annotations/coaching";
 import { KIND_LABELS, type AnnotationInput } from "@/lib/annotations/schema";
 import { api, errorMessage } from "@/lib/client";
@@ -22,11 +23,12 @@ import { MomentForm } from "./MomentForm";
 import { HpDropChart, lensSide, MinimapLens } from "./MinimapLens";
 import { readInstant, storyOf, type RefinedDecision } from "@/lib/analysis/momentStory";
 import { hpChart, lensClock, lensWindow } from "@/lib/annotations/measureMarks";
+import { TeamReview } from "./TeamReview";
 import type { AnnotationDTO, RecommendationDTO, RecordingDTO } from "./types";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 
-type Panel = { k: "moments" } | { k: "moment"; id: string } | { k: "annotate" } | { k: "form"; edit?: RecommendationDTO } | { k: "sync" };
+type Panel = { k: "moments" } | { k: "moment"; id: string } | { k: "annotate" } | { k: "form"; edit?: RecommendationDTO } | { k: "sync" } | { k: "team" };
 
 export function CoachingStudio({
   recording: initialRecording,
@@ -34,6 +36,7 @@ export function CoachingStudio({
   initialAnnotations,
   isOwner,
   initialTimeMs = null,
+  viewerId = "",
 }: {
   recording: RecordingDTO;
   initialMoments: RecommendationDTO[];
@@ -41,6 +44,8 @@ export function CoachingStudio({
   isOwner: boolean;
   /** Position de départ (lien « clip à l'horodatage », ex. depuis le coach). */
   initialTimeMs?: number | null;
+  /** Utilisateur qui regarde (relecture en équipe). */
+  viewerId?: string;
 }) {
   const [recording, setRecording] = useState(initialRecording);
   const [moments, setMoments] = useState(initialMoments);
@@ -63,8 +68,16 @@ export function CoachingStudio({
   const [showAnn, setShowAnn] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [pausedAt, setPausedAt] = useState<{ momentId: string; since: number } | null>(null);
+  const pausedAtRef = useRef(pausedAt);
+  useEffect(() => {
+    pausedAtRef.current = pausedAt;
+  }, [pausedAt]);
   const [pauseElapsed, setPauseElapsed] = useState(0);
   const [panel, setPanel] = useState<Panel>({ k: "moments" });
+  // Lien de relecture pilotée reçu d'un coéquipier (?watch=…) : onglet « Équipe » ouvert directement.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("watch")) setPanel({ k: "team" });
+  }, []);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -88,6 +101,10 @@ export function CoachingStudio({
   const internalSeekRef = useRef(false);
 
   const timings = useMemo(() => moments.map((m) => ({ ...m })), [moments]);
+  const timingsRef = useRef(timings);
+  useEffect(() => {
+    timingsRef.current = timings;
+  }, [timings]);
   const frame: Rect = useMemo(() => contentRect(size.w, size.h, videoDims.w, videoDims.h), [size, videoDims]);
   const minimap = recording.minimapRegion;
   const editing = panel.k === "annotate";
@@ -204,6 +221,7 @@ export function CoachingStudio({
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
+      if (pausedAtRef.current) skipCloseDecisions(timingsRef.current, seenRef.current, v.currentTime * 1000);
       setPausedAt(null);
       void v.play().catch(() => {});
     } else v.pause();
@@ -233,6 +251,8 @@ export function CoachingStudio({
   }
 
   function continuePlayback() {
+    const v = videoRef.current;
+    if (v) skipCloseDecisions(timings, seenRef.current, v.currentTime * 1000);
     setPausedAt(null);
     void videoRef.current?.play().catch(() => {});
   }
@@ -589,7 +609,10 @@ export function CoachingStudio({
           {isOwner && <TabBtn active={panel.k === "annotate"} onClick={() => { videoRef.current?.pause(); setPanel({ k: "annotate" }); }}>Annoter</TabBtn>}
           {isOwner && <TabBtn active={panel.k === "form"} onClick={() => { videoRef.current?.pause(); setPanel({ k: "form" }); }}>+ Moment</TabBtn>}
           {isOwner && <TabBtn active={panel.k === "sync"} onClick={() => setPanel({ k: "sync" })}>Synchro</TabBtn>}
+          <TabBtn active={panel.k === "team"} onClick={() => setPanel({ k: "team" })}>Équipe</TabBtn>
         </div>
+
+        {panel.k === "team" && <TeamReview recordingId={recording.id} viewerId={viewerId} isOwner={isOwner} videoRef={videoRef} seek={seek} />}
 
         {panel.k === "moments" && (
           moments.length === 0 ? (

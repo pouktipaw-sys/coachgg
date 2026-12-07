@@ -7,19 +7,28 @@ Toutes les variables sont lues côté serveur. Copiez `.env.example` en `.env`. 
 | `DATABASE_URL` | — | PostgreSQL (lu par `prisma.config.ts` et `src/server/db.ts`). |
 | `DATABASE_POOL_MAX` | 10 | Connexions max. du pool (adaptateur pg). |
 | `APP_URL` | `http://localhost:3000` | Origine publique (contrôle CSRF, liens). |
-| `STORAGE_DIR` | `./storage` | Stockage privé des vidéos (driver disque). |
+| `STORAGE_DIR` | `./storage` | Stockage privé des vidéos (disque ; cache si un stockage externe est configuré). |
+| `STORAGE_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | vide | Stockage externe compatible S3 des vidéos (voir docs/DEPLOY.md). |
+| `STORAGE_CACHE_DAYS` | `2` | Jours de conservation sur le disque des vidéos déjà copiées dans le stockage externe. |
+| `BACKUP_KEEP_DAYS` / `BACKUP_REMOTE_KEEP_DAYS` | `14` / `30` | Sauvegardes de la base gardées sur le serveur (ou le PC) / dans le stockage externe. |
 | `MAX_UPLOAD_BYTES` | 4 Go | Taille max d'un fichier. |
 | `USER_STORAGE_QUOTA_BYTES` | 20 Go | Quota par utilisateur. |
 | `MAX_VIDEO_DURATION_SEC` | 10800 | Durée max acceptée. |
 | `UPLOAD_CHUNK_BYTES` | 8 Mo | Taille des morceaux. Un proxy devant l'app doit accepter des corps de cette taille. |
 | `FFMPEG_THREADS` | 2 | Threads de transcodage. |
 | `FFMPEG_TIMEOUT_SEC` | 3600 | Durée max d'un traitement. |
+| `MONTAGE_ENGINE` | `liamsi` | Montage des récaps et des clips annotés : `liamsi` (motion design, Chromium de Playwright requis — `npx playwright-core install chromium`) ou `classic` (ancien rendu Python). Sans Chromium ou en cas d'échec, repli automatique sur `classic`. Voir `docs/LIAMSI.md`. |
+| `RECAP_FORMAT` | `landscape` | Format de la vidéo récap : `landscape` (16:9) ou `vertical` (9:16, Shorts / Reels / TikTok). |
+| `LIAMSI_WORKERS` | nb de cœurs (4 max) | Onglets Chromium qui rendent le montage en parallèle. |
 | `RIOT_API_KEY` | vide | Active l'import Riot. |
 | `ANALYSIS_AI` | (actif si clé) | `off` pour ne jamais envoyer d'images à Claude, même avec `ANTHROPIC_API_KEY`. |
+| `COACH_EFFORT` | `high` | Réflexion du coach IA : `low`, `medium`, `high` (plus précis, plus cher). |
+| `COACH_MONTHLY_BUDGET_USD` | vide (illimité) | Dépense IA maximale du coach par joueur et par mois ; au-delà, mode sans IA jusqu'au mois suivant. Visible dans la page Coach. |
 | `ANALYSIS_TRACKING` | (actif) | `off` pour désactiver le suivi des champions sur la minimap (modèle de vision CoachGG, gratuit, sans IA externe). Les icônes des champions sont téléchargées une fois depuis Data Dragon dans `STORAGE_DIR/ddragon`. |
 | `ANALYSIS_MODEL` | `claude-opus-5-5` | Modèle utilisé pour l'analyse IA des moments et le bilan. |
 | `ANALYSIS_AI_BUDGET_USD` | vide (pas de plafond) | Plafond mensuel de dépense IA (analyses + coach). Atteint : analyse par règles. Coûts relances comprises. |
 | `ANALYSIS_AI_MAX_MOMENTS` | 8 | Morts analysées par l'IA au maximum par vidéo. |
+| `ANALYSIS_AI_LOOKS` | 3 | Tours d'enquête de l'IA par mort : elle demande elle-même des images (jusqu'à 60 s avant la mort, zooms minimap, interface/sorts, champion), 4 par tour. `0` = les 6 images fixes seulement (moins cher). |
 | `ANALYSIS_AI_EFFORT` | `medium` | Effort de réflexion de Claude (`low` moins cher, `high` plus fouillé). |
 | `RIOT_HISTORY_MAX` | 200 | Nombre maximal de parties importées lors de la synchronisation de l'historique. |
 | `SMTP_URL` | vide | Envoi réel des emails (`smtp://` ou `smtps://user:pass@hôte:port`). Vide : logs serveur en dev, aucun envoi en prod. |

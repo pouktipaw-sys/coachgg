@@ -16,7 +16,7 @@
 - Emails : SMTP (`SMTP_URL`), invitations par email aux personnes sans compte.
 
 ## Prochaines étapes proposées
-1. **Phase 4 — suite** : outils de mesure livrés (vérité terrain manuelle/Riot, évaluation, banc d'essai). Reste à **constituer un jeu de ≥ 20 vraies parties étiquetées** et publier les chiffres ; détection automatique de la zone minimap ; distinguer combat / mouvement de caméra ; croiser avec la timeline MATCH-V5 (morts horodatées) quand une clé Riot est disponible.
+1. **Phase 4 — suite** : outils de mesure livrés (vérité terrain manuelle/Riot, évaluation, banc d'essai). Reste à **constituer un jeu de ≥ 20 vraies parties étiquetées** et publier les chiffres ; détection automatique de la zone minimap ; ~~distinguer combat / mouvement de caméra~~ (livré : auto-0.3.0, à confirmer sur vraies parties) ; croiser avec la timeline MATCH-V5 (morts horodatées) quand une clé Riot est disponible.
 2. **Phase 5 — suite** : dérouler la liste de vérification Windows de DESKTOP.md, puis exécutable unique + installeur signé + démarrage automatique.
 3. Import Riot : valider avec une vraie clé (timeline et rang sont livrés, testés uniquement contre un serveur simulé) ; demander une clé de production ; Riot Sign On pour vérifier les identités.
 4. Coach : valider le mode IA avec une vraie clé (qualité, coût réel, taux de cache), puis construire un jeu d'évaluation de questions/réponses attendues.

@@ -6,7 +6,7 @@
 //    objets visibles dans le tableau des scores (voir ingame.ts).
 // Aucune information que le jeu ne te donne pas déjà, aucune action à ta place.
 // Fenêtre transparente qui ne capte pas les clics (Electron, téléchargé à la première utilisation).
-// DÉSACTIVÉE par défaut (overlay.enabled dans config.json, ou la case dans l'interface locale).
+// ACTIVÉE par défaut ; se coupe avec la case de l'interface locale (overlay.enabled dans config.json).
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import type { MyStats } from "./liveclient";

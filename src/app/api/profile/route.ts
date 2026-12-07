@@ -18,6 +18,7 @@ const schema = z.object({
   autoClipFights: z.boolean().optional(),
   retentionDays: z.number().int().min(7).max(3650).nullable().optional(),
   completeOnboarding: z.boolean().optional(),
+  dashboardMode: z.enum(["PROGRESS", "COMPETITIVE"]).nullable().optional(),
 });
 
 export const GET = authed(async (_req, user) => {

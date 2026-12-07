@@ -49,8 +49,8 @@ export const configSchema = z.object({
     })
     .prefault({}), // zod 4 : « prefault » applique les valeurs par défaut internes
   // Fenêtre par-dessus le jeu (tes infos seulement : sort à monter, prochain objet, sbires/min contre ton rang).
-  // DÉSACTIVÉE par défaut ; le jeu doit être en « fenêtré sans bordure ».
-  overlay: z.object({ enabled: z.boolean().default(false) }).prefault({}),
+  // ACTIVÉE par défaut (case à décocher dans l'interface locale) ; le jeu doit être en « fenêtré sans bordure ».
+  overlay: z.object({ enabled: z.boolean().default(true) }).prefault({}),
   champSelect: z
     .object({
       // Pendant la sélection des champions (client LoL, API locale officielle) : import de la page de runes et de

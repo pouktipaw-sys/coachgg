@@ -7,6 +7,8 @@ import { ComponentBars, DiffChart, MinuteChart, MODE_LABELS, RELIABILITY, ROLE_L
 import { requirePageUser } from "@/server/auth/page";
 import { HttpError } from "@/server/errors";
 import { getMatchReport } from "@/server/matches/service";
+import { buildPostGame } from "@/server/postgame";
+import { PostGameCard } from "@/components/PostGameCard";
 import { progressionFor } from "@/server/scores";
 import { prisma } from "@/server/db";
 import { visibleRecordingWhere } from "@/server/permissions";
@@ -87,6 +89,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
   const timeline = me?.puuid && match.source === "RIOT_API" ? await ensureTimelineFacts(match.id).catch(() => null) : null;
   const decisions = timeline && me?.puuid ? matchDecisions(timeline, me.puuid) : null;
   const mapUrl = decisions?.deaths.length ? await ddVersion().then((v) => `https://ddragon.leagueoflegends.com/cdn/${v}/img/map/map11.png`).catch(() => null) : null;
+  const postgame = me && me.userId === user.id ? await buildPostGame(user.id, id).catch(() => null) : null;
   const sides = [100, 200].map((s) => ({ side: s, players: match.participants.filter((p) => p.teamSide === s) })).filter((x) => x.players.length);
 
   return (
@@ -109,6 +112,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
           </>
         }
       />
+      {postgame && <PostGameCard b={postgame} />}
 
       {!me && <p className="card text-sm text-muted">Vous consultez ce match via un groupe : vous n&apos;y apparaissez pas.</p>}
 

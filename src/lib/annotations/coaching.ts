@@ -35,6 +35,14 @@ export function crossedDecision(
   return null;
 }
 
+/** Reprise après une pause pédagogique : les moments dont la décision tombe dans les `graceMs` suivantes (même mort
+ * vue sous plusieurs angles, combat juste avant la mort…) sont considérés comme vus, pour ne pas re-bloquer la lecture
+ * toutes les quelques dixièmes de seconde. */
+export const RESUME_GRACE_MS = 4000;
+export function skipCloseDecisions(moments: MomentTiming[], seen: Set<string>, tMs: number, graceMs = RESUME_GRACE_MS) {
+  for (const m of moments) if (m.decisionMs >= tMs - 50 && m.decisionMs <= tMs + graceMs) seen.add(m.id);
+}
+
 /** Après un seek, les moments situés après la nouvelle position redeviennent « à voir ». */
 export function resetSeenAfterSeek(moments: MomentTiming[], seen: Set<string>, tMs: number) {
   for (const m of moments) if (m.decisionMs > tMs) seen.delete(m.id);

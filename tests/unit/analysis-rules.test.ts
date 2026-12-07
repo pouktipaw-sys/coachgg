@@ -71,6 +71,19 @@ describe("règles d'analyse assistée", () => {
     expect(() => recommendationInputSchema.parse(p!.recommendation)).not.toThrow();
   });
 
+  it("combat (caméra retirée, champions au contact) : titre « Combat », preuves chiffrées, pas de mention caméra ambiguë", () => {
+    const metrics = { fight: 1, ratioToMedian: 9.5, enemiesMax: 3, alliesMax: 2, engagedShare: 0.8, strongShare: 1, cameraSpeed: 0.03 };
+    const [p] = buildProposals(
+      base([{ type: "high_activity", startMs: 8000, endMs: 14000, confidence: "MEDIUM", metrics, context: { fromMs: 0, toMs: 8000 }, sheet: null }]),
+      { durationMs: 30000, gameStartOffsetMs: null },
+    );
+    expect(p!.recommendation.title).toMatch(/^Combat à /);
+    expect(p!.recommendation.confidence).toBe("LOW");
+    expect(p!.recommendation.observations.join(" ")).toMatch(/caméra retirée.*3 barre\(s\) de vie ennemie\(s\) et 2 alliée\(s\).*80 %/s);
+    expect(p!.recommendation.observations.join(" ")).not.toMatch(/ne distingu/);
+    expect(() => recommendationInputSchema.parse(p!.recommendation)).not.toThrow();
+  });
+
   it("écarte un événement sans contexte suffisant (début de vidéo)", () => {
     expect(buildProposals(base([{ ...grey(null), startMs: 1000, endMs: 6000 }]), { durationMs: 30000, gameStartOffsetMs: null })).toEqual([]);
   });
@@ -102,7 +115,7 @@ describe("bilan expert : erreurs récurrentes", () => {
   it("la priorité n°1 du bilan traite l'erreur la plus récurrente", () => {
     const rep = gameReportRules([m(["level"], "ENGAGEMENT"), m(["blind"], "VISION"), m(["blind"], "VISION"), m(["blind"], "VISION")]);
     expect(rep.patterns[0]).toBe("3 morts sans balise dans la moitié adverse");
-    expect(rep.priorities[0]!.title).toBe("Vision et minimap");
+    expect(rep.priorities[0]!.title).toBe("Vision et suivi du jungler");
     expect(rep.priorities[0]!.why).toMatch(/Erreur récurrente mesurée/);
     expect(rep.summary).toMatch(/Erreur qui revient le plus : 3 morts sans balise/);
   });

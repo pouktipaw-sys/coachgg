@@ -1,8 +1,10 @@
 "use client";
 // Espace détente : 4 jeux (culture LoL / esport / Riot, silhouette, champions mélangés, devine le sort),
-// seul ou à plusieurs sur le même appareil (chacun son tour, on se passe le téléphone).
-import { useEffect, useMemo, useState } from "react";
+// seul ou à plusieurs sur le même appareil (chacun son tour, on se passe le téléphone), ou en défi entre amis :
+// une partie seul, envoyée à des amis qui rejouent exactement les mêmes manches (même graine).
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CULTURE, sameName, shuffle, titleQuestion, type ChampLite, type CultureQuestion } from "@/lib/fun/culture";
+import { ROUNDS, isChallengeGame, verdict } from "@/lib/fun/challenge";
 
 type Game = "culture" | "silhouette" | "mix" | "spell";
 const GAMES: { id: Game; title: string; text: string }[] = [
@@ -11,7 +13,6 @@ const GAMES: { id: Game; title: string; text: string }[] = [
   { id: "mix", title: "Champions mélangés", text: "2 champions superposés : trouve les deux." },
   { id: "spell", title: "Devine le sort", text: "Une icône de sort : à qui est-elle ?" },
 ];
-const ROUNDS = 10;
 const CDN = "https://ddragon.leagueoflegends.com/cdn";
 
 export function FunZone() {
@@ -23,18 +24,41 @@ export function FunZone() {
   const [turn, setTurn] = useState(0);
   const [scores, setScores] = useState<number[]>([0]);
   const [seed, setSeed] = useState(1);
+  const [challenges, setChallenges] = useState<ChallengeList | null>(null);
+  const [relever, setRelever] = useState<ChallengeView | null>(null); // défi reçu en cours
+
+  const loadChallenges = useCallback(() => {
+    fetch("/api/fun/challenges").then((r) => (r.ok ? r.json() : null)).then((d) => d && setChallenges(d)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch("/api/fun/champions").then((r) => r.json()).then((d) => { setChamps(d.champions ?? []); setVersion(d.version ?? ""); }).catch(() => {});
-  }, []);
+    loadChallenges();
+  }, [loadChallenges]);
 
-  function start(g: Game) {
+  function start(g: Game, withSeed?: number, solo = false) {
+    const ps = solo ? ["Moi"] : players;
+    if (solo) setPlayers(ps);
     setGame(g);
     setRound(0);
     setTurn(0);
-    setScores(players.map(() => 0));
-    setSeed(Math.floor(Math.random() * 1e9));
+    setScores(ps.map(() => 0));
+    setSeed(withSeed ?? 1 + Math.floor(Math.random() * 1e9));
   }
+
+  const accept = useCallback((c: ChallengeView) => {
+    if (c.seed == null || !isChallengeGame(c.game)) return;
+    setRelever(c);
+    start(c.game, c.seed, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Lien d'une notification : /app/fun?defi=<id> ouvre directement le défi.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("defi");
+    if (!id) return;
+    fetch(`/api/fun/challenges/${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null)).then((c: ChallengeView | null) => c && accept(c)).catch(() => {});
+  }, [accept]);
   function done(points: number) {
     setScores((s) => s.map((v, k) => (k === turn ? v + points : v)));
     setRound((r) => r + 1);
@@ -44,6 +68,7 @@ export function FunZone() {
   if (!game)
     return (
       <div className="space-y-5">
+        <ChallengesPanel list={challenges} onAccept={accept} />
         <section className="card space-y-3">
           <p className="font-display text-lg font-bold">Joueurs</p>
           <p className="text-sm text-muted">Seul, ou jusqu&apos;à 6 sur le même appareil : chacun son tour, on se passe le téléphone.</p>
@@ -56,6 +81,7 @@ export function FunZone() {
             ))}
           </div>
           {players.length < 6 && <button className="btn-ghost" onClick={() => setPlayers((ps) => [...ps, `Joueur ${ps.length + 1}`])}>+ Ajouter un joueur</button>}
+          <p className="text-xs text-muted">⚔️ Seul, à la fin d&apos;une partie de Quiz culture, Silhouette ou Champions mélangés, tu peux <strong>défier tes amis</strong> : ils rejoueront exactement les mêmes manches.</p>
         </section>
         <div className="grid gap-3 sm:grid-cols-2">
           {GAMES.map((g) => (
@@ -70,19 +96,24 @@ export function FunZone() {
 
   const total = ROUNDS * players.length;
   if (round >= total) {
+    if (relever)
+      return <ChallengeResult c={relever} score={scores[0] ?? 0} onClose={() => { setRelever(null); setGame(null); loadChallenges(); window.history.replaceState(null, "", "/app/fun"); }} />;
     const best = Math.max(...scores);
     return (
-      <div className="card-glow space-y-4 text-center" data-testid="fun-results">
-        <p className="eyebrow">Fin de partie</p>
-        <ol className="mx-auto max-w-sm space-y-1">
-          {players.map((p, k) => ({ p, s: scores[k]! })).sort((a, b) => b.s - a.s).map((x, k) => (
-            <li key={k} className={`flex justify-between rounded-lg px-3 py-1 ${x.s === best ? "bg-accent/15 font-bold" : ""}`}><span>{k === 0 ? "🏆 " : ""}{x.p}</span><span>{x.s} pts</span></li>
-          ))}
-        </ol>
-        <div className="flex justify-center gap-2">
-          <button className="btn-primary" onClick={() => start(game)}>Rejouer</button>
-          <button className="btn-ghost" onClick={() => setGame(null)}>Autre jeu</button>
+      <div className="space-y-4">
+        <div className="card-glow space-y-4 text-center" data-testid="fun-results">
+          <p className="eyebrow">Fin de partie</p>
+          <ol className="mx-auto max-w-sm space-y-1">
+            {players.map((p, k) => ({ p, s: scores[k]! })).sort((a, b) => b.s - a.s).map((x, k) => (
+              <li key={k} className={`flex justify-between rounded-lg px-3 py-1 ${x.s === best ? "bg-accent/15 font-bold" : ""}`}><span>{k === 0 ? "🏆 " : ""}{x.p}</span><span>{x.s} pts</span></li>
+            ))}
+          </ol>
+          <div className="flex justify-center gap-2">
+            <button className="btn-primary" onClick={() => start(game)}>Rejouer</button>
+            <button className="btn-ghost" onClick={() => setGame(null)}>Autre jeu</button>
+          </div>
         </div>
+        {players.length === 1 && isChallengeGame(game) && <ChallengeFriends game={game} seed={seed} score={scores[0] ?? 0} onSent={loadChallenges} />}
       </div>
     );
   }
@@ -91,8 +122,8 @@ export function FunZone() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <button className="text-muted underline" onClick={() => setGame(null)}>← Jeux</button>
-        <span className="text-muted">Manche {Math.floor(round / players.length) + 1}/{ROUNDS}</span>
+        <button className="text-muted underline" onClick={() => { setGame(null); setRelever(null); }}>← Jeux</button>
+        <span className="text-muted">{relever ? `Défi de ${relever.creator} · ` : ""}Manche {Math.floor(round / players.length) + 1}/{ROUNDS}</span>
         <span className="flex flex-wrap gap-2">{players.map((p, k) => <span key={k} className={`badge ${k === turn ? "border-accent/60 bg-accent/15 text-accent-2" : "border-line text-muted"}`}>{p} · {scores[k]}</span>)}</span>
       </div>
       {players.length > 1 && <p className="text-center font-display text-lg">À toi, <strong className="text-gradient">{players[turn]}</strong></p>}
@@ -210,5 +241,114 @@ function SpellRound({ champs, onDone }: { champs: ChampLite[]; onDone: (p: numbe
         <Next ok={result} text={`${data.spell.name} (${data.spell.key}) de ${data.champion.name}.`} onNext={() => onDone(result ? 2 : 0)} />
       )}
     </section>
+  );
+}
+
+// ─────────────────────────── Défis entre amis ───────────────────────────
+
+type ChallengeView = {
+  id: string; game: string; gameTitle: string; max: number | null; mine: boolean; creator: string; opponent: string;
+  creatorScore: number; opponentScore: number | null; playedAt: string | null; seed: number | null;
+};
+type ChallengeList = { toPlay: ChallengeView[]; recent: ChallengeView[] };
+
+function ChallengesPanel({ list, onAccept }: { list: ChallengeList | null; onAccept: (c: ChallengeView) => void }) {
+  if (!list || (!list.toPlay.length && !list.recent.length)) return null;
+  const line = (c: ChallengeView) => {
+    if (c.opponentScore == null) return `${c.gameTitle} · ${c.opponent} n'a pas encore joué (ton score : ${c.creatorScore})`;
+    const r = verdict(c.creatorScore, c.opponentScore);
+    const meWin = c.mine ? r === "loss" : r === "win";
+    const tag = r === "draw" ? "🤝 Égalité" : meWin ? "🏆 Gagné" : "❌ Perdu";
+    return `${tag} · ${c.gameTitle} · ${c.creator} ${c.creatorScore} – ${c.opponentScore} ${c.opponent}`;
+  };
+  return (
+    <section className="card space-y-3" data-testid="fun-challenges">
+      <p className="font-display text-lg font-bold">⚔️ Défis entre amis</p>
+      {list.toPlay.map((c) => (
+        <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2">
+          <span><strong>{c.creator}</strong> te défie au <strong>{c.gameTitle}</strong> : {c.creatorScore} pts à battre{c.max ? ` sur ${c.max}` : ""}</span>
+          <button className="btn-primary" onClick={() => onAccept(c)}>Relever le défi</button>
+        </div>
+      ))}
+      {list.recent.length > 0 && (
+        <ul className="space-y-1 text-sm text-muted">
+          {list.recent.slice(0, 8).map((c) => <li key={c.id}>{line(c)}</li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ChallengeFriends({ game, seed, score, onSent }: { game: string; seed: number; score: number; onSent: () => void }) {
+  const [friends, setFriends] = useState<{ id: string; displayName: string }[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch("/api/friends").then((r) => (r.ok ? r.json() : { friends: [] })).then((d) => setFriends((d.friends ?? []).map((f: { userId: string; displayName: string }) => ({ id: f.userId, displayName: f.displayName })))).catch(() => setFriends([]));
+  }, []);
+  async function send() {
+    setBusy(true);
+    const r = await fetch("/api/fun/challenges", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ game, seed, score, friendIds: picked }) });
+    const d = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (r.ok) {
+      setMsg(`Défi envoyé à ${d.sent} ami(s) ! Ils rejoueront les mêmes manches.`);
+      setPicked([]);
+      onSent();
+    } else setMsg(d.message ?? "Envoi impossible.");
+  }
+  return (
+    <section className="card space-y-3" data-testid="fun-challenge-friends">
+      <p className="font-display text-lg font-bold">⚔️ Défie tes amis</p>
+      <p className="text-sm text-muted">Ils joueront exactement les mêmes manches. Score à battre : <strong>{score}</strong>.</p>
+      {friends == null ? (
+        <p className="text-sm text-muted">Chargement…</p>
+      ) : !friends.length ? (
+        <p className="text-sm text-muted">Ajoute des amis pour les défier. <a href="/app/friends" className="underline">Amis</a></p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {friends.map((f) => {
+              const on = picked.includes(f.id);
+              return (
+                <button key={f.id} type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== f.id) : [...p, f.id].slice(0, 10)))} className={`badge ${on ? "border-accent/60 bg-accent/15 text-accent-2" : "border-line text-muted"}`}>
+                  {on ? "✓ " : ""}{f.displayName}
+                </button>
+              );
+            })}
+          </div>
+          <button className="btn-primary" disabled={!picked.length || busy || msg?.startsWith("Défi envoyé") === true} onClick={send}>Envoyer le défi</button>
+        </>
+      )}
+      {msg && <p role="status" className="text-sm">{msg}</p>}
+    </section>
+  );
+}
+
+function ChallengeResult({ c, score, onClose }: { c: ChallengeView; score: number; onClose: () => void }) {
+  const [res, setRes] = useState<{ result: "win" | "loss" | "draw"; creatorScore: number } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`/api/fun/challenges/${c.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ score }) })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (r.ok) setRes(d); else setErr(d.message ?? "Score non enregistré."); })
+      .catch(() => setErr("Score non enregistré."));
+  }, [c.id, score]);
+  return (
+    <div className="card-glow space-y-4 text-center" data-testid="fun-challenge-result">
+      <p className="eyebrow">Défi de {c.creator} · {c.gameTitle}</p>
+      {res ? (
+        <>
+          <p className="font-display text-3xl font-bold">{res.result === "win" ? "🏆 Tu as gagné !" : res.result === "loss" ? "❌ Perdu…" : "🤝 Égalité !"}</p>
+          <p className="text-lg">{c.creator} <strong>{res.creatorScore}</strong> – <strong>{score}</strong> toi</p>
+          <p className="text-sm text-muted">{c.creator} a reçu le résultat.</p>
+        </>
+      ) : err ? (
+        <p className="text-loss">{err}</p>
+      ) : (
+        <p className="text-muted">Envoi du score…</p>
+      )}
+      <button className="btn-primary" onClick={onClose}>Retour aux jeux</button>
+    </div>
   );
 }

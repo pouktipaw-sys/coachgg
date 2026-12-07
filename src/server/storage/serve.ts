@@ -6,6 +6,9 @@ const MAX_RANGE = 8 * 1024 * 1024;
 
 export async function serveVideo(req: Request, key: string, opts: { downloadName?: string } = {}) {
   const st = storage();
+  // Fichier seulement dans le stockage externe : lecture directe par le navigateur (URL signée, plages gérées par le stockage).
+  const remote = await st.remoteUrl(key, { contentType: "video/mp4", disposition: opts.downloadName ? `attachment; filename="${encodeURIComponent(opts.downloadName)}"` : "inline" });
+  if (remote) return new Response(null, { status: 302, headers: { Location: remote, "Cache-Control": "private, no-store" } });
   const size = await st.size(key);
   if (size == null) throw notFound("Fichier vidéo");
   const headers: Record<string, string> = {

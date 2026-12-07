@@ -52,6 +52,31 @@ export default async function CapturePage() {
         <PairingCode />
       </section>
 
+      <section className="card-glow space-y-3" data-testid="desktop-extras">
+        <h2 className="h2">En plus de la capture</h2>
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-white/10 p-3">
+            <p className="font-semibold">Runes et build importés tout seuls</p>
+            <p className="mt-1 text-sm text-muted">
+              Dès que tu verrouilles ton champion, l&apos;agent crée la page de runes, l&apos;ensemble d&apos;objets et les sorts d&apos;invocateur conseillés
+              dans le client (Saut éclair reste sur ta touche). Tu peux tout modifier ensuite. Conseils de contre et de bannissement dans l&apos;interface locale.
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/10 p-3">
+            <p className="font-semibold">Fenêtre en jeu (activée par défaut)</p>
+            <p className="mt-1 text-sm text-muted">
+              Sort à monter, prochain objet, sbires/min face à ton rang, écart d&apos;or et minuteurs : dragon, héraut, baron, inhibiteurs, plus les sorts et buffs
+              ennemis que tu signales. Jeu en <strong>fenêtré sans bordure</strong>.
+            </p>
+            <ul className="mt-2 space-y-0.5 text-xs text-muted">
+              <li><kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+1…5</kbd> Saut éclair ennemi (haut, jungle, milieu, tireur, support)</li>
+              <li><kbd className="rounded bg-panel-2 px-1">Ctrl+Alt+1…5</kbd> son autre sort</li>
+              <li><kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+B</kbd> / <kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+R</kbd> buff bleu / rouge ennemi tombé</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section className="card space-y-3">
         <h2 className="h2">Appareils ({active.length})</h2>
         {devices.length === 0 ? (
@@ -120,7 +145,7 @@ export default async function CapturePage() {
         <ul className="list-disc space-y-1 pl-5 text-muted">
           <li>Capture la <strong>seule fenêtre du jeu</strong> (FFmpeg gdigrab). Pas de son, pas de micro, pas de webcam.</li>
           <li>Détecte le début et la fin de partie via l&apos;API locale du client, en lecture seule. Il mémorise les événements (morts, éliminations, objectifs) pour les exploiter <strong>après</strong> le match : synchronisation de la vidéo, découpage, mesure de précision.</li>
-          <li>Aucun affichage ni conseil pendant la partie, aucune lecture mémoire, aucune interaction avec Vanguard.</li>
+          <li>Fenêtre en jeu : uniquement des infos que le jeu te donne déjà (API officielle du jeu et ce que tu signales). Aucune lecture mémoire, aucune action à ta place, aucune interaction avec Vanguard.</li>
           <li>Stockage local limité (20 Go par défaut), nettoyage après envoi, reprise des envois et des enregistrements interrompus.</li>
         </ul>
       </section>

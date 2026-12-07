@@ -27,7 +27,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       } else if (mode === "register") {
         const r = await api<{ teamInvitation: boolean }>("/api/auth/register", {
           method: "POST",
-          json: { email: f.get("email"), password: f.get("password"), displayName: f.get("displayName"), inviteToken: params.get("invite") ?? undefined },
+          json: { email: f.get("email"), password: f.get("password"), displayName: f.get("displayName"), inviteToken: params.get("invite") ?? undefined, acceptTerms: f.get("acceptTerms") === "on" },
         });
         router.push(r.teamInvitation ? "/app/invitations" : "/app/onboarding");
         router.refresh();
@@ -86,6 +86,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <p className="rounded-lg border border-accent/30 bg-accent/5 p-2 text-xs" data-testid="invite-notice">
           Vous avez été invité dans un groupe. Inscrivez-vous avec l&apos;adresse email qui a reçu l&apos;invitation : vous pourrez ensuite l&apos;accepter ou la refuser.
         </p>
+      )}
+      {mode === "register" && (
+        <label className="flex items-start gap-2 text-xs text-muted">
+          <input type="checkbox" name="acceptTerms" required className="mt-0.5" data-testid="accept-terms" />
+          <span>
+            J&apos;accepte les <Link href="/legal/cgu" target="_blank" className="text-accent-2 underline">conditions d&apos;utilisation</Link> et la{" "}
+            <Link href="/legal/confidentialite" target="_blank" className="text-accent-2 underline">politique de confidentialité</Link>, et j&apos;ai au moins 15 ans
+            (ou l&apos;accord d&apos;un parent).
+          </span>
+        </label>
       )}
       {mode === "register" && (
         <p className="rounded-lg border border-warn/30 bg-warn/5 p-2 text-xs text-warn">

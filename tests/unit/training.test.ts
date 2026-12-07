@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISES, exerciseProgress, levelOf, matchFacts, pickExercises, tiltCheck, weekStart, weeklyImprovement, weeklyPlan, xpOf, type MatchFacts } from "@/lib/training";
-import { buildQuestion, buildQuiz, type QuizMoment } from "@/lib/quiz";
+import { buildQuestion, buildQuiz, type QuizMoment } from "@/lib/videoQuiz";
 import { gamePlan, scoutPlayer, type ScoutRow } from "@/lib/scouting";
 import { CULTURE, sameName, titleQuestion } from "@/lib/fun/culture";
 import type { CompactTimeline } from "@/lib/riot/timelineFacts";

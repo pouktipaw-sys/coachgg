@@ -301,10 +301,10 @@ describe("objectifs, export et suppression", () => {
     expect(await prisma.teamEmailInvite.count({ where: { id: token } })).toBe(0);
 
     // une autre adresse ne peut pas utiliser le jeton
-    const other = await register({ email: "autre@test.dev", password: "Motdepasse-solide-1", displayName: "Autre", inviteToken: token });
+    const other = await register({ email: "autre@test.dev", password: "Motdepasse-solide-1", displayName: "Autre", inviteToken: token, acceptTerms: true });
     expect(other.teamInvitation).toBeNull();
 
-    const joined = await register({ email: "nouveau@test.dev", password: "Motdepasse-solide-1", displayName: "Nouveau", inviteToken: token });
+    const joined = await register({ email: "nouveau@test.dev", password: "Motdepasse-solide-1", displayName: "Nouveau", inviteToken: token, acceptTerms: true });
     expect(joined.teamInvitation).not.toBeNull();
     // invitation normale : rien n'est accepté automatiquement
     expect(await prisma.teamMembership.count({ where: { teamId: team.id, userId: joined.user.id } })).toBe(0);

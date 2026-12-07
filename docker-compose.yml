@@ -1,8 +1,16 @@
-# Mise en ligne de CoachGG sur un serveur (ex. Oracle Cloud Always Free) : docs/DEPLOY.md
+# Mise en ligne de CoachGG sur un serveur (ex. VPS OVH ou Oracle Cloud) : docs/DEPLOY.md
 #   docker compose up -d --build
 # Services : base de données, migrations (une fois au démarrage), site, worker vidéo, HTTPS automatique.
+# Journaux techniques limités en taille (3 × 10 Mo par service), effacés automatiquement : politique de confidentialité.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
+    logging: *logging
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -19,6 +27,7 @@ services:
       retries: 20
 
   migrate:
+    logging: *logging
     build: .
     image: coachgg-app
     env_file: .env
@@ -31,6 +40,7 @@ services:
     restart: "no"
 
   web:
+    logging: *logging
     image: coachgg-app
     restart: unless-stopped
     env_file: .env
@@ -43,6 +53,7 @@ services:
         condition: service_completed_successfully
 
   worker:
+    logging: *logging
     image: coachgg-app
     restart: unless-stopped
     env_file: .env
@@ -51,11 +62,34 @@ services:
     command: ["npm", "run", "worker"]
     volumes:
       - storage:/app/storage
+      - ./backups:/app/backups:ro # sauvegardes de la base, copiées dans le stockage externe s'il est configuré
     depends_on:
       migrate:
         condition: service_completed_successfully
 
+  # Sauvegarde quotidienne de la base dans ./backups (14 jours gardés) : deploy/backup.sh
+  backup:
+    logging: *logging
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+      PGHOST: db
+      PGUSER: coachgg
+      PGDATABASE: coachgg
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: UTC
+    entrypoint: ["sh", "/backup.sh"]
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
   caddy:
+    logging: *logging
     image: caddy:2-alpine
     restart: unless-stopped
     ports:

@@ -87,7 +87,7 @@ export function traitsOf(s: Scouting): string[] {
 
 /** Plan de jeu en 3 phrases : début de partie, ce qu'il faut exploiter, ce qu'il faut éviter. */
 export function gamePlan(me: { champion: string }, opp: (Scouting & { champion: string }) | null): string[] {
-  if (!opp || opp.games < 3) return [`Joue ton début de partie habituel sur ${me.champion} : vision avant 3:30, pas de mort avant 10 minutes.`, "Garde un œil sur la minimap avant chaque échange.", "Prépare le premier dragon avec ton jungler."];
+  if (!opp || opp.games < 3) return [`Joue ton début de partie habituel sur ${me.champion} : vision avant 2:30, pas de mort avant 10 minutes.`, "Garde un œil sur la minimap avant chaque échange.", "Prépare le premier dragon avec ton jungler."];
   const plan: string[] = [];
   if ((opp.firstBloodRate ?? 0) >= 30 || (opp.soloKillsAvg ?? 0) >= 2) plan.push(`${opp.champion} attaque tôt : joue les niveaux 1 à 3 en sécurité, sous tes sbires, et pose une balise avant 3:00.`);
   else plan.push(`${opp.champion} joue plutôt passif tôt : prends l'avantage aux sbires et pousse ta vague pour arriver le premier aux escarmouches.`);

@@ -1,5 +1,6 @@
 // Matchs : saisie manuelle (toujours disponible) et import Riot (si configuré).
 import type { Prisma } from "@prisma/client";
+import { evaluateChallengesForMatch } from "../challenges";
 import { z } from "zod";
 import { prisma } from "../db";
 import { badRequest, notFound, HttpError } from "../errors";
@@ -146,6 +147,7 @@ export async function afterMatchSaved(matchId: string) {
   try {
     await computeAndStoreScores(matchId);
     await refreshTeamReportsForMatch(matchId);
+    await evaluateChallengesForMatch(matchId); // défis ciblés en cours des joueurs de la partie
   } catch (e) {
     console.error("[matches] calcul des notes échoué :", e instanceof Error ? e.message : e);
   }

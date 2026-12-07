@@ -16,6 +16,7 @@ import { availableForRecording, enforceDiskLimit, usedBytes } from "./storage";
 import { UploadQueue } from "./queue";
 import { ChampSelectAssistant } from "./champselect";
 import { Lcu, findLockfile, httpsTransport } from "./lcu";
+import { showNotification } from "./notify";
 
 export type AgentState = "idle" | "waiting_game" | "recording" | "processing" | "uploading" | "error";
 
@@ -75,6 +76,12 @@ export class Agent {
   marks: Mark[] = [];
   private board: { me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null = null;
   private overlayProc: ChildProcess | null = null;
+  /** Écran de chargement : habitudes du jungler adverse. */
+  liveScout: { champion: string; riotId: string; summary: string[]; link: string | null } | null = null;
+  /** Bilan d'après-partie : demandé au serveur quelques minutes après la fin (le temps que Riot publie la partie). */
+  postGame: { title: string; body: string; link: string; at: string } | null = null;
+  private postGameWait: { since: string; nextAt: number; tries: number } | null = null;
+  notifier: (title: string, body: string) => void = (t, b) => void showNotification(t, b);
   private probe: GameProbe;
   private api: CoachApi;
   private markerPath: string;
@@ -97,7 +104,28 @@ export class Agent {
       scouting: this.scouting,
       companion: this.companion,
       overlay: this.overlay,
+      postGame: this.postGame,
+      liveScout: this.liveScout,
     };
+  }
+
+  /** Après une partie : interroge le serveur jusqu'à ce que le bilan soit prêt (au plus ~10 min), puis notifie. */
+  async checkPostGame(now = Date.now()) {
+    const w = this.postGameWait;
+    if (!w || now < w.nextAt || !this.cfg.deviceToken) return;
+    w.tries++;
+    const r = await this.api.postGame(w.since).catch(() => null);
+    if (r?.postgame && r.text && Date.parse(r.postgame.playedAt) >= Date.parse(w.since)) {
+      this.postGameWait = null;
+      this.postGame = { title: r.text.title, body: r.text.body, link: new URL(r.postgame.links.match, this.cfg.serverUrl).toString(), at: new Date(now).toISOString() };
+      this.notifier(r.text.title, r.text.body);
+      this.log(`bilan d'après-partie : ${r.text.title}`);
+      return;
+    }
+    if (w.tries >= 8) {
+      this.postGameWait = null;
+      this.log("bilan d'après-partie : partie pas encore publiée par Riot, il arrivera dans tes notifications sur le site.");
+    } else w.nextAt = now + 75_000;
   }
 
   /** Reprise après interruption : un enregistrement laissé par un arrêt brutal est mis en file (MP4 fragmenté lisible). */
@@ -166,6 +194,18 @@ export class Agent {
     } catch {
       this.loadingScreen = null;
       this.scouting = null;
+      return;
+    }
+    // Analyse du jungler adverse : indépendante, un échec n'efface jamais l'écran de chargement.
+    if (!this.loadingScreen) return;
+    try {
+      const s = await this.api.liveScout();
+      if (s?.jungler) {
+        this.liveScout = { ...s.jungler, link: s.reportId ? new URL(`/app/scouting/${s.reportId}`, this.cfg.serverUrl).toString() : null };
+        this.log(`jungler adverse analysé : ${s.jungler.champion}`);
+      }
+    } catch {
+      this.liveScout = null;
     }
   }
 
@@ -213,7 +253,13 @@ export class Agent {
     this.loadingScreen = null;
     this.scouting = null;
     this.marks = [];
+    this.liveScout = null;
     const cur = this.current;
+    // Bilan : Riot publie la partie 1 à 3 min après la fin. « since » = début de partie (marge de 10 min).
+    if (this.cfg.deviceToken) {
+      const started = cur ? Date.parse(cur.startedAt) : Date.now() - 45 * 60_000;
+      this.postGameWait = { since: new Date(started - 10 * 60_000).toISOString(), nextAt: Date.now() + 90_000, tries: 0 };
+    }
     if (!cur?.handle) return;
     this.current = null;
     this.setState("processing", "Partie terminée : finalisation de la vidéo.");
@@ -304,6 +350,7 @@ export class Agent {
     this.timers.push(setInterval(safe(() => this.tick()), this.cfg.liveClient.pollMs));
     this.timers.push(setInterval(safe(() => this.processQueue()), 5000));
     this.timers.push(setInterval(safe(() => this.heartbeat()), 30_000));
+    this.timers.push(setInterval(safe(() => this.checkPostGame()), 15_000));
     void safe(() => this.tick())();
     void safe(() => this.heartbeat())();
   }

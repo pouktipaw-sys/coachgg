@@ -1,6 +1,7 @@
 // File de tâches persistante sur PostgreSQL (FOR UPDATE SKIP LOCKED).
 // Pas de Redis/broker supplémentaire en V1 : une seule dépendance d'infra.
-import type { AnalysisJob, JobType, Prisma } from "@prisma/client";
+import type { AnalysisJob, JobType } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 
 export const STALE_LOCK_MS = 15 * 60 * 1000;
@@ -34,14 +35,17 @@ export async function enqueueJob(input: {
  * est donc prise en UTC explicitement (PostgreSQL sous Windows est souvent réglé sur
  * l'heure locale, ce qui décalait les durées d'une heure).
  */
-export async function claimNextJob(workerId: string): Promise<AnalysisJob | null> {
+/** `only` / `except` : file de tâches dédiée (ex. la collecte des statistiques tourne à part de l'analyse vidéo). */
+export async function claimNextJob(workerId: string, filter: { only?: JobType[]; except?: JobType[] } = {}): Promise<AnalysisJob | null> {
+  const only = filter.only?.length ? Prisma.sql`AND type::text IN (${Prisma.join(filter.only)})` : Prisma.empty;
+  const except = filter.except?.length ? Prisma.sql`AND type::text NOT IN (${Prisma.join(filter.except)})` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     UPDATE "AnalysisJob" SET
       status = 'RUNNING', "lockedAt" = (now() AT TIME ZONE 'UTC'), "lockedBy" = ${workerId},
       attempts = attempts + 1, "startedAt" = (now() AT TIME ZONE 'UTC'), "updatedAt" = (now() AT TIME ZONE 'UTC'), error = NULL
     WHERE id = (
       SELECT id FROM "AnalysisJob"
-      WHERE "cancelRequested" = false AND (
+      WHERE "cancelRequested" = false ${only} ${except} AND (
         (status = 'PENDING' AND "runAfter" <= (now() AT TIME ZONE 'UTC'))
         OR (status = 'RUNNING' AND "lockedAt" < (now() AT TIME ZONE 'UTC') - (${STALE_LOCK_MS} * interval '1 millisecond'))
       )

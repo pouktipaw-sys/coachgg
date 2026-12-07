@@ -14,7 +14,8 @@ import { UploadQueue } from "../../desktop/src/queue";
 import { CoachApi } from "../../desktop/src/api";
 import { Agent } from "../../desktop/src/agent";
 import { configSchema } from "../../desktop/src/config";
-import { startLocalUi } from "../../desktop/src/localui";
+import { overlayPage, startLocalUi } from "../../desktop/src/localui";
+import vm from "node:vm";
 import { testRecording } from "../../desktop/src/diagnostics";
 
 const tmp = () => mkdtempSync(path.join(os.tmpdir(), "cgg-desk-"));
@@ -292,6 +293,19 @@ describe("agent complet (partie simulée, capture testsrc)", () => {
 });
 
 describe("interface locale", () => {
+  it("les scripts de la page et de la fenêtre en jeu sont valides (apostrophes échappées)", async () => {
+    const a = new Agent(cfg(), { home: tmp(), log: () => {} });
+    const ui = startLocalUi(a, { port: 47914, home: tmp() });
+    await new Promise((r) => setTimeout(r, 100));
+    const html = await new Promise<string>((resolve) =>
+      http.get({ host: "127.0.0.1", port: 47914, path: `/?t=${ui.token}` }, (r) => { let s = ""; r.on("data", (d) => (s += d)); r.on("end", () => resolve(s)); }),
+    );
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g), ...overlayPage("t").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
+    expect(scripts.length).toBeGreaterThanOrEqual(2);
+    for (const code of scripts) expect(() => new vm.Script(code)).not.toThrow();
+    ui.server.close();
+  });
+
   it("exige l'en-tête Host local et le jeton de lancement", async () => {
     const a = new Agent(cfg(), { home: tmp(), log: () => {} });
     const ui = startLocalUi(a, { port: 47912, home: tmp() });
