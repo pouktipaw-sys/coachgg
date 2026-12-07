@@ -1,4 +1,4 @@
-# Analyse vidéo assistée (phase 4) — `auto-0.3.0`, expérimentale
+# Analyse vidéo assistée (phase 4) — `auto-0.4.0`, expérimentale
 
 ## Principe
 Des **signaux visibles dans l'image** sont mesurés, des **règles versionnées** les transforment en propositions de moments, et **le propriétaire valide ou rejette** chaque proposition. Rien n'est publié automatiquement.
@@ -261,6 +261,35 @@ barres clairement mêlées (≥ 2 ennemis et un allié à ≤ 15 %) pendant ≥ 
 Coût : ~0,1 × la durée de la vidéo (une partie de 35 min ≈ 3 min d'analyse). Seuils calés sur le banc : à confirmer
 sur de vraies parties avec `real_report.py` (planches `combat_k` et contrôle inverse `camera_k` : les moments où la
 caméra bouge le plus **sans** combat détecté).
+
+### Premier calage sur de vraies parties (analyseur auto-0.4.0)
+
+5 extraits de vraies parties (2 min chacun, 720p, interface standard, 5 champions et rôles différents, vers la 12e-14e
+minute), vérifiés à l'œil et par le K/D/A affiché en haut à droite (aucune mort du joueur dans ces extraits ; des kills
+et des assists dans 4 d'entre eux).
+
+| Mesure (5 vraies parties) | auto-0.3.0 | auto-0.4.0 |
+|---|---|---|
+| Fausses morts | **2 / 2 détections fausses** : retour à la base (sol de pierre grise de la fontaine, boutique ouverte) | **0** |
+| Champions ennemis repérés à l'écran | **jamais** (0 sur les 240 images de chaque vidéo) | dans la plupart des combats |
+| Combats trouvés | 2 (dans 1 seule vidéo) | **8, tous vrais** (dragon, escarmouches à la tourelle, combat d'équipe, kill) ; 1-2 petits échanges manqués |
+
+Ce qui ne marchait pas en vrai, et ce qui a changé :
+- **Barres de vie des champions** : la compression rend le fin cadre noir flou, la barre de l'ennemi est plus sombre que
+  sur le banc, et **ta propre barre est jaune** (pas verte). Nouveau critère : la **case du niveau**, carré sombre collé
+  à gauche de la barre, que seuls les champions ont (ni les sbires, ni les monstres, ni le décor) ; remplissage plein et
+  régulier (le texte du chat est écarté) ; 4 à 9 px de haut en 540p (la fine barre de mana dessous est écartée) ;
+  portraits des alliés à droite de l'écran ignorés.
+- **Ta vie lue sur l'interface** (même code que le suivi minimap, `track.hp_series`), à chaque image analysée :
+  - un écran grisé pendant lequel ta barre reste remplie (vie médiane ≥ 25 %) n'est pas une mort (`drop_alive`) ;
+  - **combat** = ta vie baisse d'au moins 6 % en 3 s avec un champion ennemi à l'écran (± 2 s). Sur de vraies parties
+    la caméra bouge sans arrêt (40 à 55 % des images impossibles à recaler) : le mouvement de l'image seul ne suffit
+    pas. Une tourelle ou un monstre qui te tape ne compte pas (pas de case du niveau).
+- Le rapport `real_report.py` liste les écrans grisés écartés (`grisEnVie`) et indique si la vie a pu être lue.
+
+Limites : aucune mort dans ces 5 extraits, donc le **rappel des morts n'est pas encore mesuré en vrai** ; une barre
+d'ennemi presque vide (< ~20 % de vie) est trop courte pour être retenue ; 5 extraits, c'est un début, pas une mesure.
+Il faut maintenant des extraits **avec des morts**, et la vingtaine de parties complètes prévue par le protocole.
 
 ## Suivi des champions sur la minimap (vision CoachGG, expérimental)
 

@@ -4,7 +4,7 @@ import unittest
 import cv2
 import numpy as np
 
-from analyze import Series, camera_shift, detect_fights, detect_grey, hp_bars, own_excess, own_motion, find_minimap, frame_features, frame_saturation, grey_onset, minimap_rise, segments
+from analyze import Series, camera_shift, detect_fights, detect_grey, drop_alive, hp_bars, own_excess, own_motion, find_minimap, frame_features, frame_saturation, grey_onset, minimap_rise, segments
 
 
 def ser(sat, spread=None, contrast=None, luma=None):
@@ -178,19 +178,32 @@ class OwnMotion(unittest.TestCase):
 
 
 class HpBars(unittest.TestCase):
-    def bar(self, img, x, y, color, w=108, h=9):
-        cv2.rectangle(img, (x - 2, y - 2), (x + w + 1, y + h + 1), (12, 12, 12), -1)
+    def bar(self, img, x, y, color, w=108, h=12, level=True):
+        """Barre de champion comme dans LoL : cadre sombre, remplissage, fine barre de mana dessous, case du niveau à gauche."""
+        cv2.rectangle(img, (x - 2, y - 2), (x + w + 1, y + h + 6), (12, 12, 12), -1)
         cv2.rectangle(img, (x, y), (x + int(w * 0.7), y + h - 1), color, -1)
+        cv2.rectangle(img, (x, y + h + 1), (x + w - 1, y + h + 4), (200, 120, 40), -1)  # mana
+        if level:
+            cv2.rectangle(img, (x - 26, y - 4), (x - 3, y + h + 8), (14, 14, 18), -1)
+            cv2.putText(img, "9", (x - 20, y + h + 2), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (230, 230, 230), 1)
 
     def test_champions_not_minions(self):
         img = np.full((1080, 1920, 3), 70, np.uint8)
         self.bar(img, 900, 500, (40, 40, 210))   # ennemi
         self.bar(img, 1000, 560, (220, 140, 40))  # allié
-        self.bar(img, 300, 300, (40, 40, 210), w=36, h=3)  # sbire : trop fin
+        self.bar(img, 600, 400, (30, 200, 230))   # toi (jaune)
+        cv2.rectangle(img, (298, 298), (338, 303), (12, 12, 12), -1)
+        cv2.rectangle(img, (300, 300), (336, 302), (40, 40, 210), -1)  # sbire : trop fin
+        self.bar(img, 1300, 200, (40, 40, 210), level=False)  # monstre / décor : pas de case du niveau
         cv2.rectangle(img, (1500, 800), (1640, 830), (40, 40, 210), -1)  # décor rouge sans cadre sombre
         e, a, close = hp_bars(img, 1080)
-        self.assertEqual((len(e), len(a)), (1, 1))
+        self.assertEqual((len(e), len(a)), (1, 2))
         self.assertLess(close, 0.1)
+
+    def test_ally_portraits_ignored(self):
+        img = np.full((720, 1152, 3), 70, np.uint8)  # zone de jeu
+        self.bar(img, 1060, 640, (60, 190, 40), w=60, h=8)  # barre d'un portrait d'allié (interface à droite)
+        self.assertEqual(hp_bars(img, 1080)[:2], ([], []))
 
 
 def fight_series(own, enemies, allies, close):
@@ -303,3 +316,29 @@ class Minimap(unittest.TestCase):
     def test_nothing_when_no_frame(self):
         import numpy as np
         self.assertIsNone(find_minimap(np.random.default_rng(1).random((270, 480)).astype(np.float32) * 0.2))
+
+
+class HudHp(unittest.TestCase):
+    def test_grey_while_alive_is_not_a_death(self):
+        sat = np.full(60, 120.0)
+        sat[20:34] = 10.0
+        greys = detect_grey(ser(sat), fps=2)[0]
+        self.assertEqual(len(greys), 1)
+        base = np.full(60, 0.9)  # retour à la base : la barre de vie reste pleine
+        self.assertEqual(drop_alive(greys, base), ([], 1))
+        dead = base.copy()
+        dead[20:34] = 0.0        # mort : barre vide
+        self.assertEqual(len(drop_alive(greys, dead)[0]), 1)
+        self.assertEqual(len(drop_alive(greys, None)[0]), 1)  # interface illisible : rien n'est écarté
+
+    def test_hp_loss_with_enemy_is_a_fight(self):
+        n = 120
+        s = fight_series(np.full(n, 0.03), np.zeros(n), np.ones(n), np.full(n, np.nan))
+        s.enemies[40:50] = 1
+        s.hp = np.full(n, 0.9)
+        s.hp[44:] = 0.75          # 15 % de vie perdus en 1 s, ennemi à l'écran
+        found = detect_fights(s, 2.0, [])[0]
+        self.assertEqual(len(found), 1)
+        self.assertLessEqual(found[0]["startIdx"], 44)
+        s.enemies[:] = 0          # même perte sans champion ennemi (tourelle, monstre) : pas un combat
+        self.assertEqual(detect_fights(s, 2.0, [])[0], [])

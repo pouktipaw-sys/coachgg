@@ -149,6 +149,9 @@ def hp_bar(frame, x: int, y: int, color, frac: float, champion: bool = True, k: 
     bw, bh = (round(36 * k), round(3 * k)) if champion else (round(12 * k), max(1, round(k)))  # k : échelle (rendu > 640 px)
     x0, y0 = int(x - bw / 2), int(y)
     cv2.rectangle(frame, (x0 - 1, y0 - 1), (x0 + bw, y0 + bh), (12, 12, 12), -1)
+    if champion:  # case du niveau, collée à gauche (seuls les champions l'ont)
+        side = max(3, round(bh * 2.2))
+        cv2.rectangle(frame, (x0 - side - 1, y0 - 1), (x0 - 2, y0 + side - 2), (14, 14, 18), -1)
     fill = max(1, int(bw * min(1.0, max(0.0, frac))))
     cv2.rectangle(frame, (x0, y0), (x0 + fill - 1, y0 + bh - 1), color, -1)
 

@@ -36,6 +36,9 @@ export const analysisOutputSchema = z.object({
     ownMotionMedian: z.number().optional(),
     hpBarsSeen: z.number().optional(),
     cameraCuts: z.number().optional(),
+    // auto-0.4.0+ : ta barre de vie lue sur l'interface, écrans grisés écartés parce que tu étais en vie (retour base).
+    hudHp: z.boolean().optional(),
+    greyWhileAlive: z.number().int().optional(),
   }),
   // Minimap détectée automatiquement (cadre fixe dans un coin bas) ; source de la zone utilisée.
   minimapGuess: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number(), confidence: z.number() }).nullish(),
@@ -198,7 +201,9 @@ function activityProposal(e: AnalysisEvent, offset: number | null, durationMs: n
   const engaged = m.engagedShare ?? 0;
   const observations = fight
     ? [
-        (m.blindShare ?? 0) > 0.5
+        (m.hitShare ?? 0) > 0
+          ? `Ta barre de vie (interface) baisse pendant qu'un champion ennemi est à l'écran, de ${at(start, offset)} à ${at(e.endMs, offset)} : tu es pris dans l'échange.`
+          : (m.blindShare ?? 0) > 0.5
           ? `Caméra trop rapide pour être retirée de ${at(start, offset)} à ${at(e.endMs, offset)} : combat déduit des barres de vie seules.`
           : `Mouvement propre de l'image (caméra retirée) ${m.ratioToMedian}× supérieur à la normale de la vidéo de ${at(start, offset)} à ${at(e.endMs, offset)} : ce n'est pas un simple déplacement de la caméra.`,
         enemies > 0
@@ -228,7 +233,9 @@ function activityProposal(e: AnalysisEvent, offset: number | null, durationMs: n
       confidence: sure ? "LOW" : "INCONCLUSIVE",
       confidenceReason: fight
         ? sure
-          ? "Mouvement propre élevé et champions ennemis et alliés au contact ; le déroulé du combat n'est pas interprété."
+          ? (m.hitShare ?? 0) > 0
+            ? "Ta vie baisse avec un champion ennemi à l'écran (case du niveau visible) ; le déroulé du combat n'est pas interprété."
+            : "Mouvement propre élevé et champions ennemis et alliés au contact ; le déroulé du combat n'est pas interprété."
           : "Mouvement propre élevé, contact entre champions peu ou pas visible ; le déroulé n'est pas interprété."
         : "Signal de mouvement uniquement ; le contenu de la séquence n'est pas interprété.",
       advice: "",

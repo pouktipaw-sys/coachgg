@@ -34,7 +34,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-VERSION = "auto-0.3.0"
+VERSION = "auto-0.4.0"
 
 # Paramètres des règles (figés pour cette version).
 GAME_REGION = (0.05, 0.05, 0.90, 0.67)  # x, y, w, h normalisés : exclut l'interface du bas
@@ -210,6 +210,25 @@ def detect_grey(s: "Series", fps: float, measure=None) -> tuple[list[dict], floa
 REFINE_FPS = 60.0  # pas de 17 ms (images dupliquées si la vidéo est en 30 i/s : précision = 1 image)
 
 
+ALIVE_HP = 0.25        # vie médiane lue sur l'interface pendant un « écran grisé » au-delà de laquelle tu es en vie
+
+
+def drop_alive(greys: list[dict], hp: np.ndarray | None) -> tuple[list[dict], int]:
+    """Écarte les écrans grisés pendant lesquels ta barre de vie (interface) reste remplie : mort, elle est vide.
+    Cas réel : retour à la base (sol de pierre grise de la fontaine, boutique ouverte) pris pour un écran de mort.
+    Sans lecture fiable de la barre (interface non standard, peu d'images lisibles), rien n'est écarté."""
+    if hp is None:
+        return greys, 0
+    kept = []
+    for g in greys:
+        seg = hp[g["startIdx"] + 1 : g["endIdx"] + 1]
+        known = seg[np.isfinite(seg)]
+        if len(known) >= max(2, 0.4 * len(seg)) and float(np.median(known)) >= ALIVE_HP:
+            continue
+        kept.append(g)
+    return kept, len(greys) - len(kept)
+
+
 def first_grey_index(sats: list[float], threshold: float) -> int | None:
     """Premier échantillon sous le seuil de saturation, suivi d'au moins 2 autres (évite un flash isolé)."""
     for i in range(len(sats)):
@@ -320,6 +339,9 @@ FIGHT_MIN_SEC = 2.0
 FIGHT_BARS_SEC = 3       # caméra non suivie : barres de vie mêlées pendant au moins 3 s
 FIGHT_CLOSE_BLIND = 0.15 # ... à moins de 15 % de la largeur
 FIGHT_GAP_SEC = 2.0
+HP_HIT = 0.06            # ta vie (interface) baisse d'au moins 6 % …
+HP_HIT_SEC = 3.0         # … en 3 s, avec un champion ennemi visible à ±2 s : tu es dans un combat
+                         # (vraies parties : le mouvement de l'image ne suffit pas, la caméra bouge sans arrêt)
 MAX_FIGHTS = 15
 
 
@@ -442,36 +464,52 @@ def own_excess(cells: np.ndarray) -> np.ndarray:
     return out
 
 
+HUD_PORTRAITS = (0.85, 0.74)  # portraits des alliés (interface fixe, à droite) : x, y minimaux dans la zone de jeu
+
+
 def hp_bars(game_bgr: np.ndarray, frame_h: int) -> tuple[list, list, float]:
-    """Barres de vie de CHAMPIONS (pas les sbires) : rectangle plein, allongé, ~9 px de haut en 1080p, cadre sombre.
-    Renvoie (ennemis, alliés) en positions normalisées, et la plus petite distance ennemi-allié (NaN si pas les deux)."""
+    """Barres de vie de CHAMPIONS (pas les sbires ni les monstres), calées sur de vraies parties (720p compressé) :
+    remplissage plein et régulier, 4 à 9 px de haut en 540p (la fine barre de mana dessous est écartée), et surtout la
+    **case du niveau** : un carré sombre collé à gauche de la barre, que seuls les champions ont. Rouge = ennemi ;
+    bleu = allié ; jaune (ou vert selon les réglages) = toi. Renvoie (ennemis, alliés + toi) en positions normalisées,
+    et la plus petite distance ennemi-allié (NaN si pas les deux)."""
     sc = frame_h / 540
     hsv = cv2.cvtColor(game_bgr, cv2.COLOR_BGR2HSV)
     hh, ss, vv = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    vis = (ss >= 110) & (vv >= 105)
     masks = {
-        "enemy": vis & ((hh <= 8) | (hh >= 172)),
-        "ally": vis & (((hh >= 92) & (hh <= 118)) | ((hh >= 38) & (hh <= 80))),
+        "enemy": (ss >= 75) & (vv >= 75) & ((hh <= 10) | (hh >= 170)),
+        "ally": (ss >= 75) & (vv >= 85) & (hh >= 92) & (hh <= 120),
+        "self": (ss >= 90) & (vv >= 110) & (((hh >= 16) & (hh <= 34)) | ((hh >= 40) & (hh <= 80))),
     }
+    dark = vv < 70
     gh, gw = hh.shape
-    out = {"enemy": [], "ally": []}
-    hmin, hmax = 3.4 * sc, 8.0 * sc
+    out: dict[str, list] = {"enemy": [], "ally": [], "self": []}
+    hmin, hmax = 3.6 * sc, 9.0 * sc
+    bridge = np.ones((1, max(3, int(round(4 * sc)))), np.uint8)  # referme les graduations de la barre (tous les 100 PV)
     for side, m in masks.items():
-        n, _, stats, cent = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=4)
+        n, _, stats, cent = cv2.connectedComponentsWithStats(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, bridge), connectivity=4)
         for k in range(1, n):
             x, y, bw, bh, area = stats[k]
-            if not (hmin <= bh <= hmax and bw >= max(5, 1.6 * bh) and bw <= 75 * sc and area >= 0.75 * bw * bh):
+            if not (hmin <= bh <= hmax and bw >= max(11 * sc, 1.3 * bh) and bw <= 80 * sc and area >= 0.55 * bw * bh):
                 continue
-            if y < 1 or y + bh >= gh:
+            cx, cy = float(cent[k][0]) / gw, float(cent[k][1]) / gh
+            if cx > HUD_PORTRAITS[0] and cy > HUD_PORTRAITS[1]:
                 continue
-            border = np.concatenate([vv[y - 1, x : x + bw], vv[y + bh, x : x + bw]]).astype(float)
-            if border.mean() > 75 or border.mean() > 0.55 * float(vv[y : y + bh, x : x + bw].mean()):
-                continue  # pas de cadre sombre : décor, sort, eau…
-            out[side].append((float(cent[k][0]) / gw, float(cent[k][1]) / gh))
+            raw = m[y : y + bh, x : x + bw]
+            if raw.mean() < 0.65 or raw[bh // 2].mean() < 0.8:
+                continue  # texte du chat, effets de sorts : remplissage irrégulier
+            bx0, bx1 = int(x - 15 * sc), int(x - 1)
+            by0, by1 = int(y - 2 * sc), int(y + bh + 4 * sc)
+            if bx0 < 0 or by0 < 0 or by1 > gh:
+                continue
+            if (dark[by0:by1, bx0:bx1].mean(axis=0) >= 0.6).sum() < 5 * sc:
+                continue  # pas de case du niveau : sbire, monstre, décor
+            out[side].append((cx, cy))
+    allies = out["ally"] + out["self"]
     close = float("nan")
-    if out["enemy"] and out["ally"]:
-        close = min(float(np.hypot(e[0] - a[0], (e[1] - a[1]) * gh / gw)) for e in out["enemy"] for a in out["ally"])
-    return out["enemy"], out["ally"], close
+    if out["enemy"] and allies:
+        close = min(float(np.hypot(e[0] - a[0], (e[1] - a[1]) * gh / gw)) for e in out["enemy"] for a in allies)
+    return out["enemy"], allies, close
 
 
 def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tuple[list[dict], dict]:
@@ -509,7 +547,21 @@ def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tu
     bars_only = np.zeros(n, bool)
     for a, b in segments(blind & tight, max(1, int(round(FIGHT_BARS_SEC * fps))), max_gap=k):
         bars_only[a : b + 1] = True
-    hot = strong | weak | bars_only
+    # Tu prends des dégâts d'un champion : ta vie baisse alors qu'un ennemi est à l'écran (les monstres et les sbires
+    # n'ont pas de case du niveau, ils ne comptent pas comme ennemis). Signal fiable même quand la caméra bouge.
+    hit = np.zeros(n, bool)
+    if s.hp is not None:
+        hp = s.hp.copy()
+        ok = np.isfinite(hp)
+        if ok.sum() >= 3:
+            hp = np.interp(np.arange(n), np.nonzero(ok)[0], hp[ok])
+            lag = max(1, int(round(HP_HIT_SEC * fps)))
+            k2 = max(1, int(round(2 * fps)))
+            enemy_near = np.array([(s.enemies[max(0, i - k2) : i + k2 + 1] > 0).any() for i in range(n)])
+            for i in range(lag, n):
+                if hp[i - lag] - hp[i] >= HP_HIT and enemy_near[i]:
+                    hit[i - lag : i + 1] = True
+    hot = strong | weak | bars_only | hit
     for a, b in exclude:
         hot[max(0, a) : b + 1] = False
     out = []
@@ -524,7 +576,8 @@ def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tu
             "cameraSpeed": round(float(np.nanmean(s.cam[a : b + 1])), 3) if np.isfinite(s.cam[a : b + 1]).any() else 0.0,
             "strongShare": round(float(st), 2),
             "blindShare": round(float(blind[a : b + 1].mean()), 2),
-            "confidence": "MEDIUM" if st >= 0.5 and (b - a + 1) / fps >= 3 else "LOW",
+            "hitShare": round(float(hit[a : b + 1].mean()), 2),
+            "confidence": "MEDIUM" if (st >= 0.5 or hit[a : b + 1].any()) and (b - a + 1) / fps >= 3 else "LOW",
         })
     out.sort(key=lambda e: -e["motionMean"] * (1 + e["strongShare"]))
     return sorted(out[:MAX_FIGHTS], key=lambda e: e["startIdx"]), info
@@ -568,6 +621,7 @@ class Series:
     enemies: np.ndarray | None = None   # barres de vie de champions ennemis visibles
     allies: np.ndarray | None = None    # barres de vie de champions alliés (et la tienne) visibles
     close: np.ndarray | None = None     # distance mini ennemi-allié (fraction de la largeur), NaN si pas les deux
+    hp: np.ndarray | None = None        # ta vie (0..1) lue sur la barre de l'interface ; NaN = illisible
 
 
 def sample_video(video: str, width: int, height: int, fps: float, minimap, duration_s: float, threads: int, ffmpeg: str) -> Series:
@@ -588,6 +642,9 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
     feats, motions, reds, masks = [], [], [], []
     owns, cams, enemies, allies, closes, cells_l = [], [], [], [], [], []
     gsl_big = (slice(int(gy * Hh), int((gy + gh) * Hh)), slice(int(gx * W), int((gx + gw) * W)))
+    from track import HUD_H, HUD_W, hp_series, hud_box  # lecture de la barre de vie de l'interface (même code que le suivi)
+    hx, hy, hw_, hh_ = hud_box(W, Hh)
+    huds: list[np.ndarray] = []
     prev = None
     prev_f = prev_hi = None
     hi_w = min(CAMERA_WIDTH, W)
@@ -620,6 +677,7 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
             cells_l.append(cl_ if cl_ is not None else np.full(OWN_GRID[0] * OWN_GRID[1], np.nan))
         prev_f, prev_hi = gf, hi
         e, al, cl = hp_bars(big[gsl_big], Hh)
+        huds.append(cv2.resize(big[hy : hy + hh_, hx : hx + hw_], (HUD_W, HUD_H), interpolation=cv2.INTER_AREA))
         enemies.append(len(e))
         allies.append(len(al))
         closes.append(cl)
@@ -634,8 +692,10 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
     if n == 0:
         raise RuntimeError("Aucune image décodée.")
     f = np.array(feats, float)
+    hp_vals, hp_info = hp_series(huds)
+    hp = np.array([np.nan if v is None else v for v in hp_vals], float) if hp_info.get("ok") else None
     return Series(f[:, 0], f[:, 1], f[:, 2], f[:, 3], np.array(motions), np.array(reds) if msl is not None else None, masks,
-                  own_excess(np.array(cells_l, float)), np.array(cams, float), np.array(enemies), np.array(allies), np.array(closes, float))
+                  own_excess(np.array(cells_l, float)), np.array(cams, float), np.array(enemies), np.array(allies), np.array(closes, float), hp)
 
 
 MM_FRAMES = 7          # images réparties dans la vidéo pour repérer la minimap
@@ -825,6 +885,7 @@ def main() -> int:
         warnings.append("Zone minimap non définie et non détectée automatiquement : signaux minimap non analysés.")
     greys, sat_base, w1, refs = detect_grey(s, fps, lambda a0, b0, r: measure_grey(a.video, a.width, a.height, fps, a0, b0, r, a.ffmpeg))
     warnings += w1
+    greys, alive = drop_alive(greys, s.hp)
     motion_med = float(np.median(smooth(s.motion))) if len(s.motion) >= 3 else 0.0
     # Combats : mouvement propre (caméra retirée) + ennemis et alliés mêlés — un simple mouvement de caméra ne compte pas.
     acts, fight_info = detect_fights(s, fps, [(g["startIdx"] - ctx, g["endIdx"]) for g in greys])
@@ -872,7 +933,7 @@ def main() -> int:
             "confidence": e["confidence"],
             "metrics": {"fight": 1, "ratioToMedian": e["ratioToMedian"], "enemiesMax": e["enemiesMax"], "alliesMax": e["alliesMax"],
                         "engagedShare": e["engagedShare"], "strongShare": e["strongShare"], "cameraSpeed": e["cameraSpeed"],
-                        "blindShare": e["blindShare"]},
+                        "blindShare": e["blindShare"], "hitShare": e["hitShare"]},
             "context": {"fromMs": ms(max(0, e["startIdx"] - ctx)), "toMs": ms(e["startIdx"]), "minimap": None},
             "sheet": None,
         }
@@ -887,7 +948,8 @@ def main() -> int:
         "version": VERSION,
         "sampling": {"fps": fps, "frames": int(len(s.sat)), "width": SAMPLE_WIDTH},
         "baselines": {"saturation": round(sat_base, 2), "motionMedian": round(motion_med, 3), "minimap": minimap is not None,
-                      "ownMotionMedian": fight_info["ownMedian"], "hpBarsSeen": fight_info["barsSeen"], "cameraCuts": fight_info["cameraCuts"]},
+                      "ownMotionMedian": fight_info["ownMedian"], "hpBarsSeen": fight_info["barsSeen"],
+                      "hudHp": s.hp is not None, "greyWhileAlive": alive, "cameraCuts": fight_info["cameraCuts"]},
         "minimapGuess": minimap_guess,
         "minimapSource": minimap_source,
         "events": events,

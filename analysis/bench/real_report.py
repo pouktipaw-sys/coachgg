@@ -103,6 +103,8 @@ def one(video: str, out_dir: str, fps: float, ffmpeg: str, ffprobe: str) -> dict
     w, h, dur, vfps = probe(video, ffprobe)
     s = A.sample_video(video, w, h, fps, None, dur, 2, ffmpeg)
     greys, sat_base, warnings, refs = A.detect_grey(s, fps, lambda a, b, r: A.measure_grey(video, w, h, fps, a, b, r, ffmpeg))
+    raw_greys = greys
+    greys, _ = A.drop_alive(greys, s.hp)
     score = A.colour_score(s.sat, s.spread, refs.sat, refs.spread)
     tex = s.contrast / np.maximum(refs.contrast, 1e-6)
     events = []
@@ -118,7 +120,7 @@ def one(video: str, out_dir: str, fps: float, ffmpeg: str, ffprobe: str) -> dict
         events.append(ev)
     # Creux non détectés : minimums locaux sous 60 %, hors détections, au moins 0,5 s.
     covered = np.zeros(len(score), bool)
-    for g in greys:
+    for g in raw_greys:
         covered[max(0, g["startIdx"] - int(3 * fps)) : g["endIdx"] + int(3 * fps)] = True
     dips = []
     for a, b in A.segments((np.nan_to_num(score, nan=1.0) < DOUBT) & ~covered, 1):
@@ -160,6 +162,8 @@ def one(video: str, out_dir: str, fps: float, ffmpeg: str, ffprobe: str) -> dict
         "version": A.VERSION, "video": os.path.basename(video), "largeur": w, "hauteur": h, "dureeSec": round(dur, 1), "imagesParSec": vfps,
         "analyseImagesParSec": fps, "tempsAnalyseSec": round(time.time() - t0, 1), "alertes": warnings,
         "morts": events, "creuxNonDetectes": dips,
+        "grisEnVie": [{"debutSec": round(g["startIdx"] / fps, 1), "finSec": round((g["endIdx"] + 1) / fps, 1)} for g in raw_greys if g not in greys],
+        "vieInterface": s.hp is not None,
         "combats": combats, "cameraRapideSansCombat": cams, "combatsInfo": finfo,
         "parSeconde": {
             "couleursMin": per_second(score, fps),
