@@ -342,6 +342,7 @@ FIGHT_GAP_SEC = 2.0
 HP_HIT = 0.06            # ta vie (interface) baisse d'au moins 6 % …
 HP_HIT_SEC = 3.0         # … en 3 s, avec un champion ennemi au contact à ±2 s : tu es dans un combat
                          # (vraies parties : le mouvement de l'image ne suffit pas, la caméra bouge sans arrêt)
+HP_HIT_OWN = 0.01        # … et de l'action à l'écran : ≥ 1 % de l'image bouge par elle-même (vrais combats : 2-8 %)
 MAX_FIGHTS = 15
 
 
@@ -560,8 +561,13 @@ def detect_fights(s: "Series", fps: float, exclude: list[tuple[int, int]]) -> tu
             # Ennemi au contact (≤ 30 % de la largeur de toi ou d'un allié) à ± 2 s : un ennemi qui passe au loin
             # pendant que tu perds de la vie (tourelle, monstre, sort lointain) ne fait pas un combat.
             enemy_near = np.array([engaged[max(0, i - k2) : i + k2 + 1].any() for i in range(n)])
+            # De l'action à l'écran (sorts, coups) ; mouvement non mesurable (caméra trop rapide) : on ne refuse pas.
+            def action(i: int) -> bool:
+                w = s.own[max(0, i - k2) : i + k2 + 1]
+                w = w[np.isfinite(w)]
+                return len(w) == 0 or float(w.mean()) >= HP_HIT_OWN
             for i in range(lag, n):
-                if hp[i - lag] - hp[i] >= HP_HIT and enemy_near[i]:
+                if hp[i - lag] - hp[i] >= HP_HIT and enemy_near[i] and action(i):
                     hit[i - lag : i + 1] = True
     hot = strong | weak | bars_only | hit
     for a, b in exclude:
