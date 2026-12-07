@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { BIBLE, bibleText, phaseOf, rankBand, selectFiches } from "@/lib/coaching/bible";
 import { adviceSpecificity, sharpenRequest } from "@/lib/coaching/specificity";
 import { setDdragonFetcher } from "@/server/riot/ddragon";
-import { benchLine, championBrief, knowledgeBlock } from "@/server/analysis/gameKnowledge";
+import { benchLine, championBrief, knowledgeBlock, laneMomentLine } from "@/server/analysis/gameKnowledge";
 import { FACTS } from "@/lib/coaching/facts";
 import { MOMENT_SYSTEM, reviewMoment, type AiClient, type MomentReview } from "@/server/analysis/ai";
 
@@ -155,6 +155,32 @@ describe("fiches champions (Data Dragon)", () => {
     expect(k.text).toContain("Rang inconnu");
     expect(k.text).not.toContain("données officielles");
     setDdragonFetcher(null);
+  });
+});
+
+describe("repère Challenger au moment de la mort", () => {
+  const mine = [
+    { minute: 5, gold: 1800, cs: 35, xp: 2000, goldDiff: 100, csDiff: 4, xpDiff: 0 },
+    { minute: 10, gold: 3450, cs: 71, xp: 5000, goldDiff: -300, csDiff: -6, xpDiff: -200 },
+  ];
+  const ref = [
+    { minute: 5, games: 400, gold: 1900, cs: 40, xp: 2100, goldDiff: 50, csDiff: 2, xpDiff: 10 },
+    { minute: 10, games: 400, gold: 3900, cs: 84, xp: 5200, goldDiff: 150, csDiff: 5, xpDiff: 40 },
+    null,
+    null,
+  ];
+  it("compare la dernière minute de référence avant la mort", () => {
+    const t = laneMomentLine(13 * 60_000, mine, ref)!;
+    expect(t).toContain("à 10:00");
+    expect(t).toMatch(/écart −450 or, −13 sbires/);
+    expect(t).toContain("adversaire direct : −300 or");
+    expect(laneMomentLine(7 * 60_000, mine, ref)).toContain("à 5:00");
+  });
+  it("rien avant 5 min, sans référence ou avec trop peu de parties", () => {
+    expect(laneMomentLine(4 * 60_000, mine, ref)).toBeNull();
+    expect(laneMomentLine(null, mine, ref)).toBeNull();
+    expect(laneMomentLine(13 * 60_000, mine, [])).toBeNull();
+    expect(laneMomentLine(13 * 60_000, mine, [{ ...ref[1]!, games: 5 }])).toBeNull();
   });
 });
 

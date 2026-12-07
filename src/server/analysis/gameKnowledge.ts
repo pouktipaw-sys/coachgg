@@ -3,6 +3,7 @@
 // officiels de Riot, via Data Dragon). Tout est facultatif : une donnée manquante est simplement omise.
 import { RANK_GUIDANCE, phaseOf, rankBand, selectFiches, type Role } from "@/lib/coaching/bible";
 import { choosePlays } from "@/lib/coaching/plays";
+import type { LaneAverage, LaneSnapshot } from "@/lib/riot/proStats";
 import { ddChampionDetail, ddChampions, ddSummonerCooldowns, type DdChampionDetail } from "../riot/ddragon";
 
 const KEYS = ["Q", "W", "E", "R"];
@@ -99,6 +100,32 @@ export async function benchLine(player: PlayerContext, me: MyStats | null, looku
   return `Repères mesurés par CoachGG sur des parties classées (${ROLE_FR[player.role]}) — ${parts.join(" · ")}${mine ? ` · cette partie : ${mine}` : ""}. Utilise ces chiffres pour dire où se situe l'écart, sans les réciter.`;
 }
 
+export type LaneRefLookup = (o: { championId: number; role: string; tier: string }) => Promise<(LaneAverage | null)[]>;
+const defaultLaneRef: LaneRefLookup = async (o) => {
+  try {
+    const { referenceLane } = await import("../benchmark");
+    return (await referenceLane(o.championId, o.role, o.tier)).rows;
+  } catch {
+    return [];
+  }
+};
+
+const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toLocaleString("fr-FR")}`;
+/**
+ * Repère Challenger au moment de la mort : ta dernière minute de référence (5, 10, 15, 20) avant la mort, face à la
+ * moyenne Challenger du même champion au même rôle. « À 10:00 : 3 450 or, 71 sbires (Challenger : 3 900 or, 84 sbires ;
+ * écart −450 or, −13 sbires) ». null sans référence assez fournie (au moins 20 parties).
+ */
+export function laneMomentLine(gameMs: number | null, mine: LaneSnapshot[], ref: (LaneAverage | null)[], label = "Challenger"): string | null {
+  if (gameMs == null) return null;
+  const snap = [...mine].filter((x) => x.minute * 60_000 <= gameMs).sort((a, b) => b.minute - a.minute)[0];
+  const r = snap && ref.find((x) => x?.minute === snap.minute);
+  if (!snap || !r || r.games < 20) return null;
+  const n = (x: number) => Math.round(x).toLocaleString("fr-FR");
+  const opp = snap.goldDiff != null ? ` ; face à ton adversaire direct : ${signed(snap.goldDiff)} or${r.goldDiff != null ? ` (${label} en moyenne : ${signed(r.goldDiff)})` : ""}` : "";
+  return `Repère ${label} au moment de la mort (même champion, même rôle, ${r.games} parties) — à ${snap.minute}:00 : toi ${n(snap.gold)} or, ${snap.cs} sbires ; ${label} ${n(r.gold)} or, ${r.cs} sbires (écart ${signed(snap.gold - r.gold)} or, ${signed(snap.cs - r.cs)} sbires)${opp}. Dis si cette mort vient d'un retard de ressources ou d'une décision malgré une avance.`;
+}
+
 /** Bloc de texte « savoir de jeu » ajouté à la demande d'analyse d'une mort. */
 export async function knowledgeBlock(args: {
   player: PlayerContext;
@@ -110,6 +137,9 @@ export async function knowledgeBlock(args: {
   roster?: string[];
   myStats?: MyStats | null;
   bench?: BenchLookup;
+  /** Tes chiffres de phase de voie à 5/10/15/20 min (timeline Riot de la partie). */
+  lane?: LaneSnapshot[];
+  laneRef?: LaneRefLookup;
 }): Promise<{ text: string; fiches: string[]; names: string[] }> {
   const phase = phaseOf(args.gameMs);
   const band = rankBand(args.player.tier);
@@ -118,6 +148,7 @@ export async function knowledgeBlock(args: {
   const involved = [...new Set([args.killer, ...(args.enemies ?? [])].filter((x): x is string => !!x))];
   const summoners = await summonerLine();
   const bench = await benchLine(args.player, args.myStats ?? null, args.bench);
+  const laneMoment = await laneMomentText(args);
   const champs = await championBrief(args.player.champion, involved.length ? involved : (args.roster ?? []), { full: involved.length > 0 });
   const lines = [
     "Savoir de jeu pour cette mort :",
@@ -128,8 +159,22 @@ export async function knowledgeBlock(args: {
     involved.length ? `- Ennemis impliqués (timeline Riot) : ${involved.join(", ")}${args.killer ? ` ; tueur : ${args.killer}` : ""}.` : "",
     summoners ? `- ${summoners}` : "",
     bench ? `- ${bench}` : "",
+    laneMoment ? `- ${laneMoment}` : "",
     champs.length ? `- Champions (données officielles Riot, patch actuel ; une recharge baisse avec le rang du sort et la hâte) :\n${champs.map((c) => `  • ${c}`).join("\n")}` : "",
   ].filter(Boolean);
   const names = [...new Set([args.player.champion, ...involved, ...(args.roster ?? [])].filter((x): x is string => !!x))];
   return { text: lines.join("\n"), fiches: fiches.map((f) => f.id), names };
+}
+
+async function laneMomentText(args: { player: PlayerContext; gameMs: number | null; lane?: LaneSnapshot[]; laneRef?: LaneRefLookup }): Promise<string | null> {
+  if (!args.lane?.length || !args.player.role || !args.player.champion || args.gameMs == null) return null;
+  try {
+    const id = await resolveChampionId(args.player.champion);
+    const championId = id ? Number((await ddChampions()).find((c) => c.id === id)?.key) || null : null;
+    if (!championId) return null;
+    const ref = await (args.laneRef ?? defaultLaneRef)({ championId, role: args.player.role, tier: "CHALLENGER" });
+    return laneMomentLine(args.gameMs, args.lane, ref);
+  } catch {
+    return null;
+  }
 }

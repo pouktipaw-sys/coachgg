@@ -21,7 +21,8 @@ import { knowledgeBlock, type MyStats, type PlayerContext } from "./gameKnowledg
 import { gameTimeMs } from "@/lib/annotations/coaching";
 import type { Role } from "@/lib/coaching/bible";
 import { ensureTimelineFacts } from "../riot/import";
-import { absences, deathFacts, deathTrailPlayers, myDeaths, trails } from "@/lib/riot/timelineFacts";
+import { absences, deathFacts, deathTrailPlayers, myDeaths, trails, type CompactTimeline } from "@/lib/riot/timelineFacts";
+import { LANE_MINUTES, laneSnapshot, type LaneSnapshot } from "@/lib/riot/proStats";
 import { TIMELINE_VERSION, absenceProposal, macroProposal, timelineProposal } from "@/lib/analysis/timelineProposals";
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import { alignOffset, checkOffset, findMatchForRecording, recordingTimeHints } from "@/lib/analysis/autoSync";
@@ -725,16 +726,17 @@ export async function analyzeRecording(job: AnalysisJob) {
 
 // ───────────────────────────── Savoir de jeu (bible + champions) ─────────────────────────────
 
-type KnowledgeBase = { player: PlayerContext; roster: string[]; myStats: MyStats | null };
+type KnowledgeBase = { player: PlayerContext; roster: string[]; myStats: MyStats | null; lane: LaneSnapshot[] };
 
 /** Contexte du joueur pour l'IA : champion, rôle, rang (file solo de préférence) et adversaires de la partie. */
 async function playerKnowledge(ownerId: string, matchId: string | null): Promise<KnowledgeBase> {
   const player: PlayerContext = { champion: null, role: null, tier: null, division: null };
   let roster: string[] = [];
   let myStats: MyStats | null = null;
+  let lane: LaneSnapshot[] = [];
   try {
     if (matchId) {
-      const players = await prisma.matchParticipant.findMany({ where: { matchId }, select: { championName: true, role: true, teamSide: true, userId: true, statistics: true, match: { select: { durationSec: true } } } });
+      const players = await prisma.matchParticipant.findMany({ where: { matchId }, select: { championName: true, role: true, teamSide: true, userId: true, puuid: true, statistics: true, match: { select: { durationSec: true, timelineFacts: true } } } });
       const me = players.find((x) => x.userId === ownerId);
       if (me) {
         player.champion = me.championName;
@@ -742,6 +744,10 @@ async function playerKnowledge(ownerId: string, matchId: string | null): Promise
         roster = players.filter((x) => x.teamSide !== me.teamSide).map((x) => x.championName);
         const min = (me.match?.durationSec ?? 0) / 60;
         const st = me.statistics;
+        // Tes chiffres de phase de voie (5/10/15/20 min) pour le repère Challenger au moment de chaque mort.
+        const ct = me.match?.timelineFacts as unknown as CompactTimeline | null;
+        const pid = ct?.participants.find((x) => x.puuid === me.puuid)?.pid;
+        if (ct && pid) lane = LANE_MINUTES.map((m) => laneSnapshot(ct, pid, m)).filter((x): x is LaneSnapshot => !!x);
         if (st && min > 5) myStats = { csPerMin: st.creepScore != null ? st.creepScore / min : null, goldPerMin: st.goldEarned != null ? st.goldEarned / min : null, visionPerMin: st.visionScore != null ? st.visionScore / min : null, deaths: st.deaths };
       }
     }
@@ -758,7 +764,7 @@ async function playerKnowledge(ownerId: string, matchId: string | null): Promise
   } catch {
     /* contexte facultatif */
   }
-  return { player, roster, myStats };
+  return { player, roster, myStats, lane };
 }
 
 async function momentKnowledge(base: KnowledgeBase, p: { recommendation: { category: string; decisionMs: number }; evidence: unknown }, offset: number | null) {
@@ -774,6 +780,7 @@ async function momentKnowledge(base: KnowledgeBase, p: { recommendation: { categ
       enemies: Array.isArray(ev.facts?.enemies) ? ev.facts!.enemies : [],
       roster: base.roster,
       myStats: base.myStats,
+      lane: base.lane,
     });
   } catch {
     return null;
