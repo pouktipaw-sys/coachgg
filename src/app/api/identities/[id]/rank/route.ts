@@ -7,7 +7,7 @@ import { RiotApiError, RiotNotConfiguredError } from "@/server/riot/client";
 type P = { id: string };
 
 export const POST = authed<P>(async (_req, user, { id }) => {
-  if (!rateLimit(`rank:${user.id}`, 10, 3600_000)) throw new HttpError(429, "rate_limited", "Trop de mises à jour récentes.");
+  if (!(await rateLimit(`rank:${user.id}`, 10, 3600_000))) throw new HttpError(429, "rate_limited", "Trop de mises à jour récentes.");
   try {
     return json({ identity: await refreshRank(user.id, id) });
   } catch (e) {

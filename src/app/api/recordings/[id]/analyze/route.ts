@@ -17,7 +17,7 @@ export const POST = authed<P>(async (req, user, { id }) => {
       autoClips: z.object({ deaths: z.boolean(), fights: z.boolean() }).optional(),
     })
     .parse(await readJson(req));
-  if (!rateLimit(`analyze:${user.id}`, 20, 3600_000)) throw new HttpError(429, "rate_limited", "Trop d'analyses lancées récemment.");
+  if (!(await rateLimit(`analyze:${user.id}`, 20, 3600_000))) throw new HttpError(429, "rate_limited", "Trop d'analyses lancées récemment.");
   const rec = await prisma.recording.findUniqueOrThrow({ where: { id }, select: { status: true } });
   if (rec.status !== "READY") throw new HttpError(409, "not_ready", "La vidéo doit être prête avant l'analyse.");
   const job = await requestAnalysis(id, contextSec, autoClips);

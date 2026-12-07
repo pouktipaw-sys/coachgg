@@ -7,7 +7,7 @@ import { RiotApiError, RiotNotConfiguredError } from "@/server/riot/client";
 
 export const POST = authed(async (req, user) => {
   const { count } = z.object({ count: z.number().int().min(1).max(20).default(5) }).parse(await readJson(req));
-  if (!rateLimit(`riot-import:${user.id}`, 6, 3600_000)) throw new HttpError(429, "rate_limited", "Trop d'imports récents.");
+  if (!(await rateLimit(`riot-import:${user.id}`, 6, 3600_000))) throw new HttpError(429, "rate_limited", "Trop d'imports récents.");
   try {
     return json({ results: await importRecentMatches(user.id, count) });
   } catch (e) {

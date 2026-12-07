@@ -99,6 +99,15 @@ async function statsLoop() {
 
 async function main() {
   console.log(`[worker] démarré (${workerId})`);
+  // Le bucket des vidéos doit rester privé : avertissement bruyant sinon (vérifié une fois au démarrage).
+  if (env.s3) {
+    const { S3Client } = await import("../server/storage/s3");
+    const sample = await prisma.recording.findFirst({ where: { playbackKey: { not: null } }, select: { playbackKey: true }, orderBy: { createdAt: "desc" } }).catch(() => null);
+    new S3Client(env.s3)
+      .publicAccess(sample?.playbackKey ?? undefined)
+      .then((issues) => issues.length && console.error(`[worker] ⚠ STOCKAGE PUBLIC : ${issues.join(" ; ")}. Rends le bucket privé immédiatement.`))
+      .catch(() => {});
+  }
   process.on("SIGINT", () => (stopping = true));
   process.on("SIGTERM", () => (stopping = true));
   let lastPurge = 0;

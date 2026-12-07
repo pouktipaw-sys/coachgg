@@ -9,6 +9,6 @@ export const GET = authed(async (req, user) => {
 });
 
 export const POST = authed(async (req, user) => {
-  if (!rateLimit(`community-post:${user.id}`, 10, 3600_000)) throw new HttpError(429, "rate_limited", "Trop de publications récentes.");
+  if (!(await rateLimit(`community-post:${user.id}`, 10, 3600_000))) throw new HttpError(429, "rate_limited", "Trop de publications récentes.");
   return json({ post: await createPost(user.id, await readJson(req)) }, 201);
 });

@@ -5,7 +5,7 @@ import { register } from "@/server/auth/service";
 import { setSessionCookie } from "@/server/auth/session";
 
 export const POST = handler(async (req) => {
-  if (!rateLimit(`register:${clientIp(req)}`, 10, 3600_000))
+  if (!(await rateLimit(`register:${clientIp(req)}`, 10, 3600_000)))
     throw new HttpError(429, "rate_limited", "Trop de tentatives, réessayez plus tard.");
   const { user, session, teamInvitation } = await register(await readJson(req));
   await setSessionCookie(session.token, session.expiresAt);

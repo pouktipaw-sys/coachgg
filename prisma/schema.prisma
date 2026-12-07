@@ -1099,6 +1099,16 @@ model MetaPlayerChampion {
 }
 
 // État applicatif (clé / valeur) : ex. dernière version du jeu vue, pour les notifications de patch.
+// Limiteur de débit partagé entre instances (src/server/rateLimit.ts) : un compteur par clé et par fenêtre fixe.
+model RateLimitHit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
+
 model AppState {
   key       String   @id
   value     Json

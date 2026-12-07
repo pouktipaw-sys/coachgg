@@ -45,7 +45,7 @@ export async function deleteThread(userId: string, threadId: string) {
 export async function ask(userId: string, threadId: string, raw: unknown, opts: { client?: Anthropic } = {}) {
   const { content } = askSchema.parse(raw);
   const thread = await ownedThread(userId, threadId);
-  if (!rateLimit(`coach:${userId}`, 40, 3600_000)) throw new HttpError(429, "rate_limited", "Trop de questions récentes, réessayez plus tard.");
+  if (!(await rateLimit(`coach:${userId}`, 40, 3600_000))) throw new HttpError(429, "rate_limited", "Trop de questions récentes, réessayez plus tard.");
 
   // Le contexte de groupe n'est utilisé que si l'utilisateur en est TOUJOURS membre.
   const teamId = thread.teamId && (await teamMembership(userId, thread.teamId)) ? thread.teamId : null;

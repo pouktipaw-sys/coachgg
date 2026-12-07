@@ -133,7 +133,8 @@ Puis `docker compose up -d`. Pour copier les vidéos déjà sur le serveur (une 
 docker compose exec worker npm run storage:sync
 ```
 
-Le bucket doit rester **privé** : les vidéos ne sont jamais publiques, les liens signés expirent après une heure.
+Le bucket doit rester **privé** : les vidéos ne sont jamais publiques, les liens signés expirent après une heure. Au
+démarrage, le worker vérifie qu'une requête sans signature est bien refusée et affiche « ⚠ STOCKAGE PUBLIC » sinon.
 
 ## Appli sur téléphone et notifications push
 

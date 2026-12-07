@@ -9,6 +9,7 @@ Toutes les variables sont lues côté serveur. Copiez `.env.example` en `.env`. 
 | `APP_URL` | `http://localhost:3000` | Origine publique (contrôle CSRF, liens). |
 | `STORAGE_DIR` | `./storage` | Stockage privé des vidéos (disque ; cache si un stockage externe est configuré). |
 | `STORAGE_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` | vide | Stockage externe compatible S3 des vidéos (voir docs/DEPLOY.md). |
+| `RATE_LIMIT_STORE` | `postgres` en production, `memory` sinon | Limiteur de débit partagé entre instances (Postgres) ou propre au processus. |
 | `STORAGE_CACHE_DAYS` | `2` | Jours de conservation sur le disque des vidéos déjà copiées dans le stockage externe. |
 | `BACKUP_KEEP_DAYS` / `BACKUP_REMOTE_KEEP_DAYS` | `14` / `30` | Sauvegardes de la base gardées sur le serveur (ou le PC) / dans le stockage externe. |
 | `MAX_UPLOAD_BYTES` | 4 Go | Taille max d'un fichier. |
@@ -57,8 +58,13 @@ Le « @ » de l'adresse s'écrit `%40` dans l'URL. Redémarrer le serveur après
 
 Invitation d'une personne sans compte : un jeton aléatoire (stocké haché, valable 14 jours, à usage unique) est envoyé par email. À l'inscription avec **la même adresse** et ce lien, il devient une invitation normale que la personne accepte ou refuse. Le jeton prouve la possession de l'adresse ; une inscription avec une autre adresse ne reçoit rien. La réponse à l'inviteur est identique dans tous les cas (pas de révélation de l'existence d'un compte).
 
-### Stockage objet — optionnel
-Le driver disque suffit sur un serveur unique. Pour plusieurs instances, implémenter `StorageDriver` (`src/server/storage/index.ts`) sur un stockage S3-compatible **privé** ; le worker télécharge alors l'original dans un dossier temporaire.
+### Stockage objet et plusieurs instances
+- **Vidéos** : avec les variables `STORAGE_S3_*`, les vidéos vont dans un bucket S3-compatible **privé** (Oracle Object
+  Storage, Cloudflare R2…) ; le disque local ne sert plus que de cache (`STORAGE_CACHE_DAYS`) et le worker re-télécharge
+  l'original quand il en a besoin. Lecture par lien signé d'une heure, après contrôle des droits. Voir docs/DEPLOY.md.
+- **Limiteur de débit** : partagé entre toutes les instances via Postgres (table `RateLimitHit`), par défaut en
+  production. `RATE_LIMIT_STORE=memory` pour un limiteur propre au processus (développement), `postgres` pour forcer le
+  partage. Si la base est injoignable, le limiteur retombe sur la mémoire. `DISABLE_RATE_LIMIT=1` le coupe (tests).
 
 ## Déploiement (minimal)
 

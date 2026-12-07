@@ -116,7 +116,7 @@ export async function createScoutReport(userId: string, raw: unknown, opts: { cl
   const ids = [...new Set(input.riotIds.map((s) => s.trim()).filter(Boolean))];
   if (!ids.length) throw new HttpError(400, "bad_request", "Ajoute au moins un Riot ID.");
   if (input.teamId && !(await teamMembership(userId, input.teamId))) throw notFound("Groupe");
-  if (!rateLimit(`scout:${userId}`, (await userLimits(userId)).scoutReportsPerHour, 3600_000)) throw new HttpError(429, "rate_limited", "Trop de rapports récents, réessaie dans un moment.");
+  if (!(await rateLimit(`scout:${userId}`, (await userLimits(userId)).scoutReportsPerHour, 3600_000))) throw new HttpError(429, "rate_limited", "Trop de rapports récents, réessaie dans un moment.");
   let c: RiotClient;
   try {
     c = opts.client ?? riotClient();
@@ -181,7 +181,7 @@ export async function scoutLiveGame(userId: string, opts: { client?: RiotClient 
   const champName = (id: number) => champs.find((x) => Number(x.key) === id)?.name ?? `#${id}`;
   if (existing) return { inGame: true as const, reportId: existing.id, jungler: (existing.data as unknown as { live: unknown }).live };
   if (!jungler?.puuid) return { inGame: true as const, reportId: null, jungler: null };
-  if (!rateLimit(`live-scout:${userId}`, 20, 3600_000)) throw new HttpError(429, "rate_limited", "Trop d'analyses de partie récentes.");
+  if (!(await rateLimit(`live-scout:${userId}`, 20, 3600_000))) throw new HttpError(429, "rate_limited", "Trop d'analyses de partie récentes.");
   const riotId = jungler.riotId ?? "Jungler adverse";
   const player = await scoutPuuid(c, jungler.puuid, riotId, identity.platform, { matches: 12, timelines: 6, forceJungle: true });
   const live = { riotId, champion: champName(jungler.championId), summary: player.jungle?.summary ?? ["Pas assez de parties récentes en jungle pour dégager des habitudes."], games: player.jungle?.games ?? 0 };

@@ -5,7 +5,7 @@ import { login } from "@/server/auth/service";
 import { setSessionCookie } from "@/server/auth/session";
 
 export const POST = handler(async (req) => {
-  if (!rateLimit(`login:${clientIp(req)}`, 20, 15 * 60_000))
+  if (!(await rateLimit(`login:${clientIp(req)}`, 20, 15 * 60_000)))
     throw new HttpError(429, "rate_limited", "Trop de tentatives, réessayez dans quelques minutes.");
   const { user, session } = await login(await readJson(req));
   await setSessionCookie(session.token, session.expiresAt);

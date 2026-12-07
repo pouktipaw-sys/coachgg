@@ -141,6 +141,22 @@ export class S3Client {
     return out;
   }
 
+  /**
+   * Vérifie que le bucket est privé : une requête SANS signature (liste du bucket, puis lecture d'un objet connu) doit
+   * être refusée. Renvoie la liste des accès publics constatés (vide = privé).
+   */
+  async publicAccess(sampleKey?: string): Promise<string[]> {
+    const found: string[] = [];
+    const base = `${this.url.protocol}//${this.url.host}${this.pathOf()}`;
+    const list = await this.fetcher(`${base}?list-type=2&max-keys=1`, { method: "GET" }).catch(() => null);
+    if (list?.ok) found.push("liste des fichiers lisible sans authentification");
+    if (sampleKey) {
+      const obj = await this.fetcher(`${this.url.protocol}//${this.url.host}${this.pathOf(sampleKey)}`, { method: "HEAD" }).catch(() => null);
+      if (obj?.ok) found.push("vidéos lisibles sans authentification");
+    }
+    return found;
+  }
+
   /** URL de lecture directe, valable `expires` secondes (le navigateur fait ses requêtes Range au stockage). */
   signedUrl(key: string, expires = 3600, opts: { contentType?: string; disposition?: string } = {}) {
     return presign({

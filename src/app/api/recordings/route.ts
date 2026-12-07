@@ -22,7 +22,7 @@ export const GET = authed(async (_req, user) => {
 
 // Accessible aussi à l'application PC (jeton d'appareil).
 export const POST = authedOrDevice(async (req, user, _params, device) => {
-  if (!rateLimit(`upload-create:${user.id}`, 20, 3600_000))
+  if (!(await rateLimit(`upload-create:${user.id}`, 20, 3600_000)))
     throw new HttpError(429, "rate_limited", "Trop d'envois créés récemment.");
   return json(await createUpload(user.id, await readJson(req), device), 201);
 });

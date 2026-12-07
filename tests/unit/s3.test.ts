@@ -26,3 +26,19 @@ describe("signature S3 (AWS SigV4)", () => {
     expect(rfc3986("a b(c)*!'")).toBe("a%20b%28c%29%2A%21%27");
   });
 });
+
+describe("bucket privé", () => {
+  it("signale une liste ou une vidéo lisibles sans signature", async () => {
+    const { S3Client } = await import("@/server/storage/s3");
+    const cfg = { endpoint: "https://s3.example.com", bucket: "coachgg", region: "auto", accessKeyId: "a", secretAccessKey: "b" };
+    const calls: { url: string; auth: boolean }[] = [];
+    const fetcher = (status: number) => (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), auth: !!(init?.headers as Record<string, string> | undefined)?.authorization });
+      return new Response("", { status });
+    }) as typeof fetch;
+    expect(await new S3Client(cfg, fetcher(403)).publicAccess("recordings/u/r/play.mp4")).toEqual([]);
+    expect(calls.every((c) => !c.auth)).toBe(true);
+    expect(calls[0]!.url).toBe("https://s3.example.com/coachgg?list-type=2&max-keys=1");
+    expect(await new S3Client(cfg, fetcher(200)).publicAccess("recordings/u/r/play.mp4")).toHaveLength(2);
+  });
+});
