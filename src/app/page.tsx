@@ -4,7 +4,6 @@ import { getCurrentUser } from "@/server/auth/session";
 import { Icon } from "@/components/icons";
 import { HeroImmersive } from "@/components/landing/HeroImmersive";
 import { MomentScroll } from "@/components/landing/MomentScroll";
-import { LiamsiDraw } from "@/components/landing/LiamsiDraw";
 import { Reveal } from "@/components/landing/Reveal";
 import { Embers } from "@/components/landing/Embers";
 
@@ -21,8 +20,6 @@ export default async function Home() {
   return (
     <main className="relative overflow-x-clip bg-bg">
       <HeroImmersive startHref={start} loggedIn={!!user} />
-
-      <LiamsiDraw />
 
       <MomentScroll />
 
