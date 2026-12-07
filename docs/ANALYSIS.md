@@ -286,6 +286,12 @@ Ce qui ne marchait pas en vrai, et ce qui a changé :
     la caméra bouge sans arrêt (40 à 55 % des images impossibles à recaler) : le mouvement de l'image seul ne suffit
     pas. Une tourelle ou un monstre qui te tape ne compte pas (pas de case du niveau).
 - Le rapport `real_report.py` liste les écrans grisés écartés (`grisEnVie`) et indique si la vie a pu être lue.
+- Combat par la vie : l'ennemi doit être **au contact dès le début de la perte** (une perte commencée avant son arrivée
+  ne compte pas) et il faut **de l'action à l'écran** (≥ 1 % de l'image en mouvement propre ; vrais combats : 2 à 8 %).
+- Banc de synthèse (non-régression, 48 vidéos) : morts **44/44**, 0 fausse alerte, écart moyen 46 ms ; combats **7/7**,
+  **0 fausse alerte**, pièges 6/6 ; minimap 48/48. Les barres de champion du générateur ont maintenant la case du niveau.
+- Compilations YouTube (extraits de 10 s de joueurs différents) : hors champ. La vie ne se calibre pas quand l'interface
+  change toutes les 10 s ; CoachGG analyse les parties complètes d'un même joueur.
 
 Limites : aucune mort dans ces 5 extraits, donc le **rappel des morts n'est pas encore mesuré en vrai** ; une barre
 d'ennemi presque vide (< ~20 % de vie) est trop courte pour être retenue ; 5 extraits, c'est un début, pas une mesure.
