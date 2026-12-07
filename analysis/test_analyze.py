@@ -335,10 +335,13 @@ class HudHp(unittest.TestCase):
         n = 120
         s = fight_series(np.full(n, 0.03), np.zeros(n), np.ones(n), np.full(n, np.nan))
         s.enemies[40:50] = 1
+        s.close[40:50] = 0.1      # au contact
         s.hp = np.full(n, 0.9)
         s.hp[44:] = 0.75          # 15 % de vie perdus en 1 s, ennemi à l'écran
         found = detect_fights(s, 2.0, [])[0]
         self.assertEqual(len(found), 1)
         self.assertLessEqual(found[0]["startIdx"], 44)
+        s.close[:] = 0.6          # ennemi visible mais loin pendant la perte (tourelle, sort lointain) : pas un combat
+        self.assertEqual(detect_fights(s, 2.0, [])[0], [])
         s.enemies[:] = 0          # même perte sans champion ennemi (tourelle, monstre) : pas un combat
         self.assertEqual(detect_fights(s, 2.0, [])[0], [])
