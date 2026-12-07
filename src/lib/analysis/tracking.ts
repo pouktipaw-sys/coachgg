@@ -7,7 +7,14 @@
 //  • Les moments déjà couverts par une mort (15 s avant → réapparition) ne sont pas dupliqués.
 import { z } from "zod";
 import type { Proposal } from "./rules";
-import type { Trail } from "@/lib/riot/timelineFacts";
+import { withPlays, type Trail } from "@/lib/riot/timelineFacts";
+import { PLAYS, playById, type Play } from "@/lib/coaching/plays";
+
+/** Coups nommés d'un placement risqué : ennemis disparus → suivre le jungler et la vision ; sinon → spacing. */
+export function riskPlays(missing: number): Play[] {
+  const ids = missing >= 2 ? ["jungle-tracking", "no-facecheck"] : ["spacing", "disengage"];
+  return ids.map((id) => playById(id)).filter((p): p is Play => !!p && PLAYS.includes(p));
+}
 
 export const TRACKING_VERSION = "track-0.1.0";
 
@@ -233,10 +240,13 @@ export function riskyProposal(m: RiskyMoment, opts: { durationMs: number; side: 
       ].slice(0, 8),
       interpretation:
         "Tu t'es exposé sans en payer le prix cette fois : contre un adversaire attentif, cette position se termine souvent par une mort ou un Flash gaspillé. À vérifier : un allié hors de la minimap ou une information que tu avais (sort clé de l'ennemi utilisé) pouvait justifier la prise de risque.",
-      alternatives: [{ label: "Reculer vers ta zone sûre ou attendre tes alliés", conditions: "tant que les ennemis disparus ne sont pas revus ou que le surnombre persiste", limits: "positions lues sur la minimap (expérimental) ; danger estimé par des règles" }],
+      alternatives: [
+        { label: "Reculer vers ta zone sûre ou attendre tes alliés", conditions: "tant que les ennemis disparus ne sont pas revus ou que le surnombre persiste", limits: "positions lues sur la minimap (expérimental) ; danger estimé par des règles" },
+        ...riskPlays(m.peak.missing).map((p) => ({ label: `${p.name} — ${p.definition}`.slice(0, 200), conditions: p.when, limits: p.limit })),
+      ].slice(0, 4),
       confidence: "LOW",
       confidenceReason: "Positions lues sur la minimap par le modèle de vision CoachGG (expérimental) ; le danger est une estimation, pas un fait mesuré par Riot.",
-      advice: m.peak.missing >= 2 ? "Quand 2 ennemis ou plus ont disparu de la minimap, recule d'un cran avant d'avancer : c'est souvent eux qui t'attendent." : "Avant d'avancer, compte les ennemis à portée et tes alliés : en infériorité, recule d'abord.",
+      advice: withPlays(m.peak.missing >= 2 ? "Quand 2 ennemis ou plus ont disparu de la minimap, recule d'un cran avant d'avancer : c'est souvent eux qui t'attendent." : "Avant d'avancer, compte les ennemis à portée et tes alliés : en infériorité, recule d'abord.", riskPlays(m.peak.missing)),
       clipId: null,
     },
     annotations,

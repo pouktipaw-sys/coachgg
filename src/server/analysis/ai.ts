@@ -14,6 +14,7 @@ import { CATEGORIES } from "@/lib/annotations/schema";
 import { formatMs, gameTimeMs } from "@/lib/annotations/coaching";
 import type { Proposal } from "@/lib/analysis/rules";
 import { bibleText } from "@/lib/coaching/bible";
+import { playsText } from "@/lib/coaching/plays";
 import { adviceSpecificity, sharpenRequest } from "@/lib/coaching/specificity";
 
 export const AI_VERSION = "ia-1.1.0"; // 1.1 : bible de coaching, fiches champions, refus des conseils évidents
@@ -118,6 +119,7 @@ Exigence de précision (le cœur de ton travail) :
 - Explique le POURQUOI au moment précis : quelle information le joueur avait (ou aurait pu avoir) et quelle décision elle rendait évidente. Exemple de niveau attendu : « Leur Lee Sin a été vu au carapateur du bas à 6:10 : à 6:35 il pouvait être en haut. Après 20 s sans info, considère qu'il est dans ton buisson de fleuve. »
 - Appuie-toi sur la bible de coaching ci-dessous : trouve la fiche qui explique la mort, applique son principe aux faits de cette partie. Ne récite pas la fiche.
 - Adapte la profondeur au rang du joueur s'il est fourni.
+- Nomme le coup, comme un vrai coach : « tu as fait ça ; il fallait faire ça, afin de ça ; ou tu pouvais faire ça ». Le label de l'alternative commence par le nom du coup tiré du lexique ci-dessous (ex. « Freeze (geler la vague) — rester devant ta tour… ») et le conseil se termine par « Ça s'appelle un… » ou propose un plan B nommé. N'utilise que des coups du lexique, et seulement si les images ou les faits montrent que ses conditions étaient réunies.
 - Sois affirmatif et sûr de toi sur ce qui est établi : un timing de la section « Faits vérifiés », une recharge des données Riot, un fait de la timeline s'affirment sans conditionnel (« le Héraut apparaît à 15:00 », pas « vers 15 min peut-être »). Le doute (« uncertainties ») est réservé à ce que les images ne montrent pas. N'invente jamais un chiffre absent de ces sources.
 - Test du coach avant de répondre : un coach Diamant dirait-il ce conseil en revoyant cette mort précise ? Sinon, creuse (outil « regarder »).
 - Si les images ne montrent pas clairement une partie (menu, chargement, image illisible) : readable = false et listes de dessin vides.
@@ -129,7 +131,10 @@ Enquête (outil « regarder ») :
 - Quand tu as assez d'éléments (ou quand l'outil te dit que l'enquête est finie), rends ta réponse finale.
 
 # Bible de coaching CoachGG
-${bibleText()}`;
+${bibleText()}
+
+# Lexique des coups (noms utilisés par les joueurs)
+${playsText()}`;
 
 const LOOK_TOOL: Anthropic.Beta.BetaTool = {
   name: "regarder",
@@ -469,7 +474,10 @@ const REPORT_SYSTEM = `Tu es un coach de League of Legends de haut niveau. À pa
 Précision : chaque priorité et chaque exercice (« drill ») doit être propre à CETTE partie et mesurable — un repère concret (un timing, un nombre, un lieu, un champion de la partie), pas une banalité comme « regarde ta minimap » ou « joue plus safe ». Exemple de niveau attendu : « Pendant 3 parties, à chaque disparition du jungler adverse, compte 20 s à voix haute avant de dépasser le milieu de ta voie. » Appuie-toi sur la bible ci-dessous et adapte au rang si fourni.
 
 # Bible de coaching CoachGG
-${bibleText()}`;
+${bibleText()}
+
+# Lexique des coups (noms utilisés par les joueurs)
+${playsText()}`;
 
 export async function gameReportAi(moments: MomentLite[], stats: string | null, client: AiClient = new Anthropic()) {
   const text = [

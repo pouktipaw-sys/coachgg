@@ -3,6 +3,9 @@
 // position exacte, le tueur et les assistants, les objectifs, les balises posées.
 // Les positions entre deux minutes sont INTERPOLÉES : elles sont signalées comme estimées.
 
+import { phaseOf } from "@/lib/coaching/bible";
+import { choosePlays, playsAdvice, type Play } from "@/lib/coaching/plays";
+
 export const MAP_SIZE = { x: 14870, y: 14980 }; // Faille de l'invocateur, unités de jeu
 export type Pos = { x: number; y: number };
 export const FOUNTAIN: Record<number, Pos> = { 100: { x: 400, y: 400 }, 200: { x: 14400, y: 14400 } };
@@ -174,7 +177,10 @@ export type DeathFacts = {
   enemiesInvolved: number;
   enemies: { champion: string; pos: Pos | null }[];
   alliesNear: { champion: string; distance: number; pos: Pos }[];
-  nearestAlly: { champion: string; distance: number } | null;
+  nearestAlly: { champion: string; distance: number; pos?: Pos } | null;
+  /** Ton équipe (100 = bleue, 200 = rouge) et ton rôle (timeline v2) : choisissent les coups conseillés. */
+  teamId?: number;
+  role?: string | null;
   wardsLast3min: number;
   enemyHalf: boolean;
   tradedBack: boolean;
@@ -253,7 +259,9 @@ export function deathFacts(ct: CompactTimeline, puuid: string, death: CompactTim
     enemiesInvolved: Math.max(1, enemyIds.length),
     enemies: enemyIds.map((pid) => ({ champion: champ(pid), pos: positionAt(ct, pid, death.t) })),
     alliesNear: allyDist.filter((a) => a.distance <= NEAR && !deadAround.has(a.pid)).map(({ champion, distance, pos }) => ({ champion, distance, pos })),
-    nearestAlly: nearest ? { champion: nearest.champion, distance: nearest.distance } : null,
+    nearestAlly: nearest ? { champion: nearest.champion, distance: nearest.distance, pos: nearest.pos } : null,
+    teamId: me.teamId,
+    role: me.role ?? null,
     wardsLast3min: ct.wards.filter((w) => w.pid === me.pid && w.t <= death.t && death.t - w.t <= 180_000).length,
     enemyHalf: inEnemyHalf(death.pos, me.teamId),
     tradedBack: death.killer > 0 && ct.kills.some((k) => k.victim === death.killer && k.t >= death.t && k.t - death.t <= 15_000),
@@ -298,10 +306,43 @@ export type DeathDiagnosis = {
   interpretation: string;
   alternative: { label: string; conditions: string; limits: string } | null;
   advice: string;
+  /** Coups nommés à faire à la place (lexique de Liamsi), du principal au plan B. */
+  plays: Play[];
 };
 
-/** Diagnostic expliqué d'une mort, fondé uniquement sur les faits mesurés de la timeline. */
+const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
+/** Coups nommés pour une mort : choisis par les facteurs mesurés, le rôle et la phase de jeu. */
+const PRIMARY: Record<DeathDiagnosis["category"], string> = {
+  ROTATIONS: "objective_lost",
+  VISION: "blind",
+  POSITIONING: "isolated",
+  ENGAGEMENT: "outnumbered",
+  RESOURCES: "gold",
+};
+export function deathPlays(f: DeathFacts, category?: DeathDiagnosis["category"]): Play[] {
+  const role = ROLES.find((r) => r === f.role?.toUpperCase()) ?? null;
+  return choosePlays({ flags: deathFlags(f), role, phase: phaseOf(f.t), primary: category ? PRIMARY[category] : null });
+}
+
+/** Diagnostic expliqué d'une mort, fondé uniquement sur les faits mesurés de la timeline (+ coups nommés). */
 export function diagnoseDeath(f: DeathFacts): DeathDiagnosis {
+  const base = diagnoseBase(f);
+  // Un échange (ton tueur meurt aussi) n'est pas une erreur à corriger : pas de coup « à la place ».
+  const plays = f.tradedBack && !f.objectiveLost ? [] : deathPlays(f, base.category);
+  return { ...base, plays, advice: withPlays(base.advice, plays) };
+}
+
+/** Ajoute « Le coup à faire : … » au conseil sans dépasser 300 caractères (le plan B saute d'abord). */
+export function withPlays(advice: string, plays: Play[]): string {
+  for (const list of [plays.slice(0, 2), plays.slice(0, 1)]) {
+    if (!list.length) break;
+    const txt = `${advice} ${playsAdvice(list)}`;
+    if (txt.length <= 300) return txt;
+  }
+  return advice;
+}
+
+function diagnoseBase(f: DeathFacts): Omit<DeathDiagnosis, "plays"> {
   const at = mmss(f.t);
   const n = (x: number) => x.toLocaleString("fr-FR");
   const obs: string[] = [];

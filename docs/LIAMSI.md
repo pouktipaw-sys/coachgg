@@ -78,6 +78,27 @@ Objectif : plus aucun conseil « évident » (« regarde ta minimap », « joue 
 | **Détecteur** (`specificity.ts`) | Refuse un conseil sans au moins deux accroches précises (timing, chiffre, sort, vague, objectif, champion, lieu). Un conseil évident est **renvoyé une fois à l'IA** pour réécriture ; le résultat est noté (`evidence.ai.specific`, `sharpened`). |
 | **Bilan et règles sans IA** | Le bilan IA suit les mêmes exigences ; les exercices du bilan sans IA sont devenus des exercices concrets et mesurables. |
 
+### Les coups nommés (`plays.ts`, `playPaths.ts`)
+
+Le coach ne dit pas seulement « tu es mort isolé » : il **nomme le coup** qu'il fallait faire, dit comment le faire et ce
+qu'il rapporte, et propose un plan B. Exemple : « Le coup à faire : Mise en place d'objectif. Ou bien : Contre-gank. »
+
+- **Lexique** : 23 coups qui existent dans le jeu (gel de vague, slow push, crash, retour « cheater », rebond de vague,
+  farm des voies latérales, suivi du jungler, vision avant le brouillard, balayage d'objectif, contre-gank, mise en place
+  d'objectif, crossmap, push puis roam, flanc en Téléportation, split 1-3-1, regroupement, timing de retour, désengagement,
+  peel, plongée sur l'aggro, spacing, kiting, appât). Chaque coup : définition, quand, comment, ce que ça rapporte, limite.
+  Tout le lexique est dans le prompt système de l'IA, qui doit nommer le coup dans ses conseils.
+- **Choix** (`choosePlays`) : à partir des facteurs mesurés (isolé, retard de niveau, sans balise, en infériorité, retard
+  d'or, objectif perdu, absent d'un combat, mauvais retour, baisse de farm, position risquée), du rôle et de la phase. La
+  cause principale du diagnostic compte double ; deux coups de la même famille et du même trajet ne sont jamais proposés
+  ensemble. Un échange (ton tueur meurt aussi) ne reçoit pas de coup « à la place ».
+- **Où on le voit** : le coup principal est la première alternative (panneau « à faire à la place » de la récap), le plan
+  B suit ; le conseil le nomme (≤ 300 caractères, le plan B saute d'abord) ; les morts, absences, erreurs de macro et
+  positions risquées de la vidéo en reçoivent.
+- **Trajets « à faire »** (`playPaths.ts`) : chaque coup a une destination sur la carte (tour alliée en retrait, base,
+  allié le plus proche, fosse de l'objectif, voie latérale, ou sur place). Sur la carte du moment, la flèche « fait » montre
+  le trajet réel et une ou deux flèches portent le **nom du coup** vers leur destination.
+
 Sources : principes de jeu rédigés par CoachGG et données publiques de Riot. Aucun contenu de guide payant ou de coach tiers
 n'est repris. Pour enrichir la bible, le mieux est de faire relire et compléter les fiches par un coach ou un joueur haut classé.
 

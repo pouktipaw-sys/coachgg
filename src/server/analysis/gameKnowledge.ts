@@ -2,6 +2,7 @@
 // bible à vérifier en priorité, et fiches des champions concernés (sorts, temps de recharge et conseils
 // officiels de Riot, via Data Dragon). Tout est facultatif : une donnée manquante est simplement omise.
 import { RANK_GUIDANCE, phaseOf, rankBand, selectFiches, type Role } from "@/lib/coaching/bible";
+import { choosePlays } from "@/lib/coaching/plays";
 import { ddChampionDetail, ddChampions, ddSummonerCooldowns, type DdChampionDetail } from "../riot/ddragon";
 
 const KEYS = ["Q", "W", "E", "R"];
@@ -113,6 +114,7 @@ export async function knowledgeBlock(args: {
   const phase = phaseOf(args.gameMs);
   const band = rankBand(args.player.tier);
   const fiches = selectFiches({ flags: args.flags, role: args.player.role, phase, category: args.category });
+  const plays = choosePlays({ flags: args.flags, role: args.player.role, phase });
   const involved = [...new Set([args.killer, ...(args.enemies ?? [])].filter((x): x is string => !!x))];
   const summoners = await summonerLine();
   const bench = await benchLine(args.player, args.myStats ?? null, args.bench);
@@ -122,6 +124,7 @@ export async function knowledgeBlock(args: {
     `- Joueur : ${[args.player.champion, args.player.role && ROLE_FR[args.player.role], args.player.tier && `rang ${TIER_FR[args.player.tier.toUpperCase()] ?? args.player.tier}${args.player.division ? ` ${args.player.division}` : ""}`].filter(Boolean).join(", ") || "inconnu"}${phase ? ` · ${PHASE_FR[phase]}` : ""}.`,
     band ? `- Niveau du conseil : ${RANK_GUIDANCE[band]}` : "- Rang inconnu : vise un conseil précis, compréhensible par un joueur Or.",
     fiches.length ? `- Fiches de la bible à vérifier en priorité : ${fiches.map((f) => `${f.title} [${f.id}]`).join(" ; ")}. Elles ne s'appliquent que si les images ou les faits le confirment.` : "",
+    plays.length ? `- Coups du lexique qui correspondent aux faits mesurés (à nommer si les images le confirment) : ${plays.map((p) => `${p.name} [${p.id}]`).join(" ; ")}.` : "",
     involved.length ? `- Ennemis impliqués (timeline Riot) : ${involved.join(", ")}${args.killer ? ` ; tueur : ${args.killer}` : ""}.` : "",
     summoners ? `- ${summoners}` : "",
     bench ? `- ${bench}` : "",

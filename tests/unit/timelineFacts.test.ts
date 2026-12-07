@@ -49,13 +49,18 @@ describe("timeline Riot : faits mesurés et diagnostic", () => {
     expect(dx).toMatchObject({ kind: "MISTAKE", category: "ROTATIONS" });
     expect(dx.title).toMatch(/40 s avant que l'ennemi prenne le dragon/);
     expect(dx.observations.join(" ")).toMatch(/Zed.*Lee Sin/);
+    // Coups nommés : objectif perdu → mise en place d'objectif, nommée dans le conseil.
+    expect(dx.plays.length).toBeGreaterThan(0);
+    expect(dx.plays.map((p) => p.id)).toContain("setup-objective");
+    expect(dx.advice).toContain(`Le coup à faire : ${dx.plays[0]!.name}`);
+    expect(dx.advice.length).toBeLessThanOrEqual(300);
   });
 
   it("échange : pas classé comme erreur ; vision et isolement selon les faits", () => {
     const traded = raw({ tradedBack: true });
     traded.info.frames[1]!.events = traded.info.frames[1]!.events.filter((e) => (e as { type: string }).type !== "ELITE_MONSTER_KILL");
     let ct = compactTimeline(traded, players);
-    expect(diagnoseDeath(deathFacts(ct, "p3", myDeaths(ct, "p3")[0]!))).toMatchObject({ kind: "INTERESTING", category: "ENGAGEMENT" });
+    expect(diagnoseDeath(deathFacts(ct, "p3", myDeaths(ct, "p3")[0]!))).toMatchObject({ kind: "INTERESTING", category: "ENGAGEMENT", plays: [] });
 
     const noObj = raw({ ward: true });
     noObj.info.frames[1]!.events = noObj.info.frames[1]!.events.filter((e) => (e as { type: string }).type !== "ELITE_MONSTER_KILL");

@@ -371,7 +371,7 @@ export async function analyzeRecording(job: AnalysisJob) {
       for (const a of absences(ct, me.puuid)) {
         const mePid = ct.participants.find((x) => x.puuid === me.puuid)!.pid;
         const trailList = minimap ? trails(ct, [{ pid: mePid, style: "actual", label: "Toi (trajet estimé)" }], a.t - 12_000, a.t, rec.gameStartOffsetMs!) : [];
-        const p = absenceProposal(a, { videoMs: a.t + rec.gameStartOffsetMs!, durationMs: rec.durationMs!, minimap: !!minimap, trails: trailList });
+        const p = absenceProposal(a, { videoMs: a.t + rec.gameStartOffsetMs!, durationMs: rec.durationMs!, minimap: !!minimap, trails: trailList, role: ct.participants.find((x) => x.puuid === me.puuid)?.role });
         if (!p) continue;
         proposals.push(p);
         absenceClips.push({ kind: "MISSED_OPPORTUNITY", title: p.recommendation.title, startMs: p.recommendation.contextStartMs, endMs: p.recommendation.endMs, eventMs: p.recommendation.decisionMs });
@@ -393,7 +393,7 @@ export async function analyzeRecording(job: AnalysisJob) {
           }
         }
         const trailList = minimap && m.kind === "CS_DROP" ? trails(ct, [{ pid: mePid, style: "actual", label: "Toi (trajet estimé)" }], m.t, Math.min(m.endT, m.t + 60_000), rec.gameStartOffsetMs!) : [];
-        const p = macroProposal(m, { videoMs: m.t + rec.gameStartOffsetMs!, durationMs: rec.durationMs!, minimap: !!minimap, trails: trailList });
+        const p = macroProposal(m, { videoMs: m.t + rec.gameStartOffsetMs!, durationMs: rec.durationMs!, minimap: !!minimap, trails: trailList, role: ct.participants.find((x) => x.puuid === me.puuid)?.role });
         if (!p) continue;
         proposals.push(p);
         absenceClips.push({ kind: "MISTAKE", title: p.recommendation.title, startMs: p.recommendation.contextStartMs, endMs: p.recommendation.endMs, eventMs: p.recommendation.decisionMs });

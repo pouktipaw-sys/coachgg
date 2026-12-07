@@ -3,6 +3,29 @@
 import type { Proposal } from "./rules";
 import { deathFlags, diagnoseDeath, toMinimap, type Absence, type DeathFacts, type Trail } from "@/lib/riot/timelineFacts";
 import type { MacroMistake } from "@/lib/riot/macroFacts";
+import { PITS, playRoutes } from "@/lib/coaching/playPaths";
+import { choosePlays, type Play } from "@/lib/coaching/plays";
+import { phaseOf, type Role } from "@/lib/coaching/bible";
+import { withPlays } from "@/lib/riot/timelineFacts";
+
+const ROLE_SET = new Set(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
+/** Coups nommés d'un moment sans mort (combat ou objectif raté, retour, sbires), selon le rôle et la phase. */
+export function momentPlays(flag: string, gameT: number, role?: string | null): Play[] {
+  const r = role && ROLE_SET.has(role.toUpperCase()) ? (role.toUpperCase() as Role) : null;
+  return choosePlays({ flags: [flag], role: r, phase: phaseOf(gameT) }, 2);
+}
+
+type Alt = { label: string; conditions: string; limits: string };
+/** Coups nommés → alternatives du moment (« il fallait faire ça, afin de ça »). */
+export function playAlternatives(plays: Play[]): Alt[] {
+  return plays.map((p) => ({ label: `${p.name} — ${p.definition}`.slice(0, 200), conditions: p.when, limits: p.limit }));
+}
+/** Le coup principal en premier (c'est lui que montre le panneau « à faire à la place »), puis l'alternative
+ *  mesurée, puis le plan B nommé. */
+export function withPlayAlternatives(generic: Alt[], plays: Play[]): Alt[] {
+  const named = playAlternatives(plays);
+  return [...named.slice(0, 1), ...generic, ...named.slice(1)].slice(0, 4);
+}
 
 export const TIMELINE_VERSION = "riot-timeline-1.0.0";
 
@@ -37,7 +60,15 @@ export function timelineProposal(f: DeathFacts, opts: { deathVideoMs: number; du
     for (const e of f.enemies) if (e.pos) annotations.push({ type: "highlight", style: "enemy", space: "MINIMAP", ...win, geometry: { at: toMinimap(e.pos), r: 0.04 }, label: e.champion.slice(0, 20) });
     for (const a of f.alliesNear) annotations.push({ type: "highlight", style: "ally", space: "MINIMAP", ...win, geometry: { at: toMinimap(a.pos), r: 0.04 }, label: a.champion.slice(0, 20) });
     annotations.push(...trailAnnotations(opts.trails ?? [], opts.durationMs));
-    if (dx.alternative)
+    // Trajets « à faire » : un par coup nommé qui mène ailleurs (tour, allié, objectif, base), étiqueté du nom du coup.
+    const team = f.teamId === 200 ? 200 : 100;
+    const objKind = f.objectiveLost?.kind ?? f.objectivesUp[0]?.kind;
+    const objective = objKind === "DRAGON" ? PITS.DRAGON : objKind === "BARON" || objKind === "HERALD" || objKind === "GRUBS" ? PITS.BARON : null;
+    const routes = f.teamId ? playRoutes(dx.plays, { pos: f.pos, team, allies: [...f.alliesNear.map((a) => a.pos), ...(f.nearestAlly?.pos ? [f.nearestAlly.pos] : [])], objective }) : [];
+    if (routes.length)
+      for (const r of routes.slice(0, 2))
+        annotations.push({ type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs: Math.min(opts.durationMs, death + 2500), geometry: { from: toMinimap(f.pos), to: toMinimap(r.to) }, label: r.play.name.slice(0, 40) });
+    else if (dx.alternative)
       annotations.push({ type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs: Math.min(opts.durationMs, death + 2500), geometry: { from: toMinimap(f.pos), to: toMinimap(f.safePoint) }, label: "Repli conseillé" });
   }
   return {
@@ -52,20 +83,21 @@ export function timelineProposal(f: DeathFacts, opts: { deathVideoMs: number; du
       slowdownRate: 0.5,
       observations: dx.observations,
       interpretation: dx.interpretation + (opts.minimap ? "" : " (Définis la zone minimap de la vidéo pour voir le schéma des positions.)"),
-      alternatives: dx.alternative ? [dx.alternative] : [],
+      alternatives: withPlayAlternatives(dx.alternative ? [dx.alternative] : [], dx.plays),
       confidence: "MEDIUM",
       confidenceReason: "Faits mesurés par la timeline Riot (tueur, assistants, objectifs, balises) ; positions des joueurs interpolées entre deux minutes.",
       advice: dx.advice,
       clipId: null,
     },
     annotations,
-    evidence: { type: "riot_death", deathVideoMs: death, flags: deathFlags(f), facts: { ...f, enemies: f.enemies.map((e) => e.champion) } },
+    evidence: { type: "riot_death", deathVideoMs: death, flags: deathFlags(f), plays: dx.plays.map((p) => p.id), facts: { ...f, enemies: f.enemies.map((e) => e.champion) } },
     sheet: null,
   };
 }
 
 /** Moment « absent » (combat perdu ou objectif pris loin de toi) → proposition avec schéma minimap. */
-export function absenceProposal(a: Absence, opts: { videoMs: number; durationMs: number; minimap: boolean; trails?: Trail[] }): Proposal | null {
+export function absenceProposal(a: Absence, opts: { videoMs: number; durationMs: number; minimap: boolean; trails?: Trail[]; role?: string | null }): Proposal | null {
+  const plays = momentPlays(a.kind === "FIGHT" ? "absent_fight" : "absent_objective", a.t, opts.role);
   const v = opts.videoMs;
   if (v < 5000 || v > opts.durationMs) return null;
   const decisionMs = Math.max(1000, v - (a.t - a.departT)); // l'heure de départ nécessaire pour arriver à temps
@@ -96,14 +128,14 @@ export function absenceProposal(a: Absence, opts: { videoMs: number; durationMs:
         a.kind === "FIGHT"
           ? "Ton équipe s'est battue sans toi et a perdu nettement : ta présence aurait pu changer le rapport de force. À vérifier : tu faisais peut-être quelque chose d'utile ailleurs (tour, vague importante)."
           : "L'objectif a été pris pendant que tu étais loin. À vérifier : ton équipe a peut-être choisi de le céder.",
-      alternatives: [{ label: a.kind === "FIGHT" ? "Rejoindre ton équipe avant le combat" : "Te rapprocher de l'objectif une minute avant", conditions: "si ta vague est poussée et que rien d'important ne te retient ailleurs", limits: "position estimée à partir de la timeline" }],
+      alternatives: withPlayAlternatives([{ label: a.kind === "FIGHT" ? "Rejoindre ton équipe avant le combat" : "Te rapprocher de l'objectif une minute avant", conditions: "si ta vague est poussée et que rien d'important ne te retient ailleurs", limits: "position estimée à partir de la timeline" }], plays),
       confidence: a.estimated ? "LOW" : "MEDIUM",
       confidenceReason: `Combat et objectif mesurés par la timeline Riot ; ta position est estimée${a.estimated ? " loin d'un repère (plus de 30 s)" : ""}.`,
-      advice: a.advice,
+      advice: withPlays(a.advice, plays),
       clipId: null,
     },
     annotations,
-    evidence: { type: "riot_absence", eventVideoMs: v, flags: [a.kind === "FIGHT" ? "absent_fight" : "absent_objective"], absence: { kind: a.kind, distance: a.distance, estimated: a.estimated } },
+    evidence: { type: "riot_absence", eventVideoMs: v, flags: [a.kind === "FIGHT" ? "absent_fight" : "absent_objective"], plays: plays.map((p) => p.id), absence: { kind: a.kind, distance: a.distance, estimated: a.estimated } },
     sheet: null,
   };
 }
@@ -130,7 +162,8 @@ const MACRO_TEXT: Record<MacroMistake["kind"], { category: Proposal["recommendat
 };
 
 /** Erreur sans mort (retour raté, retour au mauvais moment, sbires perdus) → moment de coaching avec schéma minimap. */
-export function macroProposal(m: MacroMistake, opts: { videoMs: number; durationMs: number; minimap: boolean; trails?: Trail[] }): Proposal | null {
+export function macroProposal(m: MacroMistake, opts: { videoMs: number; durationMs: number; minimap: boolean; trails?: Trail[]; role?: string | null }): Proposal | null {
+  const plays = momentPlays(m.flag, m.t, opts.role);
   const v = opts.videoMs;
   if (v < 3000 || v > opts.durationMs - 3000) return null;
   const txt = MACRO_TEXT[m.kind];
@@ -159,14 +192,14 @@ export function macroProposal(m: MacroMistake, opts: { videoMs: number; duration
       slowdownRate: 0.5,
       observations: m.observations,
       interpretation: txt.interpretation,
-      alternatives: [{ label: txt.alternative, conditions: txt.conditions, limits: "mesuré minute par minute par la timeline Riot" }],
+      alternatives: withPlayAlternatives([{ label: txt.alternative, conditions: txt.conditions, limits: "mesuré minute par minute par la timeline Riot" }], plays),
       confidence: "MEDIUM",
       confidenceReason: "Or, sbires, achats et objectifs mesurés par la timeline Riot (une mesure d'or et de sbires par minute).",
-      advice: m.advice,
+      advice: withPlays(m.advice, plays),
       clipId: null,
     },
     annotations,
-    evidence: { type: "riot_macro", eventVideoMs: v, flags: [m.flag], macro: { kind: m.kind, ...m.facts } },
+    evidence: { type: "riot_macro", eventVideoMs: v, flags: [m.flag], plays: plays.map((p) => p.id), macro: { kind: m.kind, ...m.facts } },
     sheet: null,
   };
 }
