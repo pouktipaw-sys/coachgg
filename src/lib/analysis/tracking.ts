@@ -8,7 +8,7 @@
 import { z } from "zod";
 import type { Proposal } from "./rules";
 import { withPlays, type Trail } from "@/lib/riot/timelineFacts";
-import { PLAYS, playById, type Play } from "@/lib/coaching/plays";
+import { PLAYS, playById, routeLabel, type Play } from "@/lib/coaching/plays";
 
 /** Coups nommés d'un placement risqué : ennemis disparus → suivre le jungler et la vision ; sinon → spacing. */
 export function riskPlays(missing: number): Play[] {
@@ -216,7 +216,7 @@ export function riskyProposal(m: RiskyMoment, opts: { durationMs: number; side: 
     { type: "zone", style: "danger", space: "MINIMAP", ...win, geometry: { center: { x: m.me.x, y: m.me.y }, r: 0.1 }, label: "Zone dangereuse" },
     { type: "highlight", style: "actual", space: "MINIMAP", ...win, geometry: { at: { x: m.me.x, y: m.me.y }, r: 0.045 }, label: "Toi" },
     ...m.enemies.filter((e) => Math.hypot(e.x - m.me.x, e.y - m.me.y) <= 0.2).map((e) => ({ type: "highlight" as const, style: "enemy" as const, space: "MINIMAP" as const, ...win, geometry: { at: { x: e.x, y: e.y }, r: 0.035 }, label: (e.name ?? "Ennemi").slice(0, 20) })),
-    { type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs, geometry: { from: { x: m.me.x, y: m.me.y }, to: safe }, label: "Repli conseillé" },
+    { type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs, geometry: { from: { x: m.me.x, y: m.me.y }, to: safe }, label: routeLabel(riskPlays(m.peak.missing), ["tower", "fountain"], "Repli conseillé") },
     ...opts.trails
       .filter((t) => t.times[0]! < opts.durationMs)
       .map((t) => ({ type: "path" as const, style: t.style === "enemy" ? ("enemy" as const) : t.style === "ally" ? ("ally" as const) : ("actual" as const), space: "MINIMAP" as const, startMs: Math.max(0, t.times[0]!), endMs: Math.min(opts.durationMs, t.times.at(-1)! + 3000), geometry: { points: t.points, times: t.times }, label: t.label.slice(0, 40) })),

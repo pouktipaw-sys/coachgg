@@ -4,7 +4,7 @@ import type { Proposal } from "./rules";
 import { deathFlags, diagnoseDeath, toMinimap, type Absence, type DeathFacts, type Trail } from "@/lib/riot/timelineFacts";
 import type { MacroMistake } from "@/lib/riot/macroFacts";
 import { PITS, playRoutes } from "@/lib/coaching/playPaths";
-import { choosePlays, type Play } from "@/lib/coaching/plays";
+import { choosePlays, routeLabel, type Play } from "@/lib/coaching/plays";
 import { phaseOf, type Role } from "@/lib/coaching/bible";
 import { withPlays } from "@/lib/riot/timelineFacts";
 
@@ -109,7 +109,7 @@ export function absenceProposal(a: Absence, opts: { videoMs: number; durationMs:
     ? [
         { type: "highlight", style: "actual", space: "MINIMAP", ...win, geometry: { at: toMinimap(a.myPos), r: 0.05 }, label: "Toi" },
         { type: "zone", style: "danger", space: "MINIMAP", ...win, geometry: { center: toMinimap(a.where), r: 0.08 }, label: a.kind === "FIGHT" ? "Combat perdu" : "Objectif" },
-        { type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs: win.endMs, geometry: { from: toMinimap(a.myPos), to: toMinimap(a.where) }, label: "Rejoindre" },
+        { type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs: win.endMs, geometry: { from: toMinimap(a.myPos), to: toMinimap(a.where) }, label: routeLabel(plays, ["ally", "objective"], "Rejoindre") },
         ...trailAnnotations(opts.trails ?? [], opts.durationMs),
       ]
     : [];
@@ -176,7 +176,7 @@ export function macroProposal(m: MacroMistake, opts: { videoMs: number; duration
     annotations.push({ type: "highlight", style: "actual", space: "MINIMAP", ...win, geometry: { at: toMinimap(m.myPos), r: 0.05 }, label: "Toi" });
     if (m.where) {
       annotations.push({ type: "zone", style: "danger", space: "MINIMAP", ...win, geometry: { center: toMinimap(m.where), r: 0.08 }, label: "Objectif perdu" });
-      annotations.push({ type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs, geometry: { from: toMinimap(m.myPos), to: toMinimap(m.where) }, label: "Rester pour l'objectif" });
+      annotations.push({ type: "arrow", style: "alternative", space: "MINIMAP", startMs: decisionMs, endMs, geometry: { from: toMinimap(m.myPos), to: toMinimap(m.where) }, label: routeLabel(plays, ["objective"], "Rester pour l'objectif") });
     }
     annotations.push(...trailAnnotations(opts.trails ?? [], opts.durationMs));
   }

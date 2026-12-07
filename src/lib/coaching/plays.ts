@@ -384,3 +384,8 @@ export function playsText(): string {
     (p) => `### ${p.name} [${p.id}] — ${p.family}\nC'est : ${p.definition}\nQuand : ${p.when}\nComment : ${p.how}\nCe que ça rapporte : ${p.gain}\nLimite : ${p.limit}`,
   ).join("\n\n");
 }
+
+/** Nom à porter sur une flèche « à faire » : le premier coup dont le trajet va dans ce sens, sinon le texte générique. */
+export function routeLabel(plays: Play[], paths: PlayPath[], fallback: string): string {
+  return (plays.find((p) => paths.includes(p.path))?.name ?? fallback).slice(0, 40);
+}

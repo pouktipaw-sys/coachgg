@@ -91,3 +91,13 @@ describe("trajets des coups", () => {
     expect(r[0]!.to).toEqual(FOUNTAINS[100]);
   });
 });
+
+describe("flèches nommées", () => {
+  it("routeLabel prend le coup du bon trajet, sinon le texte générique", async () => {
+    const { routeLabel } = await import("@/lib/coaching/plays");
+    const tower = PLAYS.find((p) => p.path === "tower")!;
+    const hold = PLAYS.find((p) => p.path === "hold")!;
+    expect(routeLabel([hold, tower], ["tower"], "Repli")).toBe(tower.name.slice(0, 40));
+    expect(routeLabel([hold], ["tower"], "Repli")).toBe("Repli");
+  });
+});
