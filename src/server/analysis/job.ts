@@ -17,6 +17,7 @@ import { buildProposals, RULES_VERSION } from "@/lib/analysis/rules";
 import { autoClipsFrom } from "@/lib/analysis/autoClips";
 import { AI_MOMENT_RESERVE_MICROS, AI_VERSION, AiAnalysisError, aiBudgetMicros, aiMaxMoments, aiSpentThisMonthMicros, aiDeps, aiEnabled, aiModel, gameReportAi, gameReportRules, proposalFromReview, reviewMoment, type GameReport } from "./ai";
 import { requestRecap } from "../recap";
+import { checkGoalAfterGame } from "../habits";
 import { knowledgeBlock, type MyStats, type PlayerContext } from "./gameKnowledge";
 import { gameTimeMs } from "@/lib/annotations/coaching";
 import type { Role } from "@/lib/coaching/bible";
@@ -686,7 +687,17 @@ export async function analyzeRecording(job: AnalysisJob) {
         }
       }
       const full: GameReport = { ...body, source, model, moments: lite.length, deaths, generatedAt: new Date().toISOString() };
+      const before = await prisma.recording.findUnique({ where: { id: rec.id }, select: { gameReport: true } });
       await prisma.recording.update({ where: { id: rec.id }, data: { gameReport: full as unknown as Prisma.InputJsonValue } });
+      // Objectif d'habitude actif : vérifié sur cette partie (une fois le bilan enregistré, la partie compte comme
+      // analysée), notifié à la première analyse seulement, et il reste l'objectif de la prochaine partie.
+      const alreadyChecked = !!(before?.gameReport as { goalCheck?: unknown } | null)?.goalCheck;
+      const goalCheck = await checkGoalAfterGame(rec.ownerId, rec.id, { notify: !alreadyChecked }).catch(() => null);
+      if (goalCheck) {
+        full.goalCheck = goalCheck;
+        if (!goalCheck.achieved) full.nextGameGoal = goalCheck.title;
+        await prisma.recording.update({ where: { id: rec.id }, data: { gameReport: full as unknown as Prisma.InputJsonValue } });
+      }
       if (costMicros) await prisma.analysisJob.update({ where: { id: job.id }, data: { costMicros: baseCost + costMicros } });
       return { value: full, note: source === "ai" ? `Rédigé par ${model}.` : "Construit à partir des moments détectés (sans IA)." };
     });

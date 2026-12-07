@@ -14,6 +14,7 @@ export type GameReportDTO = {
   moments: number;
   deaths: number;
   generatedAt: string;
+  goalCheck?: { goalId: string; title: string; met: boolean; count: number; target: number; streak: number; achieved: boolean; sentence: string };
 } | null;
 
 export function GameRecapPanel({
@@ -75,6 +76,18 @@ export function GameRecapPanel({
       {report && (
         <div className="grid gap-4 lg:grid-cols-2" data-testid="game-report">
           <div className="space-y-3 text-sm">
+            {report.goalCheck && (
+              <div
+                data-testid="goal-check"
+                className={`rounded-xl border p-3 ${report.goalCheck.met ? "border-win/50 bg-win/10" : "border-loss/50 bg-loss/10"}`}
+              >
+                <p className={`label ${report.goalCheck.met ? "text-win" : "text-loss"}`}>
+                  {report.goalCheck.achieved ? "Objectif atteint 🎯" : report.goalCheck.met ? "Objectif tenu ✓" : "Objectif pas tenu ✗"}
+                </p>
+                <p className="font-medium">{report.goalCheck.title}</p>
+                <p className="text-xs text-muted">{report.goalCheck.sentence}</p>
+              </div>
+            )}
             <p>{report.summary}</p>
             {report.patterns.length > 0 && (
               <div>

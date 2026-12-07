@@ -435,7 +435,15 @@ export const GameReportSchema = z.object({
   priorities: z.array(z.object({ title: z.string(), why: z.string(), drill: z.string() })).describe("Exactement 3 points à travailler, du plus important au moins important"),
   nextGameGoal: z.string().describe("Un objectif mesurable pour la prochaine partie"),
 });
-export type GameReport = z.infer<typeof GameReportSchema> & { source: "ai" | "rules"; model?: string; moments: number; deaths: number; generatedAt: string };
+export type GameReport = z.infer<typeof GameReportSchema> & {
+  source: "ai" | "rules";
+  model?: string;
+  moments: number;
+  deaths: number;
+  generatedAt: string;
+  /** Vérification de l'objectif d'habitude actif sur cette partie (voir server/habits). */
+  goalCheck?: { goalId: string; title: string; met: boolean; count: number; target: number; streak: number; achieved: boolean; sentence: string };
+};
 
 type MomentLite = { title: string; kind: string; category: string; advice: string; decisionMs: number; automatic: boolean; flags?: string[]; facts?: string[] };
 

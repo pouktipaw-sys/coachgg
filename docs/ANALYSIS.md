@@ -172,6 +172,19 @@ instants, zooms, hypothèse vérifiée). Garde-fous : instants bornés, nombre d
 **Bilan** : erreurs récurrentes mesurées (facteur présent dans au moins 2 moments) en tête ; la priorité n°1 en traite une.
 Avec Claude, il reçoit les facteurs et faits de chaque moment.
 
+## Habitudes sur plusieurs parties et objectif vérifié (`src/lib/analysis/habits.ts`, `src/server/habits.ts`)
+
+- **Habitudes** : sur les 10 dernières parties analysées (bilan établi, moments rejetés exclus), un facteur mesuré
+  (`autoEvidence.flags`) devient une habitude s'il apparaît dans au moins 2 parties et 30 % des parties (3 parties
+  analysées au minimum). Classement : part des parties touchées × fréquence par partie × poids de l'erreur ; 3 au plus.
+  Tendance (à partir de 6 parties) : moitié récente contre moitié précédente.
+- **Objectif** : page Objectifs, « Je travaille ça ». Un seul objectif d'habitude actif (le précédent est clos),
+  cible « N fois au plus par partie », repère concret à appliquer en partie.
+- **Vérification automatique** : à la fin de chaque analyse (étape « Bilan de la partie »), la partie est vérifiée,
+  le joueur est notifié (tenu / pas tenu), le résultat s'affiche en tête du récap et l'objectif reste celui de la
+  prochaine partie. 5 parties tenues d'affilée = objectif atteint (notification, choisir l'habitude suivante).
+  Une partie jouée avant le début de l'objectif ne compte pas.
+
 ## Banc d'essai et calibrage (précision mesurée)
 
 `npm run bench:corpus -- dossier` génère 38 vidéos de type LoL avec leurs bonnes réponses (`analysis/bench/make_corpus.py`) :

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "./db";
 import { notFound } from "./errors";
 import { requireTeamMember } from "./permissions";
+import { habitGoalProgress, isHabitMetric } from "./habits";
+import { HABITS } from "@/lib/analysis/habits";
 import { CURRENT_SCORE_CONFIG, COMPONENT_LABELS, type ComponentKey } from "@/lib/scoring/config";
 
 const KEYS = ["resources", "participation", "damage", "risk", "vision", "objectives"] as const;
@@ -58,6 +60,12 @@ export type GoalProgress = { matches: number; met: number; label: string } | nul
 
 /** Bilan : nombre de parties de la période où la dimension visée atteint la cible. */
 export async function goalProgress(goal: { ownerId: string | null; teamId: string | null; metric: unknown; periodStart: Date; periodEnd: Date | null }): Promise<GoalProgress> {
+  if (isHabitMetric(goal.metric)) {
+    const p = await habitGoalProgress(goal);
+    if (!p) return null;
+    const def = HABITS[goal.metric.flag];
+    return { matches: p.checks.length, met: p.met, label: def ? `${def.label} : ${goal.metric.target} au plus par partie` : "Habitude" };
+  }
   const metric = goal.metric as { key: ComponentKey; target: number } | null;
   if (!metric) return null;
   const userIds = goal.ownerId
