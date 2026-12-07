@@ -6,6 +6,7 @@ import { prisma } from "../db";
 import { badRequest, HttpError } from "../errors";
 import { RANKED_QUEUES, type RiotClient, type RiotLeagueEntry, type RiotMatch, PLATFORMS, RiotApiError, riotClient } from "./client";
 import { ddChampions, ddSummonerSpells, findChampion } from "./ddragon";
+import { isOptedOut } from "./optOut";
 import { type GameRow, byChampion, byRole, summarize } from "@/lib/riot/insights";
 import { gamePlan, scoutPlayer, type ScoutRow } from "@/lib/scouting";
 
@@ -96,6 +97,7 @@ export async function lookupPlayer(riotId: string, platform: string, opts: { cou
   const c = client(opts.client);
   try {
     const acc = await c.accountByRiotId(gameName, tagLine, plat);
+    if (await isOptedOut(acc.puuid)) throw new HttpError(404, "opted_out", "Ce joueur a demandé à ne pas apparaître sur CoachGG.");
     const [entries, ids, masteries] = await Promise.all([
       c.leagueEntries(acc.puuid, plat),
       c.matchIds(acc.puuid, plat, Math.min(20, opts.count ?? 20), Math.max(0, Math.min(9, opts.page ?? 0)) * Math.min(20, opts.count ?? 20)),
@@ -170,6 +172,7 @@ export async function liveGame(riotId: string, platform: string, opts: { client?
 
 /** Lignes « habitudes » d'un joueur à partir de ses dernières parties publiques (MATCH-V5, mises en cache). */
 async function scoutRows(c: RiotClient, plat: string, puuid: string, count = 8): Promise<ScoutRow[]> {
+  if (await isOptedOut(puuid)) return [];
   const ids = await c.matchIds(puuid, plat, count, 0);
   const matches = await pool(ids, 3, (id) => cachedMatch(c, id).catch(() => null));
   return matches

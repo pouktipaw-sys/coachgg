@@ -13,10 +13,13 @@ const DATA: [string, string, string, string][] = [
   ["Vidéos et analyses", "Vidéos envoyées, miniatures, clips, annotations, moments de coaching, analyses automatiques", "Coaching vidéo (contrat)", "Selon votre réglage de conservation, sinon jusqu'à leur suppression"],
   ["Coach", "Questions et réponses du coach, notes du carnet de matchups", "Coach et outils (contrat)", "Jusqu'à la suppression de la conversation ou du compte"],
   ["Social et équipes", "Amis, groupes, invitations (email de la personne invitée), votes, scrims, drafts, rapports de scouting, publications communautaires", "Fonctions sociales (contrat)", "Jusqu'à leur suppression ou celle du compte"],
-  ["Scouting", "Données publiques de parties de joueurs dont le Riot ID est saisi (champions, résultats, positions)", "Préparation de parties (intérêt légitime)", "Jusqu'à la suppression du rapport"],
-  ["Application PC", "Nom de l'appareil, état de capture, événements de partie lus localement après coup", "Capture et synchronisation (contrat)", "Jusqu'à la révocation de l'appareil"],
+  ["Scouting", "Données publiques de parties de joueurs dont le Riot ID est saisi ou qui sont vos adversaires en écran de chargement (champions, résultats, positions)", "Préparation de parties (intérêt légitime)", "Jusqu'à la suppression du rapport ; écran de chargement : non conservé"],
+  ["Joueurs non inscrits", "Parties classées publiques récupérées via l'API officielle de Riot Games (identifiant Riot, champions, objets, résultats) pour les statistiques de la méta, l'explorateur et le classement", "Statistiques de jeu (intérêt légitime)", "Parties en cache : 30 jours ; fiches joueur × champion : 180 jours sans partie ; ensuite seules des statistiques agrégées sans identité sont gardées"],
+  ["Application PC", "Nom de l'appareil, état de capture, vidéo de la fenêtre du jeu (sans son), événements de partie ; en local seulement : sélection des champions, vos statistiques en direct, minuteurs saisis par vous", "Capture, synchronisation, assistant de sélection (contrat)", "Jusqu'à la révocation de l'appareil ; les données locales restent sur votre PC"],
+  ["Profil public", "Si vous l'activez : pseudo, Riot ID, rang et statistiques choisis, visibles par tous via un lien", "Partager votre profil (consentement)", "Jusqu'à la désactivation"],
+  ["Votes entre coéquipiers", "Note, MVP et catégories données aux joueurs d'une de vos parties (visibles par les personnes qui ont accès à cette partie sur CoachGG)", "Fonctions sociales (contrat)", "Jusqu'à la suppression du compte du votant ou de la partie"],
   ["Notifications push", "Adresse d'abonnement fournie par votre navigateur (aucun numéro de téléphone), si vous activez les notifications", "Vous prévenir sur votre appareil (consentement)", "Jusqu'à la désactivation, ou l'expiration de l'abonnement"],
-  ["Sécurité", "Adresse IP (en mémoire, pour limiter les tentatives de connexion), journaux techniques, rapports d'erreurs (message technique et page concernée, sans contenu ni paramètre)", "Sécurité du service (intérêt légitime)", "Quelques heures en mémoire ; journaux limités en taille et effacés automatiquement (quelques jours)"],
+  ["Sécurité", "Adresse IP (pour limiter les tentatives de connexion, d'inscription et d'appairage), journaux techniques, rapports d'erreurs (message technique et page concernée, sans contenu ni paramètre)", "Sécurité du service (intérêt légitime)", "Compteurs par adresse IP : 24 heures au plus ; journaux limités en taille et effacés automatiquement (quelques jours)"],
   ["Sauvegardes", "Copie de la base de données", "Restauration en cas d'incident (intérêt légitime)", "14 jours sur le serveur, 30 jours dans le stockage externe"],
 ];
 
@@ -94,8 +97,10 @@ export default function PrivacyPage() {
           Vous pouvez aussi saisir la CNIL (cnil.fr).
         </p>
         <p>
-          Un joueur dont le Riot ID a été analysé dans un rapport de scouting peut demander la suppression des rapports le concernant à la même
-          adresse.
+          Vous n&apos;avez pas de compte mais vos parties publiques apparaissent dans nos statistiques, l&apos;explorateur ou un rapport de scouting ? Ces
+          données viennent de l&apos;API publique de Riot Games (que vous pouvez restreindre en masquant votre Riot ID dans le client). Vous pouvez vous
+          opposer à leur traitement ou demander leur suppression à la même adresse, en indiquant votre Riot ID : les rapports et fiches vous
+          concernant sont supprimés et votre identifiant est exclu des collectes suivantes.
         </p>
       </Section>
 

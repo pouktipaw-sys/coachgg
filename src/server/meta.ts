@@ -11,6 +11,7 @@ import { enqueueJob, setJobProgress } from "./jobs";
 import { type RiotClient, type RiotMatch, riotClient } from "./riot/client";
 import { META_MODES, META_TIERS, type MetaMode, bucketKeys, metaPatchKey, metaRows, parseMetaKey, patchOfKey, laneRows, tierList, timelineChoices, type MetaRows } from "@/lib/riot/meta";
 import { ddItems, isFinishedItem } from "./riot/ddragon";
+import { optedOut } from "./riot/optOut";
 
 const RANKED_SOLO = 420;
 
@@ -35,6 +36,7 @@ export function metaConfig() {
 
 /** Ajoute les lignes d'une partie aux agrégats (une requête par table, additions atomiques). */
 export async function applyMetaRows(riotMatchId: string, platform: string, r: MetaRows, tier: string | null = null) {
+  const excluded = await optedOut();
   const v = <T,>(rows: T[], f: (x: T) => Prisma.Sql) => Prisma.join(rows.map(f));
   await prisma.$transaction(async (tx) => {
     // Idempotent : une partie déjà comptée ne l'est pas deux fois.
@@ -93,8 +95,9 @@ export async function applyMetaRows(riotMatchId: string, platform: string, r: Me
             "kpSum" = "MetaBenchmark"."kpSum" + EXCLUDED."kpSum", "kpSq" = "MetaBenchmark"."kpSq" + EXCLUDED."kpSq",
             "deathsSum" = "MetaBenchmark"."deathsSum" + EXCLUDED."deathsSum", "deathsSq" = "MetaBenchmark"."deathsSq" + EXCLUDED."deathsSq"`;
       }
-    if (r.players.length)
-      await tx.$executeRaw`INSERT INTO "MetaPlayerChampion" ("puuid","championId","platform","riotId","games","wins","lastPlayed") VALUES ${v(r.players, (x) => Prisma.sql`(${x.puuid}, ${x.championId}, ${platform}, ${x.riotId}, 1, ${x.win ? 1 : 0}, now())`)}
+    const players = r.players.filter((x) => !excluded.has(x.puuid)); // joueurs qui se sont opposés au traitement
+    if (players.length)
+      await tx.$executeRaw`INSERT INTO "MetaPlayerChampion" ("puuid","championId","platform","riotId","games","wins","lastPlayed") VALUES ${v(players, (x) => Prisma.sql`(${x.puuid}, ${x.championId}, ${platform}, ${x.riotId}, 1, ${x.win ? 1 : 0}, now())`)}
         ON CONFLICT ("puuid","championId") DO UPDATE SET "games" = "MetaPlayerChampion"."games" + 1, "wins" = "MetaPlayerChampion"."wins" + EXCLUDED."wins", "riotId" = COALESCE(EXCLUDED."riotId", "MetaPlayerChampion"."riotId"), "lastPlayed" = now()`;
   });
 }
@@ -314,7 +317,9 @@ export async function draftAdvice(input: { role: string; enemyLaner?: number | n
 /** Meilleurs joueurs d'un champion (parties classées collectées) : au moins 5 parties, taux ajusté à l'échantillon. */
 export async function championLeaders(championId: number, opts: { platform?: string; take?: number } = {}) {
   const rows = await prisma.metaPlayerChampion.findMany({ where: { championId, games: { gte: 5 }, ...(opts.platform ? { platform: opts.platform } : {}) }, take: 500 });
+  const excluded = await optedOut();
   return rows
+    .filter((r) => !excluded.has(r.puuid))
     .map((r) => ({ puuid: r.puuid, riotId: r.riotId, platform: r.platform, games: r.games, wins: r.wins, winrate: Math.round((r.wins / r.games) * 1000) / 10, score: (r.wins + 5) / (r.games + 10) }))
     .sort((a, b) => b.score - a.score || b.games - a.games)
     .slice(0, opts.take ?? 20);

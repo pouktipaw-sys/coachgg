@@ -5,7 +5,7 @@ import type { AnalysisJob } from "@prisma/client";
 import { prisma } from "../server/db";
 import { claimNextJob, completeJob, failJob } from "../server/jobs";
 import { markRecordingFailed, processRecording } from "../server/video/process";
-import { purgeExpiredRecordings } from "../server/retention";
+import { purgeExpiredRecordings, purgePublicRiotData } from "../server/retention";
 import { storage } from "../server/storage";
 import { offsiteBackups } from "../server/backups";
 import { reportError } from "../server/errorReports";
@@ -119,6 +119,9 @@ async function main() {
       await purgeExpiredRecordings()
         .then((n) => n && console.log(`[worker] conservation : ${n} vidéo(s) purgée(s)`))
         .catch((e) => console.error("[worker] purge échouée :", e instanceof Error ? e.message : e));
+      await purgePublicRiotData()
+        .then((r) => (r.matches || r.players) && console.log(`[worker] données Riot publiques : ${r.matches} partie(s) en cache, ${r.players} fiche(s) joueur purgées`))
+        .catch((e) => console.error("[worker] purge des données Riot échouée :", e instanceof Error ? e.message : e));
       await checkNewPatch()
         .then(async (r) => {
           if (!r.changed) return;

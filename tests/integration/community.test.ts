@@ -68,5 +68,7 @@ describe("communauté", () => {
     expect((await listPosts(ana.id, {})).posts).toHaveLength(0);
     await expect(getPost(bob.id, post.id)).rejects.toMatchObject({ status: 404 });
     expect((await prisma.communityReport.findUniqueOrThrow({ where: { id: r!.id } })).resolvedAt).not.toBeNull();
+    // Décision motivée à l'auteur, suite donnée au signaleur.
+    expect(await prisma.notification.count({ where: { type: "community_moderation" } })).toBe(2);
   });
 });

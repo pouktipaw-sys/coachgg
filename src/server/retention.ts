@@ -28,3 +28,18 @@ export async function purgeExpiredRecordings(now = new Date()) {
   }
   return deleted;
 }
+
+/** Données publiques de joueurs (souvent non inscrits) récupérées chez Riot : conservées le temps utile seulement. */
+export const PUBLIC_DATA_RETENTION = { matchCacheDays: 30, playerChampionDays: 180 } as const;
+
+/**
+ * Purge les parties mises en cache (explorateur, scouting : 30 jours, re-téléchargées si besoin) et les fiches
+ * « joueur × champion » de la collecte méta sans partie depuis 180 jours. Les statistiques agrégées (sans identité)
+ * sont conservées.
+ */
+export async function purgePublicRiotData(now = new Date()) {
+  const day = 86400_000;
+  const cache = await prisma.riotMatchCache.deleteMany({ where: { fetchedAt: { lt: new Date(now.getTime() - PUBLIC_DATA_RETENTION.matchCacheDays * day) } } });
+  const players = await prisma.metaPlayerChampion.deleteMany({ where: { lastPlayed: { lt: new Date(now.getTime() - PUBLIC_DATA_RETENTION.playerChampionDays * day) } } });
+  return { matches: cache.count, players: players.count };
+}

@@ -154,16 +154,39 @@ export async function report(userId: string, raw: unknown) {
   });
 }
 
-/** Modération (administrateur) : masquer le contenu signalé ou classer le signalement. */
-export async function moderate(adminId: string, reportId: string, action: "hide" | "dismiss") {
+/**
+ * Modération (administrateur) : masquer le contenu signalé ou classer le signalement. L'auteur d'un contenu masqué
+ * reçoit la décision et ses motifs, avec le moyen de la contester ; chaque signaleur est informé de la suite donnée
+ * (exigences du règlement européen sur les services numériques).
+ */
+export async function moderate(adminId: string, reportId: string, action: "hide" | "dismiss", motive?: string) {
   if (!(await isAdmin(adminId))) throw new HttpError(403, "forbidden", "Réservé aux administrateurs.");
   const r = await prisma.communityReport.findUnique({ where: { id: reportId } });
   if (!r) throw notFound("Signalement");
+  const why = (motive?.trim() || r.reason).slice(0, 300);
   if (action === "hide") {
+    const target =
+      r.targetType === "POST"
+        ? await prisma.communityPost.findUnique({ where: { id: r.targetId }, select: { authorId: true, id: true } })
+        : await prisma.communityComment.findUnique({ where: { id: r.targetId }, select: { authorId: true, postId: true } });
     if (r.targetType === "POST") await prisma.communityPost.updateMany({ where: { id: r.targetId }, data: { hiddenAt: new Date() } });
     else await prisma.communityComment.updateMany({ where: { id: r.targetId }, data: { hiddenAt: new Date() } });
+    if (target)
+      await notify(target.authorId, {
+        type: "community_moderation",
+        title: r.targetType === "POST" ? "Ta publication a été masquée" : "Ton commentaire a été masqué",
+        body: `Motif : ${why}. Décision prise par un modérateur après un signalement. Tu peux la contester en écrivant au support (Aide → Support) : elle sera réexaminée.`,
+        link: "/app/support",
+      });
   }
+  const pending = await prisma.communityReport.findMany({ where: { targetType: r.targetType, targetId: r.targetId, resolvedAt: null }, select: { reporterId: true } });
   await prisma.communityReport.updateMany({ where: { targetType: r.targetType, targetId: r.targetId, resolvedAt: null }, data: { resolvedAt: new Date() } });
+  for (const reporterId of new Set(pending.map((p) => p.reporterId)))
+    await notify(reporterId, {
+      type: "community_moderation",
+      title: "Ton signalement a été examiné",
+      body: action === "hide" ? "Le contenu signalé a été masqué. Merci." : "Après examen, le contenu signalé reste en ligne : il ne nous semble pas contraire aux règles.",
+    });
 }
 
 /** Fichier vidéo d'un reel : le clip exporté uniquement, si la publication est visible. */

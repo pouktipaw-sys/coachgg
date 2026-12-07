@@ -6,7 +6,6 @@ import path from "node:path";
 /** Vrai dans l'exécutable unique CoachGG Agent.exe. */
 export function isPackaged(): boolean {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return (require("node:sea") as { isSea?: () => boolean }).isSea?.() === true;
   } catch {
     return false;

@@ -12,6 +12,7 @@ import { type RiotClient, type RiotMatch, RiotApiError, riotClient } from "./rio
 import { cachedMatch, checkPlatform, parseRiotId, pool, rowFromMatch } from "./riot/explorer";
 import { ddChampions } from "./riot/ddragon";
 import { userLimits } from "./plans";
+import { isOptedOut } from "./riot/optOut";
 import { byChampion, byRole, summarize } from "@/lib/riot/insights";
 import { compactTimeline, type CompactTimeline } from "@/lib/riot/timelineFacts";
 import { jungleGame, jungleProfile, type JungleProfile } from "@/lib/riot/proStats";
@@ -61,6 +62,7 @@ async function scoutPlayer(c: RiotClient, riotId: string, platform: string): Pro
   }
   try {
     const acc = await c.accountByRiotId(name.gameName, name.tagLine, platform);
+    if (await isOptedOut(acc.puuid)) return { riotId, error: "Ce joueur a demandé à ne pas être analysé." };
     return await scoutPuuid(c, acc.puuid, `${acc.gameName}#${acc.tagLine}`, platform);
   } catch (e) {
     if (e instanceof RiotApiError && e.status === 404) return { riotId, error: "Joueur introuvable sur ce serveur." };

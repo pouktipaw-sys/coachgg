@@ -39,3 +39,34 @@ describe("calculs", () => {
     expect(memoryRateLimit("m", 2, 1000, 1002)).toBe(true);
   });
 });
+
+describe("conservation des données Riot publiques", () => {
+  it("purge le cache de parties (30 j) et les fiches joueur inactives (180 j)", async () => {
+    const { purgePublicRiotData } = await import("@/server/retention");
+    const now = new Date("2026-12-07T12:00:00Z");
+    const ago = (d: number) => new Date(now.getTime() - d * 86400_000);
+    await prisma.riotMatchCache.createMany({ data: [{ riotMatchId: "EUW1_old", data: {}, fetchedAt: ago(31) }, { riotMatchId: "EUW1_new", data: {}, fetchedAt: ago(2) }] });
+    await prisma.metaPlayerChampion.createMany({ data: [{ puuid: "a", championId: 1, platform: "EUW1", lastPlayed: ago(200) }, { puuid: "b", championId: 1, platform: "EUW1", lastPlayed: ago(10) }] });
+    expect(await purgePublicRiotData(now)).toEqual({ matches: 1, players: 1 });
+    expect((await prisma.riotMatchCache.findMany()).map((r) => r.riotMatchId)).toEqual(["EUW1_new"]);
+    expect((await prisma.metaPlayerChampion.findMany()).map((r) => r.puuid)).toEqual(["b"]);
+  });
+});
+
+describe("opposition d'un joueur non inscrit", () => {
+  it("supprime ses fiches et les rapports qui le visent, puis l'exclut", async () => {
+    const { addOptOut, isOptedOut, resetOptOutCache } = await import("@/server/riot/optOut");
+    resetOptOutCache();
+    const u = await prisma.user.create({ data: { email: "s@x.fr", displayName: "S", passwordHash: "x" } });
+    await prisma.metaPlayerChampion.createMany({ data: [{ puuid: "pz", championId: 1, platform: "EUW1" }, { puuid: "other", championId: 1, platform: "EUW1" }] });
+    await prisma.scoutReport.create({ data: { userId: u.id, name: "r", platform: "EUW1", riotIds: ["Zed Main#EUW"], data: {} } });
+    await prisma.scoutReport.create({ data: { userId: u.id, name: "r2", platform: "EUW1", riotIds: ["Autre#EUW"], data: {} } });
+    expect(await isOptedOut("pz")).toBe(false);
+    expect(await addOptOut("pz", "zed main#euw")).toEqual({ players: 1, reports: 1 });
+    expect(await isOptedOut("pz")).toBe(true);
+    expect(await prisma.scoutReport.count()).toBe(1);
+    const { applyMetaRows } = await import("@/server/meta");
+    await applyMetaRows("EUW1_1", "EUW1", { patch: "16.1", champs: [{ championId: 1, role: "TOP", win: true }], bans: [], items: [], runes: [], choices: [], matchups: [], players: [{ puuid: "pz", championId: 1, riotId: "Zed Main#EUW", win: true }, { puuid: "new", championId: 1, riotId: null, win: false }] } as never);
+    expect((await prisma.metaPlayerChampion.findMany({ orderBy: { puuid: "asc" } })).map((r) => r.puuid)).toEqual(["new", "other"]);
+  });
+});

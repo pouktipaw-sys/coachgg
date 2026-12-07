@@ -1,6 +1,6 @@
 // Informations légales : identité de l'éditeur et de l'hébergeur (variables d'environnement, jamais en dur),
 // version des conditions (changée à chaque modification substantielle des textes).
-export const TERMS_VERSION = "2026-12-01";
+export const TERMS_VERSION = "2026-12-07";
 export const MIN_AGE = 15; // âge de la majorité numérique en France (consentement au traitement des données)
 
 const val = (name: string) => process.env[name]?.trim() || null;

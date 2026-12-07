@@ -16,11 +16,28 @@ export default function CguPage() {
 
       <Section title="1. Le service">
         <p>
-          {l.siteName} est un outil d&apos;analyse <b>après les parties</b> de League of Legends : statistiques, vidéos annotées, coach (avec ou sans
-          intelligence artificielle), outils d&apos;équipe (scouting, scrims, draft), contenus communautaires. Il ne donne <b>aucune aide pendant une
-          partie</b>, ne lit pas la mémoire du jeu et ne contourne aucune protection.
+          {l.siteName} est un outil d&apos;analyse de League of Legends, d&apos;abord <b>après les parties</b> : statistiques, vidéos annotées, coach
+          (avec ou sans intelligence artificielle), outils d&apos;équipe (scouting, scrims, draft), contenus communautaires. Il ne lit jamais la
+          mémoire du jeu, n&apos;injecte rien, ne joue à votre place et ne contourne aucune protection.
         </p>
         <p>{RIOT_DISCLAIMER_FR}</p>
+      </Section>
+
+      <Section title="1 bis. Application PC (facultative)">
+        <p>L&apos;application PC n&apos;utilise que les interfaces locales officielles du client et du jeu (lecture seule, sauf les réglages ci-dessous). Elle :</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>enregistre la seule fenêtre du jeu (sans son ni micro) et l&apos;envoie sur votre compte ;</li>
+          <li>pendant la sélection des champions, affiche des conseils dans sa propre fenêtre et, si vous le laissez activé, crée une page de runes,
+            un ensemble d&apos;objets et règle vos sorts d&apos;invocateur dans le client — jamais de choix, de bannissement ou de verrouillage automatique ;</li>
+          <li>pendant la partie, peut afficher <b>vos propres</b> statistiques, des minuteurs d&apos;objectifs annoncés publiquement dans la partie, et des
+            minuteurs que <b>vous saisissez vous-même</b> ; la fenêtre par-dessus le jeu et l&apos;acceptation automatique des parties sont désactivées par
+            défaut ;</li>
+          <li>en écran de chargement, peut résumer les habitudes publiques des adversaires, comme le font les sites de statistiques.</li>
+        </ul>
+        <p>
+          Les règles de Riot Games sur les applications tierces peuvent évoluer : désactivez toute fonction qu&apos;elles n&apos;autoriseraient plus. Les
+          fonctions concernées seront retirées dès qu&apos;un changement nous sera connu.
+        </p>
       </Section>
 
       <Section title="2. Compte">
@@ -55,10 +72,19 @@ export default function CguPage() {
         <p>Un manquement peut entraîner le retrait d&apos;un contenu ou la suspension du compte, après information de la personne concernée sauf urgence.</p>
       </Section>
 
+      <Section title="4 bis. Signalements et modération">
+        <p>
+          Tout contenu peut être signalé (bouton « Signaler » de la communauté, ou par email à {l.email ?? "l'adresse des mentions légales"}). Chaque
+          signalement est examiné par une personne. Si un contenu est retiré ou un compte suspendu, la personne concernée est informée de la décision
+          et de ses motifs, et peut la contester en répondant à ce message ; la contestation est réexaminée. Les contenus manifestement illicites
+          peuvent être retirés sans attendre.
+        </p>
+      </Section>
+
       <Section title="5. Analyses et intelligence artificielle">
         <p>
           Les notes, analyses vidéo automatiques et réponses du coach sont des <b>aides</b>, calculées par des formules expérimentales ou proposées par
-          une intelligence artificielle. Elles peuvent se tromper : elles sont présentées avec leur niveau de confiance et peuvent être signalées.
+          une intelligence artificielle (les réponses produites par une IA sont signalées comme telles). Elles peuvent se tromper : elles sont présentées avec leur niveau de confiance et peuvent être signalées.
           Aucun résultat (rang, victoires) n&apos;est garanti.
         </p>
       </Section>
