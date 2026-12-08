@@ -33,7 +33,7 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
   const root = useRef<HTMLElement>(null);
   const wordRef = useRef<SVGGElement>(null);
   const sceneRef = useRef<SVGGElement>(null);
-  const veilRef = useRef<HTMLDivElement>(null);
+  const sceneWrap = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const frame = useFrame();
   const cx = frame.x + frame.w / 2;
@@ -61,18 +61,21 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
       mx += (tx - mx) * 0.06;
       my += (ty - my) * 0.06;
       const h = root.current?.offsetHeight || window.innerHeight;
-      const p = Math.min(1, Math.max(0, window.scrollY / h));
+      const y = Math.min(h, Math.max(0, window.scrollY));
+      const p = y / h;
+      // Parallaxe, sans voile ni coupure : le décor descend moins vite que la page (il semble plus loin),
+      // le mot monte plus vite (il semble plus près) ; le bas du décor se fond dans le fond de la page suivante.
+      if (sceneWrap.current) sceneWrap.current.style.transform = `translate3d(0, ${y * 0.45}px, 0)`;
       if (sceneRef.current) {
-        const s = 1.06 + p * 0.12;
-        sceneRef.current.style.transform = `translate(${mx * 14}px, ${my * 8 + p * 40}px) scale(${s})`;
+        sceneRef.current.style.transform = `translate(${mx * 14}px, ${my * 8}px) scale(${1.06 + p * 0.06})`;
       }
       if (wordRef.current) {
-        wordRef.current.style.transform = `translate(${mx * -34}px, ${my * -14 - p * 120}px) scale(${1 + p * 0.18})`;
+        wordRef.current.style.transform = `translate(${mx * -34}px, ${my * -14 - p * 160}px) scale(${1 + p * 0.1})`;
+        wordRef.current.style.opacity = String(1 - p * 0.9);
       }
-      if (veilRef.current) veilRef.current.style.opacity = String(p * 0.85);
       if (copyRef.current) {
-        copyRef.current.style.transform = `translateY(${p * -60}px)`;
-        copyRef.current.style.opacity = String(1 - p * 1.4);
+        copyRef.current.style.transform = `translate3d(0, ${y * -0.25}px, 0)`;
+        copyRef.current.style.opacity = String(Math.max(0, 1 - p * 2.8));
       }
       raf = requestAnimationFrame(tick);
     };
@@ -85,7 +88,9 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
   }, []);
 
   return (
-    <section ref={root} className="hero-stage relative h-[100svh] min-h-[560px] overflow-hidden bg-black" aria-label="CoachGG">
+    <section ref={root} className="hero-stage relative h-[100svh] min-h-[560px] overflow-hidden bg-bg" aria-label="CoachGG">
+      {/* Décor (image, mot, ambiance) : descend moins vite que la page */}
+      <div ref={sceneWrap} className="absolute inset-0 will-change-transform">
       <svg className="absolute inset-0 h-full w-full" viewBox={`${frame.x} 0 ${frame.w} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="hero-word" x1="0" y1="0" x2="0" y2="1">
@@ -132,11 +137,12 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
 
       {/* Ambiance : vignettage, dégradé bas, grain d'affiche, braises */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_55%_35%,transparent_40%,rgb(0_0_0/0.75))]" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.28),transparent_45%,rgb(211_74_255/0.12))] mix-blend-color" />
+      </div>
+      {/* Le bas du décor se fond dans la couleur exacte du fond : la page suivante en sort sans bord visible */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(0deg,var(--color-bg)_0%,var(--color-bg)_12%,rgb(8_8_18/0.75)_45%,transparent)]" />
       <Embers className="pointer-events-none absolute inset-0 h-full w-full" />
       <div aria-hidden className="grain pointer-events-none absolute inset-0" />
-      <div ref={veilRef} aria-hidden className="pointer-events-none absolute inset-0 bg-bg opacity-0" />
 
       {/* Barre du haut, minimale */}
       <header className="hero-in absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 md:px-10" style={{ animationDelay: "1.5s" }}>
