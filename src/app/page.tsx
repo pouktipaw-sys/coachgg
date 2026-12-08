@@ -4,8 +4,6 @@ import { getCurrentUser } from "@/server/auth/session";
 import { Icon } from "@/components/icons";
 import { HeroImmersive } from "@/components/landing/HeroImmersive";
 import { MomentScroll } from "@/components/landing/MomentScroll";
-import { SkyBridge } from "@/components/landing/SkyBridge";
-import { DEEP } from "@/components/landing/scene";
 import { Reveal } from "@/components/landing/Reveal";
 import { Embers } from "@/components/landing/Embers";
 
@@ -23,11 +21,7 @@ export default async function Home() {
     <main className="relative overflow-x-clip bg-bg">
       <HeroImmersive startHref={start} loggedIn={!!user} />
 
-      {/* Le décor se prolonge (reflet) puis glisse vers un nouveau fond, repris par le replay */}
-      <SkyBridge />
-      <div style={{ background: `linear-gradient(180deg, ${DEEP} 0%, ${DEEP} 82%, var(--color-bg) 100%)` }}>
-        <MomentScroll />
-      </div>
+      <MomentScroll />
 
       {/* Trois étapes, en très grand */}
       <section className="relative mx-auto max-w-6xl px-5 py-32 md:px-10" aria-label="Comment ça marche">
