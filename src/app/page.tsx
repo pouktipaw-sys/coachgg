@@ -1,19 +1,14 @@
 import { getCurrentUser } from "@/server/auth/session";
-import { HeroImmersive } from "@/components/landing/HeroImmersive";
-import { GlideScene } from "@/components/landing/GlideScene";
+import { IoniaScene } from "@/components/landing/IoniaScene";
 import { LandingTail } from "@/components/landing/LandingTail";
 
-// Peu de choses, mais qui marquent : une scène d'ouverture, un moment de replay, trois étapes, un appel final.
+// Une ouverture et une page 2 dans un seul décor continu, puis le moment du replay, trois étapes, un appel final.
 export default async function Home() {
   const user = await getCurrentUser();
   const start = user ? "/app" : "/register";
   return (
     <main className="relative overflow-x-clip bg-bg">
-      <HeroImmersive startHref={start} loggedIn={!!user} />
-
-      {/* Page 2 : sort du bas de l'ouverture, sans coupure */}
-      <GlideScene />
-
+      <IoniaScene startHref={start} loggedIn={!!user} />
       <LandingTail start={start} loggedIn={!!user} />
     </main>
   );

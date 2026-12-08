@@ -3,7 +3,8 @@
 // qui défile plus lentement que la page. Il n'y a pas de transition entre les deux « pages » : c'est le même
 // tableau qu'on descend. Le bas de l'image est déjà fondu dans la couleur du fond, la suite du site en sort.
 // Profondeur : le mot CARRY avance plus vite que le décor et passe DERRIÈRE la lune (la lune est redessinée
-// par-dessus, découpée en disque). Uniquement transform et opacity pendant le défilement.
+// par-dessus, découpée en disque), et derrière Yone, posé devant tout le décor. Uniquement transform et opacity
+// pendant le défilement.
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Embers } from "./Embers";
@@ -15,7 +16,10 @@ import { Icon } from "@/components/icons";
 const K_ART = 0.4;
 const K_WORD = 0.12;
 // Lune dans l'image, en fraction de la largeur de l'image.
-const MOON = { left: 0.58045, top: 0.09774, size: 0.26463, center: 0.2301 };
+const MOON = { left: 0.58045, top: 0.09774, size: 0.26463, center: 0.2301, cx: 0.7105 };
+// Yone (splash officiel détouré) : le plus proche de nous, il quitte l'écran le premier. Sa tête se place devant la lune.
+const K_YONE = 0.06;
+const YONE = { ratio: 2007 / 2000, headX: 0.352 };
 
 // Géométrie en CSS (pas de saut au premier affichage) : --ah hauteur de l'image, --aw sa largeur,
 // --al son décalage horizontal (cadré sur la lune et le temple sur mobile). La section est juste assez haute
@@ -36,6 +40,7 @@ export function IoniaScene({ word = "CARRY", startHref, loggedIn }: { word?: str
   const moon = useRef<HTMLDivElement>(null);
   const wordRef = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
+  const yone = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current;
@@ -65,6 +70,7 @@ export function IoniaScene({ word = "CARRY", startHref, loggedIn }: { word?: str
       }
       lastS = s; lastMx = mx; lastMy = my;
       wordRef.current!.style.transform = `translate3d(${(mx * -26).toFixed(1)}px, ${(s * K_WORD + my * -12).toFixed(1)}px, 0)`;
+      yone.current!.style.transform = `translate3d(${(mx * 12).toFixed(1)}px, ${(s * K_YONE + my * 6).toFixed(1)}px, 0)`;
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     raf = requestAnimationFrame(tick);
@@ -77,20 +83,29 @@ export function IoniaScene({ word = "CARRY", startHref, loggedIn }: { word?: str
       <div ref={art} aria-hidden className="ionia-art absolute top-0 will-change-transform"
         style={{ left: "var(--al)", width: "var(--aw)", height: "var(--ah)" }} />
 
-      {/* 2. Le mot, entre le ciel et la lune */}
-      <div ref={wordRef} aria-hidden className="pointer-events-none absolute inset-x-0 will-change-transform [--wo:0.17] md:[--wo:0.12]" style={{ top: `calc(var(--aw) * (${MOON.center} + var(--wo)))` }}>
-        <svg viewBox="0 0 1000 250" className="absolute left-1/2 w-[96vw] max-w-[1500px] -translate-x-1/2 -translate-y-[58%] md:w-[82vw]">
+      {/* 2. Le mot, derrière la lune et derrière Yone. Ordi : à l'horizontale, à gauche ; téléphone : à la verticale, le long du bord. */}
+      <div ref={wordRef} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 will-change-transform">
+        <svg width="0" height="0" className="absolute">
           <defs>
             <linearGradient id="ionia-word" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
               <stop offset="0.55" stopColor="#efe6ff" stopOpacity="0.7" />
               <stop offset="1" stopColor="#c48bff" stopOpacity="0.12" />
             </linearGradient>
+            <linearGradient id="ionia-word-v" x1="1" y1="0" x2="0" y2="0">
+              <stop offset="0" stopColor="#c48bff" stopOpacity="0.12" />
+              <stop offset="0.45" stopColor="#efe6ff" stopOpacity="0.7" />
+              <stop offset="1" stopColor="#ffffff" stopOpacity="0.95" />
+            </linearGradient>
             <linearGradient id="ionia-shine" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#fff" stopOpacity="0" />
               <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
               <stop offset="1" stopColor="#fff" stopOpacity="0" />
             </linearGradient>
+          </defs>
+        </svg>
+        <svg viewBox="0 0 1000 250" className="absolute left-[3vw] hidden w-[60vw] max-w-[1100px] -translate-y-[58%] md:block" style={{ top: `calc(var(--aw) * ${MOON.center + 0.13})` }}>
+          <defs>
             <clipPath id="ionia-word-clip">
               <text x="500" y="232" textAnchor="middle" textLength="960" lengthAdjust="spacingAndGlyphs" className="hero-word-text" style={{ fontSize: 300 }}>{word}</text>
             </clipPath>
@@ -102,6 +117,11 @@ export function IoniaScene({ word = "CARRY", startHref, loggedIn }: { word?: str
             </g>
           </g>
         </svg>
+        <svg viewBox="0 0 250 1000" className="absolute left-[1vw] top-[11svh] h-[44svh] md:hidden">
+          <g className="hero-word">
+            <text x="-500" y="232" transform="rotate(-90)" textAnchor="middle" textLength="960" lengthAdjust="spacingAndGlyphs" className="hero-word-text" style={{ fontSize: 300 }} fill="url(#ionia-word-v)">{word}</text>
+          </g>
+        </svg>
       </div>
 
       {/* 3. La lune repasse devant le mot (même déplacement que le tableau → toujours alignée) */}
@@ -109,6 +129,16 @@ export function IoniaScene({ word = "CARRY", startHref, loggedIn }: { word?: str
         style={{ left: "var(--al)", width: "var(--aw)", height: `calc(var(--aw) * ${MOON.top + MOON.size})` }}>
         <div className="absolute bg-[url('/hero/ionia-moon.webp')] bg-[length:100%_100%]"
           style={{ left: `${MOON.left * 100}%`, top: `calc(var(--aw) * ${MOON.top})`, width: `${MOON.size * 100}%`, aspectRatio: "1" }} />
+      </div>
+
+      {/* 4. Yone, devant tout le décor : sa tête passe devant la lune */}
+      <div ref={yone} aria-hidden className="pointer-events-none absolute will-change-transform [--fh:80svh] md:[--fh:106svh]"
+        style={{
+          height: "var(--fh)", width: `calc(var(--fh) * ${YONE.ratio})`,
+          left: `calc(var(--al) + var(--aw) * ${MOON.cx} - var(--fh) * ${YONE.ratio * YONE.headX})`,
+          top: `calc(var(--aw) * ${MOON.top} - var(--fh) * 0.005)`,
+        }}>
+        <div className="hero-in h-full w-full bg-[url('/hero/yone-ionia.webp')] bg-[length:100%_100%]" style={{ animationDelay: "0.2s", animationDuration: "1.4s" }} />
       </div>
 
       {/* Ouverture : lisibilité du haut et du texte, braises */}
