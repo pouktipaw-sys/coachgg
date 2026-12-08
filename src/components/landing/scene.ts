@@ -9,3 +9,6 @@ export const SILHOUETTE =
   "L499 195 L503 192 L509 232 L520 250 L549 272 L575 252 L615 212 L640 186 L660 157 L688 137 L684 119 L670 101 L661 62 L657 50 L668 40 " +
   "L690 30 L712 22 L722 20 Z";
 export const FOCUS_X = 660; // centre du champion : les cadrages étroits se recentrent sur lui
+
+// Nouveau fond violet profond : fin du dégradé de SkyBridge, repris par la section du replay
+export const DEEP = "#150a2e";
