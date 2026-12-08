@@ -239,6 +239,6 @@ body {
   .hero-stage .hero-scene, .hero-word, .hero-shine, .hero-in, .scroll-cue { animation: none; }
   .reveal { opacity: 1; transform: none; filter: none; transition: none; }
 }
-/* Décor continu de l'aperçu : image verticale, version allégée sur téléphone */
-.ionia-art { background: url(/hero/ionia.webp) 0 0 / 100% 100% no-repeat; }
-@media (orientation: portrait) and (max-width: 900px) { .ionia-art { background-image: url(/hero/ionia-m.webp); } }
+/* Suite du décor de l'ouverture, derrière les pages suivantes (version allégée sur téléphone) */
+.decor-suite { background: url(/hero/suite.webp) 0 0 / 100% 100% no-repeat; }
+@media (max-width: 900px) { .decor-suite { background-image: url(/hero/suite-m.webp); } }

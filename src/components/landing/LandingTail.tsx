@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { MomentScroll } from "./MomentScroll";
 import { Reveal } from "./Reveal";
 import { Embers } from "./Embers";
+import { ContinuedDecor } from "./ContinuedDecor";
 
 const steps = [
   { n: "01", title: "Tu joues.", text: "Importe ta partie, ou laisse l'appli PC l'enregistrer pour toi." },
@@ -15,6 +16,8 @@ const steps = [
 export function LandingTail({ start, loggedIn }: { start: string; loggedIn: boolean }) {
   return (
     <>
+      {/* Le décor de l'ouverture continue derrière le replay et les trois étapes */}
+      <ContinuedDecor>
       <MomentScroll />
 
       {/* Trois étapes, en très grand */}
@@ -30,6 +33,8 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
           ))}
         </ol>
       </section>
+
+      </ContinuedDecor>
 
       {/* Appel final plein écran */}
       <section className="relative flex min-h-[90svh] items-center overflow-hidden" aria-label="Commencer">
