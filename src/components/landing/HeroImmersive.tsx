@@ -3,12 +3,9 @@
 // Technique : le splash est dessiné deux fois dans le même SVG (même viewBox → alignement parfait à toutes les tailles).
 // Couche 1 = splash complet, couche 2 = le mot, couche 3 = le splash découpé par un masque tracé autour du champion.
 // Le mot bouge seul (souris, défilement) : la profondeur vient de son décalage par rapport au personnage.
-// Ambiance : nuages qui dérivent DERRIÈRE le champion, brume, lune qui respire, pétales de cerisier.
-// Au premier défilement, un coup de sabre lumineux tranche le mot en deux ; les moitiés glissent chacune de leur côté.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Embers } from "./Embers";
-import { Petals } from "./Petals";
 import { LogoMark } from "@/components/Logo";
 import { Icon } from "@/components/icons";
 
@@ -38,13 +35,6 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
   const sceneRef = useRef<SVGGElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
-  const fullRef = useRef<SVGGElement>(null);
-  const halvesRef = useRef<SVGGElement>(null);
-  const topRef = useRef<SVGGElement>(null);
-  const botRef = useRef<SVGGElement>(null);
-  const slashRef = useRef<SVGGElement>(null);
-  const flashRef = useRef<SVGCircleElement>(null);
-  const geo = useRef({ D: { x: 1, y: 0 }, N: { x: 0, y: 1 }, len: 1200 });
   const frame = useFrame();
   const cx = frame.x + frame.w / 2;
   // Le mot : largeur imposée (textLength) → même rendu quelle que soit la police réellement chargée.
@@ -55,16 +45,7 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
     ? { x: 0, y: fs * 0.42, textLength: 600 }
     : { x: cx, y: 448, textLength: Math.min(980, frame.w * 0.86) };
   const wordRot = frame.portrait ? `translate(${px} 360) rotate(-90)` : undefined;
-  // Ligne de coupe (repère local du mot) : légèrement montante vers la droite.
-  const C = frame.portrait ? { x: 0, y: 0 } : { x: cx, y: 448 - fs * 0.44 };
-  const D = { x: Math.cos(-18 * Math.PI / 180), y: Math.sin(-18 * Math.PI / 180) };
-  const N = { x: -D.y, y: D.x };
-  const half = (sgn: number) =>
-    [[-1, 0], [1, 0], [1, sgn], [-1, sgn]].map(([a, b]) => `${C.x + D.x * 2400 * a! + N.x * 2400 * b!},${C.y + D.y * 2400 * a! + N.y * 2400 * b!}`).join(" ");
-  const cutHalf = wordAttrs.textLength / 2 + 90;
   const textProps = { ...wordAttrs, textAnchor: "middle" as const, lengthAdjust: "spacingAndGlyphs" as const, className: "hero-word-text", style: { fontSize: fs } };
-
-  geo.current = { D, N, len: cutHalf * 2 };
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -86,29 +67,8 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
         sceneRef.current.style.transform = `translate(${mx * 14}px, ${my * 8 + p * 40}px) scale(${s})`;
       }
       if (wordRef.current) {
-        wordRef.current.style.transform = `translate(${mx * -34}px, ${my * -14 - p * 60}px) scale(${1 + p * 0.1})`;
+        wordRef.current.style.transform = `translate(${mx * -34}px, ${my * -14 - p * 120}px) scale(${1 + p * 0.18})`;
       }
-      // Coup de sabre : la lame trace la coupe, éclair, puis les deux moitiés se séparent le long de la coupe.
-      const seg = (a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
-      const cut = seg(0.03, 0.11);
-      const split = 1 - Math.pow(1 - seg(0.11, 0.45), 3);
-      const flash = seg(0.09, 0.12) * (1 - seg(0.12, 0.26));
-      const { D: d, N: n, len } = geo.current;
-      if (slashRef.current) {
-        slashRef.current.style.strokeDashoffset = String(len * (1 - cut));
-        slashRef.current.style.opacity = String(cut > 0 ? 1 - seg(0.12, 0.24) : 0);
-      }
-      if (flashRef.current) {
-        flashRef.current.style.opacity = String(flash);
-        flashRef.current.setAttribute("r", String(40 + flash * 260));
-      }
-      const off = (sgn: number) => `translate(${sgn * d.x * split * 140 - sgn * n.x * split * 50}px, ${sgn * d.y * split * 140 - sgn * n.y * split * 50}px)`;
-      // Au repos : le mot entier (aucune jointure visible). Dès que la lame passe : les deux moitiés.
-      const cutStarted = cut > 0.35;
-      if (fullRef.current) fullRef.current.style.display = cutStarted ? "none" : "";
-      if (halvesRef.current) halvesRef.current.style.display = cutStarted ? "" : "none";
-      if (topRef.current) { topRef.current.style.transform = off(1); topRef.current.style.opacity = String(1 - split * 0.85); }
-      if (botRef.current) { botRef.current.style.transform = off(-1); botRef.current.style.opacity = String(1 - split * 0.85); }
       if (veilRef.current) veilRef.current.style.opacity = String(p * 0.85);
       if (copyRef.current) {
         copyRef.current.style.transform = `translateY(${p * -60}px)`;
@@ -144,19 +104,6 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
           <mask id="hero-front" maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
             <path d={SILHOUETTE} fill="#fff" filter="url(#hero-feather)" />
           </mask>
-          <clipPath id="hero-cut-top"><polygon points={half(-1)} /></clipPath>
-          <clipPath id="hero-cut-bot"><polygon points={half(1)} /></clipPath>
-          <filter id="hero-glow" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="7" /></filter>
-          <radialGradient id="hero-flash">
-            <stop offset="0" stopColor="#fff" />
-            <stop offset="0.25" stopColor="#ffd2dc" stopOpacity="0.85" />
-            <stop offset="1" stopColor="#ff2a55" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="hero-moon">
-            <stop offset="0" stopColor="#f4ecff" stopOpacity="0.55" />
-            <stop offset="0.45" stopColor="#c9b4ff" stopOpacity="0.18" />
-            <stop offset="1" stopColor="#922eff" stopOpacity="0" />
-          </radialGradient>
           <clipPath id="hero-word-clip">
             <text {...textProps}>{word}</text>
           </clipPath>
@@ -165,62 +112,21 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
         <g ref={sceneRef} className="hero-scene" style={{ transformOrigin: "640px 300px" }}>
           <image href={SPLASH} width={W} height={H} preserveAspectRatio="none" />
 
-          {/* Ciel vivant : lune qui respire, deux couches de nuages qui dérivent (derrière le champion) */}
-          <circle className="moon-breathe" cx="650" cy="70" r="210" fill="url(#hero-moon)" style={{ mixBlendMode: "screen" }} />
-          <g opacity="0.36" style={{ mixBlendMode: "screen" }}>
-            <g className="drift drift-far">
-              <image href="/hero/clouds-far.webp" x="-200" y="-70" width="1600" height="373" preserveAspectRatio="none" />
-              <image href="/hero/clouds-far.webp" x="1400" y="-70" width="1600" height="373" preserveAspectRatio="none" />
-            </g>
-          </g>
-          <g opacity="0.2" style={{ mixBlendMode: "screen" }}>
-            <g className="drift drift-near">
-              <image href="/hero/clouds-near.webp" x="-100" y="100" width="1400" height="280" preserveAspectRatio="none" />
-              <image href="/hero/clouds-near.webp" x="1300" y="100" width="1400" height="280" preserveAspectRatio="none" />
-            </g>
-          </g>
-
           <g ref={wordRef} style={{ transformOrigin: `${W / 2}px 300px` }}>
             {/* L'animation CSS d'entrée occupe « transform » : la rotation portrait vit sur un groupe intérieur */}
             <g className="hero-word">
               <g transform={wordRot}>
-                <g ref={fullRef}>
-                  <text {...textProps} fill="url(#hero-word)">{word}</text>
-                  {/* Reflet qui balaie le mot une fois l'intro finie */}
-                  <g clipPath="url(#hero-word-clip)">
-                    <rect className="hero-shine" x="-300" y="-400" width="260" height="1600" fill="url(#hero-shine)" opacity="0.5" />
-                  </g>
+                <text {...textProps} fill="url(#hero-word)">{word}</text>
+                {/* Reflet qui balaie le mot une fois l'intro finie */}
+                <g clipPath="url(#hero-word-clip)">
+                  <rect className="hero-shine" x="-300" y="-400" width="260" height="1600" fill="url(#hero-shine)" opacity="0.5" />
                 </g>
-                {/* Le mot tranché en deux moitiés (affichées seulement une fois la coupe commencée) */}
-                <g ref={halvesRef} style={{ display: "none" }}>
-                {(["top", "bot"] as const).map((k) => (
-                  <g key={k} ref={k === "top" ? topRef : botRef}>
-                    <g clipPath={`url(#hero-cut-${k})`}>
-                      <text {...textProps} fill="url(#hero-word)">{word}</text>
-                    </g>
-                  </g>
-                ))}
-                </g>
-                {/* La coupe : trait lumineux rouge, tracé au défilement */}
-                <g ref={slashRef} style={{ strokeDasharray: cutHalf * 2, strokeDashoffset: cutHalf * 2, opacity: 0 }} strokeLinecap="round">
-                  <line x1={C.x - D.x * cutHalf} y1={C.y - D.y * cutHalf} x2={C.x + D.x * cutHalf} y2={C.y + D.y * cutHalf} stroke="#ff2a55" strokeWidth="16" filter="url(#hero-glow)" />
-                  <line x1={C.x - D.x * cutHalf} y1={C.y - D.y * cutHalf} x2={C.x + D.x * cutHalf} y2={C.y + D.y * cutHalf} stroke="#ffd6e0" strokeWidth="4" />
-                </g>
-                <circle ref={flashRef} cx={C.x + D.x * cutHalf * 0.2} cy={C.y + D.y * cutHalf * 0.2} r="40" fill="url(#hero-flash)" style={{ opacity: 0, mixBlendMode: "screen" }} />
               </g>
             </g>
           </g>
 
           {/* Le champion repasse DEVANT le mot : même groupe que le splash → découpe toujours alignée */}
           <image href={SPLASH} width={W} height={H} preserveAspectRatio="none" mask="url(#hero-front)" />
-
-          {/* Brume qui glisse au ras du sol, devant le champion */}
-          <g opacity="0.42" style={{ mixBlendMode: "screen" }}>
-            <g className="drift drift-mist">
-              <image href="/hero/mist.webp" x="-200" y="545" width="1600" height="213" preserveAspectRatio="none" />
-              <image href="/hero/mist.webp" x="1400" y="545" width="1600" height="213" preserveAspectRatio="none" />
-            </g>
-          </g>
         </g>
       </svg>
 
@@ -228,8 +134,7 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_55%_35%,transparent_40%,rgb(0_0_0/0.75))]" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-bg via-bg/70 to-transparent" />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.28),transparent_45%,rgb(211_74_255/0.12))] mix-blend-color" />
-      <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.55} />
-      <Petals className="pointer-events-none absolute inset-0 h-full w-full" />
+      <Embers className="pointer-events-none absolute inset-0 h-full w-full" />
       <div aria-hidden className="grain pointer-events-none absolute inset-0" />
       <div ref={veilRef} aria-hidden className="pointer-events-none absolute inset-0 bg-bg opacity-0" />
 

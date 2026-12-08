@@ -4,7 +4,6 @@ import { getCurrentUser } from "@/server/auth/session";
 import { Icon } from "@/components/icons";
 import { HeroImmersive } from "@/components/landing/HeroImmersive";
 import { MomentScroll } from "@/components/landing/MomentScroll";
-import { ScrollFilm } from "@/components/landing/ScrollFilm";
 import { Reveal } from "@/components/landing/Reveal";
 import { Embers } from "@/components/landing/Embers";
 
@@ -21,19 +20,6 @@ export default async function Home() {
   return (
     <main className="relative overflow-x-clip bg-bg">
       <HeroImmersive startHref={start} loggedIn={!!user} />
-
-      {/* Le guerrier de CoachGG (personnage original, vidéo générée) dégaine au rythme du défilement */}
-      <ScrollFilm
-        base="/hero/draw/f"
-        count={61}
-        poster="/hero/ronin-poster.webp"
-        label="Liamsi dégaine"
-        lines={[
-          { text: "Il regarde ta partie.", from: 0.04, to: 0.36 },
-          { text: "Il trouve l'erreur.", from: 0.36, to: 0.62 },
-          { text: "Et il la tranche.", from: 0.62, to: 1.01 },
-        ]}
-      />
 
       <MomentScroll />
 
