@@ -46,7 +46,7 @@ export default async function Home() {
         <div aria-hidden className="absolute inset-0 bg-[url('/hero/akali.webp')] bg-cover bg-[position:65%_25%] opacity-90" />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-bg via-transparent to-bg" />
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_8_18/0.92)_10%,rgb(8_8_18/0.35)_60%,transparent)]" />
-        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.25),transparent_60%)] mix-blend-color" />
+        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.16),transparent_60%)]" />
         <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.6} />
         <div aria-hidden className="grain pointer-events-none absolute inset-0" />
         <div className="relative mx-auto w-full max-w-6xl px-5 md:px-10">

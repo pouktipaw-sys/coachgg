@@ -49,8 +49,11 @@ export function MomentScroll() {
     <section ref={ref} id="le-moment" className="relative h-[340vh]" aria-label="Ce que CoachGG change">
       <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden px-5 md:px-10">
         {/* Halo qui vire au doré quand le replay se fige */}
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[70vmin] w-[70vmin] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-colors duration-700"
-          style={{ background: paused ? "rgb(251 191 36 / 0.16)" : "rgb(146 46 255 / 0.18)" }} />
+        {/* Deux halos en dégradé (pas de flou, coûteux à recalculer) : on passe de l'un à l'autre en fondu */}
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[90vmin] w-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-700"
+          style={{ background: "radial-gradient(closest-side, rgb(146 46 255 / 0.2), transparent)", opacity: paused ? 0 : 1 }} />
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[90vmin] w-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full transition-opacity duration-700"
+          style={{ background: "radial-gradient(closest-side, rgb(251 191 36 / 0.18), transparent)", opacity: paused ? 1 : 0 }} />
 
         <div className="relative mx-auto w-full max-w-6xl">
           {/* Avant : le site de stats classique */}
@@ -81,7 +84,7 @@ export function MomentScroll() {
             </div>
             <p className="mt-6 max-w-4xl font-display text-3xl font-semibold leading-tight md:text-5xl" aria-label={`${COACH.join(" ")} ${FIX.join(" ")}`}>
               {COACH.map((w, i) => (
-                <span key={i} className="inline-block transition-all duration-300" style={{ opacity: words > i ? 1 : 0.08, transform: words > i ? "none" : "translateY(10px)", filter: words > i ? "none" : "blur(4px)" }}>
+                <span key={i} className="inline-block transition-all duration-300" style={{ opacity: words > i ? 1 : 0.08, transform: words > i ? "none" : "translateY(10px)" }}>
                   {w}&nbsp;
                 </span>
               ))}

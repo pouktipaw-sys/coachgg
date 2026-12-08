@@ -56,28 +56,35 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
       tx = e.clientX / window.innerWidth - 0.5;
       ty = e.clientY / window.innerHeight - 0.5;
     };
+    let lastY = -1, lastMx = 9, lastMy = 9;
     const tick = () => {
+      raf = requestAnimationFrame(tick);
       // Inertie douce : la scène « flotte » derrière le curseur.
       mx += (tx - mx) * 0.06;
       my += (ty - my) * 0.06;
       const h = root.current?.offsetHeight || window.innerHeight;
       const y = Math.min(h, Math.max(0, window.scrollY));
-      const p = y / h;
-      // Parallaxe, sans voile ni coupure : le décor descend moins vite que la page (il semble plus loin),
-      // le mot monte plus vite (il semble plus près) ; le bas du décor se fond dans le fond de la page suivante.
-      if (sceneWrap.current) sceneWrap.current.style.transform = `translate3d(0, ${y * 0.45}px, 0)`;
-      if (sceneRef.current) {
-        sceneRef.current.style.transform = `translate(${mx * 14}px, ${my * 8}px) scale(${1.06 + p * 0.06})`;
+      // Hors écran, ou rien n'a bougé : on ne touche à rien (pas de travail inutile à chaque image)
+      if (window.scrollY > h + 20 && lastY >= h) return;
+      const mouseMoved = Math.abs(mx - lastMx) > 0.0005 || Math.abs(my - lastMy) > 0.0005;
+      if (y === lastY && !mouseMoved) return;
+      if (mouseMoved && y < h) {
+        lastMx = mx; lastMy = my;
+        // Souris : seulement en haut de page (redessine le SVG, donc pas pendant le défilement)
+        if (sceneRef.current) sceneRef.current.style.transform = `translate(${mx * 14}px, ${my * 8}px) scale(1.06)`;
+        if (wordRef.current) wordRef.current.style.transform = `translate(${mx * -34}px, ${my * -14}px)`;
       }
-      if (wordRef.current) {
-        wordRef.current.style.transform = `translate(${mx * -34}px, ${my * -14 - p * 160}px) scale(${1 + p * 0.1})`;
-        wordRef.current.style.opacity = String(1 - p * 0.9);
+      if (y !== lastY) {
+        lastY = y;
+        const p = y / h;
+        // Parallaxe : seul le calque entier se déplace (calculé par la carte graphique, sans redessiner l'image).
+        // Le décor descend moins vite que la page ; le bas se fond dans le fond de la page suivante.
+        if (sceneWrap.current) sceneWrap.current.style.transform = `translate3d(0, ${y * 0.45}px, 0)`;
+        if (copyRef.current) {
+          copyRef.current.style.transform = `translate3d(0, ${y * -0.25}px, 0)`;
+          copyRef.current.style.opacity = String(Math.max(0, 1 - p * 2.8));
+        }
       }
-      if (copyRef.current) {
-        copyRef.current.style.transform = `translate3d(0, ${y * -0.25}px, 0)`;
-        copyRef.current.style.opacity = String(Math.max(0, 1 - p * 2.8));
-      }
-      raf = requestAnimationFrame(tick);
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     raf = requestAnimationFrame(tick);
@@ -137,7 +144,7 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
 
       {/* Ambiance : vignettage, dégradé bas, grain d'affiche, braises */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_55%_35%,transparent_40%,rgb(0_0_0/0.75))]" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.28),transparent_45%,rgb(211_74_255/0.12))] mix-blend-color" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.16),transparent_45%,rgb(211_74_255/0.08))]" />
       </div>
       {/* Le bas du décor se fond dans la couleur exacte du fond : la page suivante en sort sans bord visible */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(0deg,var(--color-bg)_0%,var(--color-bg)_12%,rgb(8_8_18/0.75)_45%,transparent)]" />

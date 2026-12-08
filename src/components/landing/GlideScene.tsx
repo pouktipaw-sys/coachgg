@@ -4,7 +4,6 @@
 // l'ouverture (marge négative). Au défilement, chaque couche avance à sa vitesse (parallaxe) : l'image plus
 // lentement que la page, le texte un peu plus vite. Uniquement transform et opacity.
 import { useEffect, useRef } from "react";
-import { Embers } from "./Embers";
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -41,18 +40,12 @@ export function GlideScene() {
     <section ref={section} className="pointer-events-none relative -mt-[28svh] min-h-[115svh] overflow-hidden" aria-label="Liamsi regarde ta partie">
       {/* Illustration : bords fondus dans la couleur du fond */}
       <div aria-hidden className="absolute inset-0">
-        {/* Le masque rend le haut et le bas transparents : l'image apparaît par-dessus le bas sombre de l'ouverture */}
-        <div ref={art} className="absolute inset-y-0 right-0 w-full will-change-transform md:w-[78%]"
-          style={{ maskImage: "linear-gradient(180deg, transparent 0%, #000 34%, #000 66%, transparent 100%)", WebkitMaskImage: "linear-gradient(180deg, transparent 0%, #000 34%, #000 66%, transparent 100%)" }}>
-          <div className="absolute inset-0 bg-[url('/hero/aphelios.webp')] bg-cover bg-[position:35%_40%]" />
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-bg)_0%,rgb(8_8_18/0.55)_30%,rgb(8_8_18/0)_60%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.2),transparent_60%)] mix-blend-color" />
-        </div>
+        {/* Fondu des bords déjà dans l'image (transparence) : rien à recalculer pendant qu'elle bouge */}
+        {/* Image entière (jamais recadrée), collée à droite : ses bords fondus restent intacts */}
+        <div ref={art} className="absolute inset-y-0 left-[-70vw] aspect-[2200/1299] md:left-auto bg-[url('/hero/aphelios.webp')] bg-[length:100%_100%] will-change-transform md:right-[-8%]" />
         <div ref={glow} className="absolute left-[55%] top-[45%] h-[60vmin] w-[60vmin] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
           style={{ background: "radial-gradient(closest-side, rgb(146 46 255/0.28), transparent)" }} />
       </div>
-      <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.35} />
-      <div aria-hidden className="grain pointer-events-none absolute inset-0" />
 
       {/* Texte */}
       <div className="relative flex min-h-[115svh] items-center">
