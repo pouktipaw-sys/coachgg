@@ -4,15 +4,11 @@ import { getCurrentUser } from "@/server/auth/session";
 import { Icon } from "@/components/icons";
 import { HeroImmersive } from "@/components/landing/HeroImmersive";
 import { MomentScroll } from "@/components/landing/MomentScroll";
+import { Chapters } from "@/components/landing/Chapters";
 import { Reveal } from "@/components/landing/Reveal";
 import { Embers } from "@/components/landing/Embers";
 
-// Peu de choses, mais qui marquent : une scène d'ouverture, un moment de replay, trois étapes, un appel final.
-const steps = [
-  { n: "01", title: "Tu joues.", text: "Importe ta partie, ou laisse l'appli PC l'enregistrer pour toi." },
-  { n: "02", title: "Liamsi regarde.", text: "L'IA vidéo retrouve tes morts et tes combats, et les relie à tes stats Riot." },
-  { n: "03", title: "Tu montes.", text: "La bonne décision dessinée sur l'image, puis des exercices tirés de tes vraies erreurs." },
-];
+// Peu de choses, mais qui marquent : une scène d'ouverture, les trois étapes en continu, un moment de replay, un appel final.
 
 export default async function Home() {
   const user = await getCurrentUser();
@@ -21,21 +17,10 @@ export default async function Home() {
     <main className="relative overflow-x-clip bg-bg">
       <HeroImmersive startHref={start} loggedIn={!!user} />
 
-      <MomentScroll />
+      {/* Suite directe de l'ouverture : Yone détouré voyage pendant les trois étapes */}
+      <Chapters />
 
-      {/* Trois étapes, en très grand */}
-      <section className="relative mx-auto max-w-6xl px-5 py-32 md:px-10" aria-label="Comment ça marche">
-        <Reveal><p className="eyebrow">Comment ça marche</p></Reveal>
-        <ol className="mt-10 divide-y divide-white/10 border-y border-white/10">
-          {steps.map((s, i) => (
-            <Reveal as="li" key={s.n} delay={i * 120} className="group grid items-baseline gap-4 py-10 md:grid-cols-[14rem_1fr_1.1fr] md:gap-10">
-              <span className="font-poster text-7xl leading-none text-transparent [-webkit-text-stroke:1.5px_rgb(196_139_255/0.7)] transition-colors duration-500 group-hover:text-accent-2 md:text-8xl">{s.n}</span>
-              <h3 className="font-poster text-5xl uppercase leading-none md:text-6xl">{s.title}</h3>
-              <p className="max-w-md text-lg text-white/60">{s.text}</p>
-            </Reveal>
-          ))}
-        </ol>
-      </section>
+      <MomentScroll />
 
       {/* Appel final plein écran */}
       <section className="relative flex min-h-[90svh] items-center overflow-hidden" aria-label="Commencer">
