@@ -146,10 +146,10 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_55%_35%,transparent_40%,rgb(0_0_0/0.75))]" />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.16),transparent_45%,rgb(211_74_255/0.08))]" />
       </div>
-      {/* Le bas du décor se fond dans la couleur exacte du fond : la page suivante en sort sans bord visible */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(0deg,var(--color-bg)_0%,var(--color-bg)_12%,rgb(8_8_18/0.75)_45%,transparent)]" />
       <Embers className="pointer-events-none absolute inset-0 h-full w-full" />
       <div aria-hidden className="grain pointer-events-none absolute inset-0" />
+      {/* Fondu du bas posé AU-DESSUS du grain et des braises : aucun bord visible avec la section suivante */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(0deg,var(--color-bg)_0%,var(--color-bg)_4%,rgb(8_8_18/0.7)_40%,transparent)]" />
 
       {/* Barre du haut, minimale */}
       <header className="hero-in absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-5 md:px-10" style={{ animationDelay: "1.5s" }}>

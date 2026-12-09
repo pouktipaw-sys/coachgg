@@ -38,7 +38,7 @@ export function ContinuedDecor({ children }: { children: React.ReactNode }) {
 
   return (
     <div ref={root} className="relative overflow-clip">
-      <div ref={art} aria-hidden className="decor-suite pointer-events-none absolute left-1/2 top-0 w-[max(100vw,80svh)] -translate-x-1/2 will-change-transform" style={{ aspectRatio: "3008 / 5376" }} />
+      <div ref={art} aria-hidden className="decor-suite pointer-events-none absolute left-1/2 top-0 w-[max(100vw,80svh)] -translate-x-1/2 will-change-transform" style={{ aspectRatio: "3008 / 4221" }} />
       {children}
     </div>
   );

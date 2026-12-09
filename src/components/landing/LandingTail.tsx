@@ -21,7 +21,7 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
       <MomentScroll />
 
       {/* Trois étapes, en très grand */}
-      <section className="relative mx-auto max-w-6xl px-5 py-32 md:px-10" aria-label="Comment ça marche">
+      <section className="relative mx-auto max-w-6xl px-5 pt-32 pb-12 md:px-10" aria-label="Comment ça marche">
         <Reveal><h2 className="font-poster text-5xl uppercase leading-none text-white md:text-7xl">Comment ça marche</h2></Reveal>
         <ol className="mt-10 divide-y divide-white/10 border-y border-white/10">
           {steps.map((s, i) => (
@@ -44,6 +44,8 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
         <div aria-hidden className="absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.16),transparent_60%)]" />
         <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.6} />
         <div aria-hidden className="grain pointer-events-none absolute inset-0" />
+        {/* Haut fondu dans le fond, au-dessus du grain et des teintes : pas de bord avec les étapes */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-bg to-transparent" />
         <div className="relative mx-auto w-full max-w-6xl px-5 md:px-10">
           <Reveal>
             <h2 className="font-poster text-[17vw] uppercase leading-[0.98] text-white md:text-[10vw]">
