@@ -172,12 +172,15 @@ export function HeroImmersive({ word = "CARRY", startHref, loggedIn }: { word?: 
       {/* Texte d'affiche */}
       <div ref={copyRef} className="absolute inset-x-0 bottom-0 z-10 px-5 pb-10 md:px-10 md:pb-14">
         <div className="flex flex-wrap items-end justify-between gap-8">
-          <div className="max-w-xl">
-            <p className="hero-in eyebrow text-[10px] tracking-[0.35em] text-white/70" style={{ animationDelay: "1.6s" }}>Le coach IA de League of Legends</p>
-            <h1 className="hero-in mt-3 font-display text-3xl font-bold leading-[1.05] md:text-5xl" style={{ animationDelay: "1.75s" }}>
-              Les stats te disent que tu as perdu.
-              <span className="block text-gradient">Liamsi te montre pourquoi.</span>
+          <div className="max-w-4xl">
+            <p className="hero-in eyebrow text-xs tracking-[0.35em] text-white md:text-sm" style={{ animationDelay: "1.6s" }}>Le coach IA de League of Legends</p>
+            <h1 className="hero-in mt-3 font-poster text-[15vw] uppercase leading-[0.92] text-white [text-shadow:0_2px_4px_rgb(0_0_0/0.5),0_6px_40px_rgb(0_0_0/0.7)] sm:text-7xl md:text-8xl lg:text-9xl" style={{ animationDelay: "1.75s" }}>
+              Arrête de perdre
+              <span className="block">sans comprendre.</span>
             </h1>
+            <p className="hero-in mt-4 max-w-lg text-base text-white md:text-lg" style={{ animationDelay: "1.85s" }}>
+              Liamsi revoit tes games et te montre l&apos;erreur qui t&apos;a coûté la partie.
+            </p>
           </div>
           <div className="hero-in flex flex-col items-start gap-3 md:items-end" style={{ animationDelay: "1.95s" }}>
             <Link className="btn-cta group" href={startHref}>

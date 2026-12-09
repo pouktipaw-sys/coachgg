@@ -58,37 +58,37 @@ export function MomentScroll() {
         <div className="relative mx-auto w-full max-w-6xl">
           {/* Avant : le site de stats classique */}
           <div style={{ opacity: 1 - oldOut, transform: `translateY(${oldOut * -40}px) scale(${1 - oldOut * 0.06})` }} className={oldOut >= 1 ? "invisible absolute" : "absolute inset-x-0 top-1/2 -translate-y-1/2"}>
-            <p className="eyebrow text-white/45">Un site de stats classique</p>
-            <p className="mt-4 font-poster text-[13vw] uppercase leading-[1.02] text-white/85 md:text-[9vw]">
+            <p className="eyebrow text-white">Un site de stats classique</p>
+            <p className="mt-4 font-poster text-[15vw] uppercase leading-[1.02] text-white md:text-[10vw]">
               {["9 morts. KDA 2,1.", "Défaite."].map((line, i) => (
-                <span key={line} className={`relative block w-fit ${i ? "text-loss/90" : ""}`}>
+                <span key={line} className={`relative block w-fit `}>
                   {line}
                   <span aria-hidden className="absolute -inset-x-[0.06em] top-[54%] h-[0.08em] origin-left rounded-full bg-white" style={{ transform: `scaleX(${seg(strike, i * 0.45, i * 0.45 + 0.55)}) rotate(-1.5deg)` }} />
                 </span>
               ))}
             </p>
-            <p className="mt-6 max-w-md text-white/60" style={{ opacity: strike }}>Et maintenant ? Tu sais que c&apos;était mauvais. Pas ce qu&apos;il fallait changer.</p>
+            <p className="mt-6 max-w-md text-lg text-white" style={{ opacity: strike }}>Et maintenant ? Tu sais que c&apos;était mauvais. Pas ce qu&apos;il fallait changer.</p>
           </div>
 
           {/* Après : Liamsi fige le replay */}
           <div style={{ opacity: seg(p, 0.36, 0.44) }}>
-            <p className="eyebrow">Liamsi · replay de ta partie</p>
+            <p className="eyebrow text-white">Liamsi · replay de ta partie</p>
             <div className="mt-3 flex items-baseline gap-4">
               <p className="font-poster text-[22vw] leading-[0.85] tabular-nums md:text-[14vw]"
-                style={{ color: paused ? "var(--color-gold)" : "#fff", textShadow: paused ? "0 0 60px rgb(251 191 36 / 0.45)" : "none", transform: `scale(${1 + stampIn * 0.04})`, transformOrigin: "left" }}>
+                style={{ color: "#fff", textShadow: paused ? "0 0 60px rgb(255 255 255 / 0.35)" : "none", transform: `scale(${1 + stampIn * 0.04})`, transformOrigin: "left" }}>
                 {clock}
               </p>
               <span className="badge border-gold/50 bg-gold/10 text-gold transition-opacity duration-300" style={{ opacity: stampIn }}>
                 <span className="block h-2.5 w-1 bg-gold" /><span className="block h-2.5 w-1 bg-gold" /> PAUSE
               </span>
             </div>
-            <p className="mt-6 max-w-4xl font-display text-3xl font-semibold leading-tight md:text-5xl" aria-label={`${COACH.join(" ")} ${FIX.join(" ")}`}>
+            <p className="mt-6 max-w-4xl font-display text-4xl font-bold leading-tight text-white md:text-6xl" aria-label={`${COACH.join(" ")} ${FIX.join(" ")}`}>
               {COACH.map((w, i) => (
                 <span key={i} className="inline-block transition-all duration-300" style={{ opacity: words > i ? 1 : 0.08, transform: words > i ? "none" : "translateY(10px)" }}>
                   {w}&nbsp;
                 </span>
               ))}
-              <span className="mt-2 block text-gradient" style={{ opacity: fixIn, transform: `translateY(${(1 - fixIn) * 20}px)` }}>{FIX.join(" ")}</span>
+              <span className="mt-2 block text-white" style={{ opacity: fixIn, transform: `translateY(${(1 - fixIn) * 20}px)` }}>{FIX.join(" ")}</span>
             </p>
           </div>
 

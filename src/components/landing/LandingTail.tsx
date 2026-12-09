@@ -22,13 +22,13 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
 
       {/* Trois étapes, en très grand */}
       <section className="relative mx-auto max-w-6xl px-5 py-32 md:px-10" aria-label="Comment ça marche">
-        <Reveal><p className="eyebrow">Comment ça marche</p></Reveal>
+        <Reveal><h2 className="font-poster text-5xl uppercase leading-none text-white md:text-7xl">Comment ça marche</h2></Reveal>
         <ol className="mt-10 divide-y divide-white/10 border-y border-white/10">
           {steps.map((s, i) => (
-            <Reveal as="li" key={s.n} delay={i * 120} className="group grid items-baseline gap-4 py-10 md:grid-cols-[14rem_1fr_1.1fr] md:gap-10">
-              <span className="font-poster text-7xl leading-none text-transparent [-webkit-text-stroke:1.5px_rgb(196_139_255/0.7)] transition-colors duration-500 group-hover:text-accent-2 md:text-8xl">{s.n}</span>
-              <h3 className="font-poster text-5xl uppercase leading-none md:text-6xl">{s.title}</h3>
-              <p className="max-w-md text-lg text-white/60">{s.text}</p>
+            <Reveal as="li" key={s.n} delay={i * 120} className="group grid items-baseline gap-4 py-10 md:grid-cols-[11rem_1.5fr_1fr] md:gap-10">
+              <span className="font-poster text-7xl leading-none text-transparent [-webkit-text-stroke:1.5px_rgb(255_255_255/0.8)] transition-colors duration-500 group-hover:text-white md:text-9xl">{s.n}</span>
+              <h3 className="font-poster text-6xl uppercase leading-none text-white md:text-8xl">{s.title}</h3>
+              <p className="max-w-md text-lg text-white/80">{s.text}</p>
             </Reveal>
           ))}
         </ol>
@@ -46,9 +46,9 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
         <div aria-hidden className="grain pointer-events-none absolute inset-0" />
         <div className="relative mx-auto w-full max-w-6xl px-5 md:px-10">
           <Reveal>
-            <h2 className="font-poster text-[17vw] uppercase leading-[0.98] md:text-[10vw]">
+            <h2 className="font-poster text-[17vw] uppercase leading-[0.98] text-white md:text-[10vw]">
               Ta prochaine
-              <span className="block"><span className="inline-block bg-gradient-to-r from-accent-2 via-magenta to-cyan bg-clip-text text-transparent">défaite</span></span>
+              <span className="block">défaite</span>
               te fait monter.
             </h2>
           </Reveal>
