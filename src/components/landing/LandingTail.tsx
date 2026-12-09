@@ -1,65 +1,44 @@
-// Suite commune de la page d'accueil, après l'ouverture : le moment du replay, les trois étapes, l'appel final.
+// Suite commune de la page d'accueil, après l'ouverture : scènes illustrées qui s'enchaînent, façon livre de jeu.
 import Link from "next/link";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { Icon } from "@/components/icons";
-import { MomentScroll } from "./MomentScroll";
 import { Reveal } from "./Reveal";
 import { Embers } from "./Embers";
-import { ContinuedDecor } from "./ContinuedDecor";
-
-const steps = [
-  { n: "01", title: "Tu joues.", text: "Importe ta partie, ou laisse l'appli PC l'enregistrer pour toi." },
-  { n: "02", title: "Liamsi regarde.", text: "L'IA vidéo retrouve tes morts et tes combats, et les relie à tes stats Riot." },
-  { n: "03", title: "Tu montes.", text: "La bonne décision dessinée sur l'image, puis des exercices tirés de tes vraies erreurs." },
-];
+import { CoachScene } from "./CoachScene";
+import { StepCards } from "./StepCards";
 
 export function LandingTail({ start, loggedIn }: { start: string; loggedIn: boolean }) {
   return (
     <>
-      {/* Le décor de l'ouverture continue derrière le replay et les trois étapes */}
-      <ContinuedDecor>
-      <MomentScroll />
+      <CoachScene />
+      <StepCards />
 
-      {/* Trois étapes, en très grand */}
-      <section className="relative mx-auto max-w-6xl px-5 pt-32 pb-12 md:px-10" aria-label="Comment ça marche">
-        <Reveal><h2 className="font-poster text-5xl uppercase leading-none text-white md:text-7xl">Comment ça marche</h2></Reveal>
-        <ol className="mt-10 divide-y divide-white/10 border-y border-white/10">
-          {steps.map((s, i) => (
-            <Reveal as="li" key={s.n} delay={i * 120} className="group grid items-baseline gap-4 py-10 md:grid-cols-[11rem_1.5fr_1fr] md:gap-10">
-              <span className="font-poster text-7xl leading-none text-transparent [-webkit-text-stroke:1.5px_rgb(255_255_255/0.8)] transition-colors duration-500 group-hover:text-white md:text-9xl">{s.n}</span>
-              <h3 className="font-poster text-6xl uppercase leading-none text-white md:text-8xl">{s.title}</h3>
-              <p className="max-w-md text-lg text-white/80">{s.text}</p>
+      {/* Appel final : le texte à gauche, la championne dans un cadre de carte à droite */}
+      <section className="relative overflow-hidden py-24 md:py-32" aria-label="Commencer">
+        <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.7} />
+        <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-5 md:grid-cols-[1.1fr_0.9fr] md:px-10">
+          <div>
+            <Reveal><p className="eyebrow text-white">Gratuit pour commencer</p></Reveal>
+            <Reveal delay={100}>
+              <h2 className="mt-4 font-poster text-[14vw] uppercase leading-[0.95] text-white sm:text-7xl md:text-8xl">
+                Ta prochaine défaite
+                <span className="block">te fait monter.</span>
+              </h2>
             </Reveal>
-          ))}
-        </ol>
-      </section>
-
-      </ContinuedDecor>
-
-      {/* Appel final plein écran */}
-      <section className="relative flex min-h-[90svh] items-center overflow-hidden" aria-label="Commencer">
-        <div aria-hidden className="absolute inset-0 bg-[url('/hero/akali.webp')] bg-cover bg-[position:65%_25%] opacity-90" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-bg via-transparent to-bg" />
-        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_8_18/0.92)_10%,rgb(8_8_18/0.35)_60%,transparent)]" />
-        <div aria-hidden className="absolute inset-0 bg-[linear-gradient(100deg,rgb(146_46_255/0.16),transparent_60%)]" />
-        <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.6} />
-        <div aria-hidden className="grain pointer-events-none absolute inset-0" />
-        {/* Haut fondu dans le fond, au-dessus du grain et des teintes : pas de bord avec les étapes */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-bg to-transparent" />
-        <div className="relative mx-auto w-full max-w-6xl px-5 md:px-10">
-          <Reveal>
-            <h2 className="font-poster text-[17vw] uppercase leading-[0.98] text-white md:text-[10vw]">
-              Ta prochaine
-              <span className="block">défaite</span>
-              te fait monter.
-            </h2>
-          </Reveal>
-          <Reveal delay={150} className="mt-10 flex flex-wrap items-center gap-5">
-            <Link className="btn-cta" href={start}>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-black/80 text-white"><Icon name="bolt" size={14} /></span>
-              {loggedIn ? "Ouvrir CoachGG" : "Créer mon compte gratuit"}
-            </Link>
-            <p className="max-w-xs text-sm text-white/55">Uniquement les API officielles de Riot. Aucune lecture du jeu, aucune action à ta place.</p>
+            <Reveal delay={200} className="mt-10 flex flex-wrap items-center gap-5">
+              <Link className="btn-cta" href={start}>
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-black/80 text-white"><Icon name="bolt" size={14} /></span>
+                {loggedIn ? "Ouvrir CoachGG" : "Créer mon compte gratuit"}
+              </Link>
+              <p className="max-w-xs text-sm text-white/75">Uniquement les API officielles de Riot. Aucune lecture du jeu, aucune action à ta place.</p>
+            </Reveal>
+          </div>
+          <Reveal delay={150} className="mx-auto w-[min(80vw,380px)]">
+            <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-accent-2/80 shadow-[0_40px_100px_-30px_rgb(146_46_255/0.7)]">
+              <div aria-hidden className="absolute inset-0 bg-[url('/hero/akali.webp')] bg-cover bg-[position:62%_30%] [background-size:auto_130%]" />
+              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#140a26] via-transparent to-transparent" />
+              <p className="absolute inset-x-0 bottom-5 text-center font-poster text-3xl uppercase text-white">Ton rang t&apos;attend</p>
+            </div>
           </Reveal>
         </div>
       </section>
