@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Reveal } from "./Reveal";
 
 const steps = [
-  { title: "Tu joues.", text: "Importe ta partie, ou laisse l'appli PC l'enregistrer pour toi.", art: "/hero/step-1.webp" },
-  { title: "Liamsi regarde.", text: "L'IA vidéo retrouve tes morts et tes combats, et les relie à tes stats Riot.", art: "/hero/step-2.webp" },
-  { title: "Tu montes.", text: "La bonne décision dessinée sur l'image, puis des exercices tirés de tes vraies erreurs.", art: "/hero/step-3.webp" },
+  { title: "Tu joues.", text: "Importe ta partie, ou laisse l'appli PC l'enregistrer pour toi.", art: "/hero/card-akali.webp", champ: "Akali Fleur spirituelle" },
+  { title: "Liamsi regarde.", text: "L'IA vidéo retrouve tes morts et tes combats, et les relie à tes stats Riot.", art: "/hero/card-thresh.webp", champ: "Thresh Fleur spirituelle" },
+  { title: "Tu montes.", text: "La bonne décision dessinée sur l'image, puis des exercices tirés de tes vraies erreurs.", art: "/hero/card-vayne.webp", champ: "Vayne Fleur spirituelle" },
 ];
 
 const FLIP_MS = 650;
@@ -89,6 +89,7 @@ export function StepCards() {
                 <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#140a26] via-[#140a26]/90 to-transparent" />
                 <p className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-white/30 bg-black/50 px-3 py-0.5 text-[11px] font-bold tracking-widest text-white">0{idx + 1} / 03</p>
                 <div className="absolute inset-x-0 bottom-0 p-5 text-center">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-white/70">{step.champ}</p>
                   <h3 className="font-poster text-4xl uppercase leading-none text-white md:text-5xl">{step.title}</h3>
                   <p className="mt-3 text-sm leading-relaxed text-white/85">{step.text}</p>
                 </div>

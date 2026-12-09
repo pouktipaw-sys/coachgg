@@ -13,7 +13,7 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
       <CoachScene />
       <StepCards />
 
-      {/* Appel final : le texte à gauche, la championne dans un cadre de carte à droite */}
+      {/* Appel final : le texte à gauche, le champion dans un cadre de carte à droite */}
       <section className="relative overflow-hidden py-24 md:py-32" aria-label="Commencer">
         <Embers className="pointer-events-none absolute inset-0 h-full w-full" density={0.7} />
         <div className="relative mx-auto grid w-full max-w-6xl items-center gap-14 px-5 md:grid-cols-[1.1fr_0.9fr] md:px-10">
@@ -35,7 +35,7 @@ export function LandingTail({ start, loggedIn }: { start: string; loggedIn: bool
           </div>
           <Reveal delay={150} className="mx-auto w-[min(80vw,380px)]">
             <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-accent-2/80 shadow-[0_40px_100px_-30px_rgb(146_46_255/0.7)]">
-              <div aria-hidden className="absolute inset-0 bg-[url('/hero/akali.webp')] bg-cover bg-[position:62%_30%] [background-size:auto_130%]" />
+              <div aria-hidden className="absolute inset-0 bg-[url('/hero/card-zed.webp')] bg-cover bg-center" />
               <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#140a26] via-transparent to-transparent" />
               <p className="absolute inset-x-0 bottom-5 text-center font-poster text-3xl uppercase text-white">Ton rang t&apos;attend</p>
             </div>
