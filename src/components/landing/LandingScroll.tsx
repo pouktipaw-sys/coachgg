@@ -17,9 +17,9 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 const out = (t: number) => 1 - Math.pow(1 - t, 3);
 
 const STEPS = [
-  { n: "akali", t: "Tu joues.", d: "Joue normalement. Tes games arrivent toutes seules depuis Riot. Avec l'appli PC, ta vidéo est enregistrée aussi.", c: "Akali Fleur spirituelle" },
-  { n: "thresh", t: "On décortique.", d: "Chaque mort revue : ce que tu voyais, ce que tu as fait, et 2 ou 3 façons de mieux la jouer. Une note sur 10 par décision.", c: "Thresh Fleur spirituelle" },
-  { n: "vayne", t: "Tu montes.", d: "Tes 3 priorités pour le rang au-dessus, ta saison semaine par semaine, et un coach qui répond avec tes games.", c: "Vayne Fleur spirituelle" },
+  { n: "akali", t: "Tu joues.", d: "Tes games arrivent toutes seules.", c: "Akali Fleur spirituelle" },
+  { n: "thresh", t: "On décortique.", d: "Chaque mort notée sur 10.", c: "Thresh Fleur spirituelle" },
+  { n: "vayne", t: "Tu montes.", d: "3 priorités pour le rang suivant.", c: "Vayne Fleur spirituelle" },
 ];
 
 // Chapitres de la démo (secondes) : ordinateur, puis téléphone.
@@ -28,37 +28,17 @@ const MARKS_D = [0, 8.6, 16.5, 25.5, 35.6, 40.4, 45.0, 53.5, 60.2, 68.2];
 const MARKS_M = [0, 7.8, 15.8, 24.5, 34.5, 39.3, 43.9, 52.1, 58.4, 66.3];
 
 const GROUPS = [
-  { tag: "Social", title: "Avec tes potes", items: [
-    ["Ta squad", "Ajoute tes potes avec leur Riot ID, compare vos formes et grimpe dans le classement de la semaine."],
-    ["MVP de la game", "Après chaque partie ensemble, vous votez pour le meilleur joueur."],
-    ["Coach de duo", "Vos games dans la même équipe : ce qui marche à deux, et vos erreurs de synchro."],
-    ["Communauté", "Les meilleurs (et pires) moments des joueurs, et un forum pour partager tes exploits ou demander conseil."],
-  ] },
-  { tag: "Jeux", title: "Pour s'amuser", items: [
-    ["Quiz culture", "LoL et esport. Fini ? Défie tes potes : ils rejouent exactement les mêmes manches."],
-    ["Silhouette", "Une ombre floue qui se précise à chaque essai."],
-    ["Champions mélangés", "Deux champions superposés : trouve les deux."],
-    ["Devine le sort", "Une icône de sort : à qui est-elle ?"],
-  ] },
-  { tag: "Entraînement", title: "Pour progresser", items: [
-    ["Exercices", "Tirés de tes vraies erreurs, et vérifiés tout seuls sur tes parties suivantes."],
-    ["Objectifs", "Un comportement précis à corriger, mesuré game après game."],
-    ["Comparaison haut niveau", "Ta phase de voie à 5, 10, 15 et 20 min face aux meilleurs joueurs sur ton champion."],
-    ["Carnet de matchups", "Tes notes contre chaque champion, affichées pendant la sélection."],
-  ] },
-  { tag: "Outils", title: "En équipe et en live", items: [
-    ["Scouting", "Avant un clash : les champions adverses, leur forme et le premier gank de leur jungler."],
-    ["Scrims & draft", "Tes scrims notés, et un planificateur de draft avec les champions de chacun."],
-    ["Partie en cours", "Les 10 joueurs de ta game en direct : rang, winrate et maîtrise du champion."],
-    ["Overlay stream", "Ton rang et tes LP de la session en direct dans OBS."],
-  ] },
+  { tag: "Avec tes potes", items: ["Ta squad", "MVP de la game", "Coach de duo", "Communauté"] },
+  { tag: "Pour t'entraîner", items: ["Exercices perso", "Objectifs suivis", "Comparaison pros", "Carnet de matchups"] },
+  { tag: "Pour s'amuser", items: ["Quiz LoL", "Silhouette", "Champions mélangés", "Devine le sort"] },
+  { tag: "En équipe et en live", items: ["Scouting", "Scrims & draft", "Partie en cours", "Overlay stream"] },
 ];
 
 function Ctas({ start, loggedIn }: { start: string; loggedIn: boolean }) {
   return (
     <div className="lx-ctas">
-      <Link className="btn-cta" href={start}>{loggedIn ? "Ouvrir CoachGG" : "Créer mon compte gratuit"}</Link>
-      {!loggedIn && <Link className="btn-glass" href="/login">Connexion</Link>}
+      <Link className="btn-cta" href={start}>{loggedIn ? "Ouvrir CoachGG" : "Analyser mes games"}</Link>
+      <p className="lx-trust"><span>✓ Gratuit</span><span>✓ Rien à installer</span><span>✓ API officielle Riot</span></p>
     </div>
   );
 }
@@ -86,7 +66,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
     const hero = q<HTMLElement>(".lx-hero"), dark = q<HTMLElement>(".lx-dark"), riven = q<HTMLElement>(".lx-riven"), rshade = q<HTMLElement>(".lx-rshade");
     const bg = q<HTMLElement>(".lx-dive .bg"), cut = q<HTMLElement>(".lx-dive .cut");
     const word = qa<HTMLElement>(".lx-word span"), h1 = q<HTMLElement>(".lx-h1"), s2 = q<HTMLElement>(".lx-s2"), s2l = qa<HTMLElement>(".lx-s2 .l");
-    const ct = q<HTMLElement>(".lx-ctitle"), screen = q<HTMLElement>(".lx-screen");
+    const ct = q<HTMLElement>(".lx-ctitle"), screen = q<HTMLElement>(".lx-screen"), dock = q<HTMLElement>(".lx-dock"), endSec = q<HTMLElement>(".lx-end");
     const cards = qa<HTMLElement>(".lx-card").map((c, i) => ({ c, pop: c.querySelector(".lx-pop") as HTMLElement, l: qa<HTMLElement>(".lx-label")[i]! }));
     const prog = (sec: HTMLElement) => {
       const r = sec.getBoundingClientRect();
@@ -140,6 +120,11 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
       const r = screen.getBoundingClientRect();
       const e = out(clamp(1 - (r.top - innerHeight * 0.12) / (innerHeight * 0.75)));
       screen.style.transform = `rotateX(${(1 - e) * 28}deg) scale(${0.82 + e * 0.18}) translateY(${(1 - e) * 60}px)`;
+      // — bouton flottant : visible après l'accroche, caché sur l'appel final
+      const show = p > 0.2 && endSec.getBoundingClientRect().top > innerHeight * 0.7;
+      dock.style.opacity = show ? "1" : "0";
+      dock.style.transform = `translateY(${show ? 0 : 24}px)`;
+      dock.style.pointerEvents = show ? "" : "none";
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -190,23 +175,29 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
             {loggedIn ? <Link className="btn-glass" href="/app">Ouvrir CoachGG</Link> : <Link className="btn-glass" href="/login">Connexion</Link>}
           </header>
           <div className="lx-h1">
+            <div className="lx-ping" aria-hidden="true">
+              <b>2/10</b>
+              <span><em>Mort à 6:22 · seul contre 3</em>Il fallait reculer sous ta tour.</span>
+            </div>
             <p className="eyebrow">Coach League of Legends</p>
-            <h1 className="poster">Ta prochaine défaite<br />te fait monter.</h1>
-            <p><b>CoachGG analyse tes parties de League of Legends</b> et te montre tes erreurs : chaque mort revue, ce qu&apos;il fallait faire à la place, et quoi travailler pour monter de rang.</p>
-            <p style={{ marginTop: 8, fontSize: ".85em", opacity: 0.8 }}>Tu entres ton pseudo Riot, tes games arrivent toutes seules. Rien à installer pour commencer.</p>
+            <h1 className="poster">Découvre pourquoi<br />tu perds.</h1>
+            <p>CoachGG revoit tes games et te montre l&apos;erreur qui t&apos;a coûté la victoire. Et quoi faire à la place.</p>
             <Ctas start={start} loggedIn={loggedIn} />
           </div>
           <div className="lx-s2">
-            <p className="eyebrow">Le rapport de match</p>
-            <h2 className="poster"><span className="l">Chaque mort,</span><span className="l">rejouée.</span></h2>
-            <p>Ta position et celle des 9 autres joueurs, tirées des données Riot. Tu revois l&apos;action sur la minimap, puis la même scène jouée de 2 ou 3 autres façons, avec une note sur 10 pour ta décision.</p>
+            <img className="lx-proof" src="/landing/proof.webp" alt="Une mort rejouée dans CoachGG : la minimap, la note de la décision et 3 autres options" loading="lazy" />
+            <div>
+              <p className="eyebrow">Le rapport de match</p>
+              <h2 className="poster"><span className="l">Chaque mort,</span><span className="l">rejouée.</span></h2>
+              <p>Et 2 ou 3 meilleures façons de la jouer.</p>
+            </div>
           </div>
         </div>
       </section>
 
       <section className="lx-cards">
         <div className="stage">
-          <div className="lx-ctitle"><p className="eyebrow">Comment ça marche</p><h2 className="poster">Trois cartes.<br />Un rang de plus.</h2></div>
+          <div className="lx-ctitle"><p className="eyebrow">Comment ça marche</p><h2 className="poster">Joue. Comprends.<br />Monte.</h2></div>
           <div className="lx-deck">
             {STEPS.map((s, i) => (
               <div key={s.n} className="lx-card">
@@ -225,7 +216,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
       </section>
 
       <section className="lx-demo">
-        <div className="lx-dhead"><p className="eyebrow">La démo, sur de vraies parties</p><h2 className="poster">Regarde ce qu&apos;il<br />y a dedans.</h2></div>
+        <div className="lx-dhead"><p className="eyebrow">De vraies parties, pas une maquette</p><h2 className="poster">Tout voir<br />en 1 minute.</h2></div>
         <div className="lx-dstage">
           <div className="lx-screen">
             <video
@@ -250,24 +241,25 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
       </section>
 
       <section className="lx-more">
-        {GROUPS.map((g) => (
-          <div key={g.title} className="grp">
-            <p className="eyebrow">{g.tag}</p>
-            <h2 className="poster">{g.title}</h2>
-            <div className="grid">
-              {g.items.map(([t, d]) => <div key={t}><h3 className="poster">{t}</h3><p>{d}</p></div>)}
+        <h2 className="poster">Et tout<br />le reste.</h2>
+        <div className="grid">
+          {GROUPS.map((g) => (
+            <div key={g.tag} className="grp">
+              <p className="eyebrow">{g.tag}</p>
+              <ul>{g.items.map((t) => <li key={t}>{t}</li>)}</ul>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
 
       <section className="lx-end">
         <div>
           <h2 className="poster">Arrête de perdre<br />sans comprendre.</h2>
           <Ctas start={start} loggedIn={loggedIn} />
-          <p className="lx-safe">Après la game uniquement. Uniquement les API officielles de Riot : rien ne tourne pendant que tu joues, ton compte ne risque rien.</p>
+          <p className="lx-safe">Rien ne tourne pendant que tu joues : ton compte ne risque rien.</p>
         </div>
       </section>
+      <div className="lx-dock"><Link className="btn-cta" href={start}>{loggedIn ? "Ouvrir CoachGG" : "Analyser mes games · gratuit"}</Link></div>
       <LegalFooter />
     </div>
   );
