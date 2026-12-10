@@ -17,6 +17,12 @@ type Fetch = typeof fetch;
 export class CoachApi {
   constructor(private base: string, private token: string | null, private fetcher: Fetch = fetch) {}
 
+  /** Après l'appairage : même objet (partagé par l'agent et l'assistant de sélection), nouveau serveur et jeton. */
+  setAuth(base: string, token: string | null) {
+    this.base = base;
+    this.token = token;
+  }
+
   private async call<T>(path: string, init: RequestInit = {}): Promise<T> {
     let res: Response;
     try {

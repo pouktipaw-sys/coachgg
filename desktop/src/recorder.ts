@@ -2,6 +2,7 @@
 // • gdigrab (Windows) : capture de la seule fenêtre du jeu, par son titre.
 // • testsrc : source de test (développement, tests automatisés).
 // MP4 fragmenté : un fichier interrompu (plantage, coupure) reste lisible.
+import { ffmpegPath } from "./paths";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import type { AgentConfig } from "./config";
@@ -36,7 +37,7 @@ export function buildRecordArgs(backend: Backend, cfg: AgentConfig["capture"], o
 export type RecordingHandle = { out: string; startedAt: Date; stop: () => Promise<{ sizeBytes: number; exitCode: number | null }>; done: Promise<number | null> };
 
 export function startRecording(backend: Backend, cfg: AgentConfig["capture"], out: string, opts: { maxBytes?: number; durationSec?: number; ffmpeg?: string } = {}): RecordingHandle {
-  const child: ChildProcess = spawn(opts.ffmpeg ?? "ffmpeg", buildRecordArgs(backend, cfg, out, opts), { stdio: ["pipe", "ignore", "pipe"] });
+  const child: ChildProcess = spawn(opts.ffmpeg ?? ffmpegPath(), buildRecordArgs(backend, cfg, out, opts), { stdio: ["pipe", "ignore", "pipe"] });
   let stderr = "";
   child.stderr?.on("data", (d) => (stderr = (stderr + d.toString()).slice(-4000)));
   const done = new Promise<number | null>((resolve) => {
@@ -64,7 +65,7 @@ export function startRecording(backend: Backend, cfg: AgentConfig["capture"], ou
 }
 
 /** Statistiques de luminance d'une image extraite (détection d'image noire ou figée). */
-export function frameLuma(file: string, atSec: number, ffmpeg = "ffmpeg"): Promise<{ mean: number; std: number } | null> {
+export function frameLuma(file: string, atSec: number, ffmpeg = ffmpegPath()): Promise<{ mean: number; std: number } | null> {
   return new Promise((resolve) => {
     const p = spawn(ffmpeg, ["-v", "error", "-ss", String(atSec), "-i", file, "-frames:v", "1", "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"]);
     const chunks: Buffer[] = [];

@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
-export const AGENT_VERSION = "0.1.0";
+export const AGENT_VERSION = "0.2.0";
+
+/** Adresse du site intégrée à l'application Windows au moment de sa fabrication (scripts/build-desktop.mjs). */
+export const DEFAULT_SERVER = process.env.COACHGG_DEFAULT_SERVER || "http://localhost:3000";
 
 export function appHome(): string {
   if (process.env.COACHGG_HOME) return process.env.COACHGG_HOME;
@@ -14,7 +17,7 @@ export function appHome(): string {
 }
 
 export const configSchema = z.object({
-  serverUrl: z.string().url().default("http://localhost:3000"),
+  serverUrl: z.string().url().default(DEFAULT_SERVER),
   deviceToken: z.string().nullable().default(null),
   deviceName: z.string().default(os.hostname()),
   capture: z

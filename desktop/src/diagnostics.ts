@@ -1,4 +1,5 @@
 // Test d'enregistrement : capture quelques secondes et vérifie que l'image est exploitable.
+import { ffmpegPath } from "./paths";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { frameLuma, isBlankFrame, startRecording } from "./recorder";
 
 export type TestResult = { ok: boolean; backend: string; sizeBytes?: number; luma?: { mean: number; std: number } | null; message: string };
 
-export function ffmpegAvailable(ffmpeg = "ffmpeg") {
+export function ffmpegAvailable(ffmpeg = ffmpegPath()) {
   const r = spawnSync(ffmpeg, ["-version"], { encoding: "utf8" });
   return r.status === 0 ? (r.stdout.split("\n")[0] ?? "ffmpeg") : null;
 }

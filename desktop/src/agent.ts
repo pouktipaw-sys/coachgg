@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import path from "node:path";
 import { CoachApi } from "./api";
 import { clipWindows, cutClip, relevantEvents } from "./clips";
-import { AGENT_VERSION, appHome, resolveBackend, storageDir, type AgentConfig } from "./config";
+import { AGENT_VERSION, appHome, configSchema, resolveBackend, storageDir, type AgentConfig } from "./config";
 import { GameWatcher, LiveClientProbe, type GameProbe, type MyStats } from "./liveclient";
 import { startRecording, type RecordingHandle } from "./recorder";
 import { availableForRecording, enforceDiskLimit, usedBytes } from "./storage";
@@ -76,6 +76,7 @@ export class Agent {
   marks: Mark[] = [];
   private board: { me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null = null;
   private overlayProc: ChildProcess | null = null;
+  private overlayStarting = false;
   /** Écran de chargement : habitudes du jungler adverse. */
   liveScout: { champion: string; riotId: string; summary: string[]; link: string | null } | null = null;
   /** Bilan d'après-partie : demandé au serveur quelques minutes après la fin (le temps que Riot publie la partie). */
@@ -85,6 +86,12 @@ export class Agent {
   private probe: GameProbe;
   private api: CoachApi;
   private markerPath: string;
+
+  /** Appairage ou dissociation : met à jour la configuration et l'accès au serveur sans redémarrer. */
+  setCredentials(serverUrl: string, token: string | null) {
+    this.cfg = configSchema.parse({ ...this.cfg, serverUrl, deviceToken: token });
+    this.api.setAuth(serverUrl, token);
+  }
 
   get backend() {
     return resolveBackend(this.cfg);
@@ -226,9 +233,14 @@ export class Agent {
     const team = myTeamOf(this.board?.me ?? null, list);
     const timers = t == null ? [] : [...objectiveTimers(this.watcher.lastEvents, t, team), ...markTimers(this.marks, list, team, t)];
     this.overlay = overlayData(this.companion, loadout, this.champSelect.build, { gold: goldDiff(this.board?.me ?? null, list), timers });
-    if (!this.overlayProc && this.overlayUrl) {
-      this.overlayProc = launchOverlay(this.overlayUrl, this.log);
-      this.overlayProc?.on("exit", () => (this.overlayProc = null));
+    if (!this.overlayProc && this.overlayUrl && !this.overlayStarting) {
+      this.overlayStarting = true;
+      void launchOverlay(this.overlayUrl, this.log)
+        .then((p) => {
+          this.overlayProc = p;
+          p?.on("exit", () => (this.overlayProc = null));
+        })
+        .finally(() => (this.overlayStarting = false));
     }
   }
 

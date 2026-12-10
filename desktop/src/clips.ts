@@ -1,4 +1,5 @@
 // Découpage après match : séquences autour des événements impliquant le joueur.
+import { ffmpegPath } from "./paths";
 import { spawn } from "node:child_process";
 import type { LiveEvent } from "./liveclient";
 
@@ -55,7 +56,7 @@ export function clipWindows(
 }
 
 /** Extrait une séquence sans réencodage (coupe à l'image clé la plus proche avant le début). */
-export function cutClip(input: string, out: string, w: ClipWindow, ffmpeg = "ffmpeg"): Promise<void> {
+export function cutClip(input: string, out: string, w: ClipWindow, ffmpeg = ffmpegPath()): Promise<void> {
   return new Promise((resolve, reject) => {
     const p = spawn(ffmpeg, [
       "-hide_banner", "-loglevel", "error", "-y",
