@@ -62,7 +62,7 @@ export function cutClip(input: string, out: string, w: ClipWindow, ffmpeg = ffmp
       "-hide_banner", "-loglevel", "error", "-y",
       "-ss", (w.startMs / 1000).toFixed(3), "-i", input, "-t", ((w.endMs - w.startMs) / 1000).toFixed(3),
       "-c", "copy", "-movflags", "+faststart", out,
-    ]);
+    ], { windowsHide: true });
     p.on("error", reject);
     p.on("close", (c) => (c === 0 ? resolve() : reject(new Error(`Découpage échoué (code ${c})`))));
   });

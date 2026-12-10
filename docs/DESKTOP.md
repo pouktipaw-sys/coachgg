@@ -3,13 +3,25 @@
 ## État
 | Élément | État |
 |---|---|
-| Appairage par code, jeton d'appareil révocable, état de capture dans le site | ✅ Testé (intégration + E2E) |
+| **Installateur Windows** `CoachGG-Setup.exe` (sans droits admin, menu Démarrer, bureau, lancement avec Windows, désinstallation) | ✅ Fabriqué (`npm run desktop:build`), ⚠️ à essayer sur un vrai PC |
+| **Connexion en un clic** (appli → site → « Connecter » → retour sur 127.0.0.1 avec un `state` aléatoire) | ✅ Testé de bout en bout (navigateur + agent) |
+| Fenêtre de l'appli (Edge en mode application), icône dans la zone de notification, une seule instance | ✅ Écrit, exécutable unique testé sous Linux ; ⚠️ icône/Edge à vérifier sous Windows |
+| Appairage par code (secours), jeton d'appareil révocable, état de capture dans le site | ✅ Testé (intégration + E2E) |
 | Détection de partie, synchronisation automatique, événements de partie | ✅ Testé avec un client simulé |
 | Enregistrement FFmpeg, MP4 fragmenté (lisible après plantage), limite disque | ✅ Testé sous Linux avec la source `testsrc` |
 | Découpage après match, file d'envoi reprenable, reprise après interruption | ✅ Testé |
-| Interface locale (configuration, appairage, test d'enregistrement) | ✅ Testé |
 | **Capture réelle de la fenêtre du jeu sous Windows (`gdigrab`)** | ⚠️ **Écrite, non testée** (environnement de développement Linux) |
-| Installeur Windows signé, démarrage automatique, icône de zone de notification | ⏳ Non fait |
+| Signature de code (évite l'écran « Windows a protégé votre PC ») | ⏳ Non fait (certificat payant) |
+
+## Installateur Windows
+`npm run desktop:build -- --server https://ton-domaine.fr` (ou `APP_URL`) fabrique `public/download/CoachGG-Setup.exe`
+et `desktop.json` ; la page **Capture PC** affiche alors le bouton « Télécharger pour Windows ». L'image Docker le fait
+toute seule quand `APP_URL` est dans le `.env` (argument de construction).
+- `CoachGG.exe` = Node officiel (`node.exe`, signature retirée car l'injection l'invalide) + l'agent (esbuild) en
+  « single executable application », sous-système fenêtres (pas de console) ;
+- `ffmpeg.exe` (build « essentials » de gyan.dev, GPL v3 : licence et liens vers les sources livrés) ;
+- `overlay/main.cjs` : la fenêtre en jeu ; Electron est téléchargé depuis GitHub à la première partie ;
+- journal : `%APPDATA%\CoachGG\coachgg.log` ; configuration et vidéos en attente : `%APPDATA%\CoachGG`.
 
 ## Choix technique
 Un **agent Node.js/TypeScript** pilote **FFmpeg** (un seul moteur pour la capture, l'encodage et le découpage) :
@@ -20,8 +32,9 @@ Un **agent Node.js/TypeScript** pilote **FFmpeg** (un seul moteur pour la captur
 Si les performances ou la compatibilité de `gdigrab` s'avèrent insuffisantes sur de vrais PC, le module `recorder.ts` est le seul à remplacer (par ex. API Windows.Graphics.Capture via un petit binaire natif) ; le reste de l'agent ne change pas.
 
 ## Parcours
-1. Sur le site : **Capture PC → Générer un code** (8 caractères, 10 min, usage unique).
-2. Sur le PC : `npm run agent -- start`, ouvrir l'adresse affichée (`http://127.0.0.1:47800/?t=…`), saisir le code. Ou `npm run agent -- pair CODE --server https://…`.
+1. Sur le site : **Capture PC → Télécharger pour Windows**, double-clic sur l'installateur.
+2. L'appli s'ouvre : **Connecter mon compte** → le site s'ouvre → **Connecter**. (Secours : code à usage unique dans
+   « Connexion avec un code ». Développement : `npm run agent -- start`.)
 3. **Tester l'enregistrement** (4 s) : détecte une fenêtre introuvable ou une image noire (mode plein écran exclusif) et conseille le mode « Fenêtré sans bordure ».
 4. Pendant une partie : l'agent enregistre. À la fin : finalisation, découpage éventuel, mise en file, envoi par morceaux, suppression locale.
 5. Sur le site : la vidéo apparaît, **synchronisée** avec l'horloge du jeu ; l'analyse assistée s'enchaîne ; les morts enregistrées servent de vérité terrain pour mesurer sa précision.

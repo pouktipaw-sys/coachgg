@@ -10,7 +10,7 @@ import { frameLuma, isBlankFrame, startRecording } from "./recorder";
 export type TestResult = { ok: boolean; backend: string; sizeBytes?: number; luma?: { mean: number; std: number } | null; message: string };
 
 export function ffmpegAvailable(ffmpeg = ffmpegPath()) {
-  const r = spawnSync(ffmpeg, ["-version"], { encoding: "utf8" });
+  const r = spawnSync(ffmpeg, ["-version"], { encoding: "utf8", windowsHide: true });
   return r.status === 0 ? (r.stdout.split("\n")[0] ?? "ffmpeg") : null;
 }
 

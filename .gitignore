@@ -19,3 +19,5 @@ __pycache__/
 analysis/vision/.cache/
 analysis/vision/models/*.pt
 /backups/
+/build/
+/public/download/

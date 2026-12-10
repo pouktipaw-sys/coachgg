@@ -1,10 +1,11 @@
 // Configuration de l'agent CoachGG (stockée localement, jamais envoyée au serveur).
+import version from "../version.json";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
-export const AGENT_VERSION = "0.2.0";
+export const AGENT_VERSION: string = version.version;
 
 /** Adresse du site intégrée à l'application Windows au moment de sa fabrication (scripts/build-desktop.mjs). */
 export const DEFAULT_SERVER = process.env.COACHGG_DEFAULT_SERVER || "http://localhost:3000";

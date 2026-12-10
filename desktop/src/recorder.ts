@@ -37,7 +37,7 @@ export function buildRecordArgs(backend: Backend, cfg: AgentConfig["capture"], o
 export type RecordingHandle = { out: string; startedAt: Date; stop: () => Promise<{ sizeBytes: number; exitCode: number | null }>; done: Promise<number | null> };
 
 export function startRecording(backend: Backend, cfg: AgentConfig["capture"], out: string, opts: { maxBytes?: number; durationSec?: number; ffmpeg?: string } = {}): RecordingHandle {
-  const child: ChildProcess = spawn(opts.ffmpeg ?? ffmpegPath(), buildRecordArgs(backend, cfg, out, opts), { stdio: ["pipe", "ignore", "pipe"] });
+  const child: ChildProcess = spawn(opts.ffmpeg ?? ffmpegPath(), buildRecordArgs(backend, cfg, out, opts), { stdio: ["pipe", "ignore", "pipe"], windowsHide: true });
   let stderr = "";
   child.stderr?.on("data", (d) => (stderr = (stderr + d.toString()).slice(-4000)));
   const done = new Promise<number | null>((resolve) => {
@@ -67,7 +67,7 @@ export function startRecording(backend: Backend, cfg: AgentConfig["capture"], ou
 /** Statistiques de luminance d'une image extraite (détection d'image noire ou figée). */
 export function frameLuma(file: string, atSec: number, ffmpeg = ffmpegPath()): Promise<{ mean: number; std: number } | null> {
   return new Promise((resolve) => {
-    const p = spawn(ffmpeg, ["-v", "error", "-ss", String(atSec), "-i", file, "-frames:v", "1", "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"]);
+    const p = spawn(ffmpeg, ["-v", "error", "-ss", String(atSec), "-i", file, "-frames:v", "1", "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], { windowsHide: true });
     const chunks: Buffer[] = [];
     p.stdout.on("data", (d) => chunks.push(d));
     p.on("error", () => resolve(null));

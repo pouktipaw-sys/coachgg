@@ -28,7 +28,10 @@ services:
 
   migrate:
     logging: *logging
-    build: .
+    build:
+      context: .
+      args:
+        APP_URL: ${APP_URL:-} # adresse intégrée à l'installateur Windows de l'application de capture
     image: coachgg-app
     env_file: .env
     environment:
