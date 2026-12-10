@@ -204,6 +204,8 @@ async function syncHistory(job: AnalysisJob, client?: RiotClient, deadline?: num
   if (!identity) throw new PermanentJobError("Compte Riot retiré.");
   const c = client ?? riotClient(undefined, { maxRetries: 6, maxWaitSec: 120 });
   const puuid = await ensurePuuid(identity, c);
+  // Rang tout de suite (un seul appel) : sans attendre la fin d'un long import d'historique.
+  await refreshRank(userId, identity.id, c).catch(() => null);
   const counts = { imported: 0, linked: 0, already: 0 };
   let seen = 0;
   outer: for (let start = 0; seen < max; start += PAGE) {
@@ -224,7 +226,6 @@ async function syncHistory(job: AnalysisJob, client?: RiotClient, deadline?: num
     if (ids.length < PAGE) break;
   }
   await prisma.gameIdentity.update({ where: { id: identity.id }, data: { historySyncedAt: new Date() } });
-  await refreshRank(userId, identity.id, c).catch(() => null);
   const added = counts.imported + counts.linked;
   if (added > 0)
     await notify(userId, {

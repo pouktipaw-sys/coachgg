@@ -184,7 +184,8 @@ describe("intégration Riot (simulée)", () => {
     const job = await requestRiotSync(u.id, "full");
     const r = await runRiotSync(job, client());
     expect(r).toMatchObject({ mode: "full", imported: 3, scanned: 3 });
-    expect(calls[0]).toContain("/ids?start=0&count=");
+    expect(calls[0]).toContain("/league/v4/entries/by-puuid/"); // rang d'abord
+    expect(calls[1]).toContain("/ids?start=0&count=");
     expect((await prisma.gameIdentity.findFirstOrThrow({ where: { userId: u.id } })).historySyncedAt).toBeInstanceOf(Date);
     expect(await prisma.notification.count({ where: { userId: u.id, type: "riot_sync" } })).toBe(1);
 
