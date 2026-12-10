@@ -87,7 +87,8 @@ export const env = {
   },
   /** Nombre maximal de parties importées lors de la synchronisation de l'historique Riot. */
   get riotHistoryMax() {
-    return int("RIOT_HISTORY_MAX", 200);
+    // Tout l'historique que Riot garde (environ 2 ans) : la synchronisation s'arrête d'elle-même à la dernière page.
+    return int("RIOT_HISTORY_MAX", 2000);
   },
   /**
    * Stockage externe S3 compatible (Cloudflare R2, Backblaze B2, Oracle Object Storage, Scaleway, MinIO…).

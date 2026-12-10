@@ -3,7 +3,8 @@ import { Badge, EmptyState, ProgressBar, SectionHeader, StatTile } from "@/compo
 import { Icon } from "@/components/icons";
 import { ScorePill, formatRank, type RankEntry } from "@/components/stats";
 import { requirePageUser } from "@/server/auth/page";
-import { autoSyncIfDue } from "@/server/riot/import";
+import { after } from "next/server";
+import { runRiotSyncInline, autoSyncIfDue } from "@/server/riot/import";
 import { prisma } from "@/server/db";
 import { accountParticipantWhere, listUserMatches, parseMatchFilters } from "@/server/matches/queries";
 import { COMPONENT_LABELS, CURRENT_SCORE_CONFIG, type ComponentKey } from "@/lib/scoring/config";
@@ -16,12 +17,14 @@ import { CompetitivePanel } from "@/components/dashboard/CompetitivePanel";
 import { ChallengeCard } from "@/components/dashboard/ChallengeCard";
 import { activeChallenge, suggestChallenge } from "@/server/challenges";
 
+export const maxDuration = 60;
 export const metadata = { title: "Tableau de bord" };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requirePageUser();
   const sp = await searchParams;
   await autoSyncIfDue(user.id).catch(() => null);
+  after(() => runRiotSyncInline());
   // Plusieurs comptes Riot : le tableau de bord suit le compte choisi (principal par défaut), ou tous réunis.
   const accounts = await prisma.gameIdentity.findMany({ where: { userId: user.id }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] });
   const allAccounts = sp.account === "all" && accounts.length > 1;

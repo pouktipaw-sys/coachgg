@@ -3,7 +3,10 @@ import { authed, json, readJson } from "@/server/http";
 import { prisma } from "@/server/db";
 import { HttpError } from "@/server/errors";
 import { PLATFORMS } from "@/server/riot/client";
-import { requestRiotSync } from "@/server/riot/import";
+import { after } from "next/server";
+import { requestRiotSync, runRiotSyncInline } from "@/server/riot/import";
+
+export const maxDuration = 60;
 import { env } from "@/lib/env";
 
 // Riot ID : « NomDeJeu#TAG ». Aucun mot de passe Riot n'est jamais demandé.
@@ -27,5 +30,6 @@ export const POST = authed(async (req, user) => {
   const identity = await prisma.gameIdentity.create({ data: { userId: user.id, ...input, verification: "DECLARED", isPrimary: !hasPrimary } });
   // Clé Riot configurée : tout l'historique est importé en tâche de fond.
   const historySync = env.riotApiKey ? await requestRiotSync(user.id, "full", identity.id).then(() => true).catch(() => false) : false;
+  if (historySync) after(() => runRiotSyncInline());
   return json({ identity, historySync }, 201);
 });

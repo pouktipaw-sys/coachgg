@@ -4,10 +4,12 @@ import { MODE_LABELS, ROLE_LABELS, ScorePill, fmtDuration } from "@/components/s
 import { requirePageUser } from "@/server/auth/page";
 import { listUserMatches, parseMatchFilters } from "@/server/matches/queries";
 import { prisma } from "@/server/db";
-import { autoSyncIfDue, syncStatuses } from "@/server/riot/import";
+import { after } from "next/server";
+import { runRiotSyncInline, autoSyncIfDue, syncStatuses } from "@/server/riot/import";
 import { RiotSyncStatus } from "@/components/riot/RiotSyncStatus";
 import { ChampionInput } from "@/components/ChampionInput";
 
+export const maxDuration = 60;
 export const metadata = { title: "Matchs & statistiques" };
 
 export default async function MatchesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -16,6 +18,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   const f = parseMatchFilters(sp);
   // Riot ID associé + clé configurée : import complet la première fois, puis mise à jour incrémentale.
   await autoSyncIfDue(user.id).catch(() => null);
+  after(() => runRiotSyncInline());
   const [syncAccounts, accounts] = await Promise.all([
     syncStatuses(user.id),
     prisma.gameIdentity.findMany({ where: { userId: user.id }, select: { id: true, gameName: true, tagLine: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }),

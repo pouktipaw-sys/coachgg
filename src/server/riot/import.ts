@@ -5,7 +5,7 @@
 import type { AnalysisJob, GameIdentity, Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { badRequest, notFound } from "../errors";
-import { PermanentJobError, enqueueJob, retryJob, setJobProgress } from "../jobs";
+import { PermanentJobError, claimNextJob, completeJob, enqueueJob, failJob, retryJob, setJobProgress } from "../jobs";
 import { notify } from "../notifications";
 import { afterMatchSaved } from "../matches/service";
 import { notifyPostGame } from "../postgame";
@@ -165,7 +165,10 @@ export async function autoSyncIfDue(userId: string) {
     }
     // Pas de nouvelle tentative en boucle après un échec récent (clé expirée, etc.).
     if (job?.status === "FAILED" && job.finishedAt && Date.now() - job.finishedAt.getTime() < INCREMENTAL_EVERY_MS) continue;
-    jobs.push(await requestRiotSync(userId, identity.historySyncedAt ? "incremental" : "full", identity.id));
+    // Historique importé avec une limite plus basse qu'aujourd'hui (ex. 200 parties) : on va chercher les plus anciennes.
+    const last = job?.result as { scanned?: number; max?: number } | null;
+    const capped = !!last?.max && last.max < env.riotHistoryMax;
+    jobs.push(await requestRiotSync(userId, identity.historySyncedAt && !capped ? "incremental" : "full", identity.id));
   }
   return jobs;
 }
@@ -183,9 +186,9 @@ export async function syncStatuses(userId: string) {
   });
 }
 
-export async function runRiotSync(job: AnalysisJob, client?: RiotClient) {
+export async function runRiotSync(job: AnalysisJob, client?: RiotClient, opts: { deadline?: number } = {}) {
   try {
-    return await syncHistory(job, client);
+    return await syncHistory(job, client, opts.deadline);
   } catch (e) {
     // Clé absente/refusée, Riot ID introuvable : inutile de réessayer automatiquement.
     if (e instanceof RiotNotConfiguredError) throw new PermanentJobError(e.message);
@@ -194,7 +197,7 @@ export async function runRiotSync(job: AnalysisJob, client?: RiotClient) {
   }
 }
 
-async function syncHistory(job: AnalysisJob, client?: RiotClient) {
+async function syncHistory(job: AnalysisJob, client?: RiotClient, deadline?: number) {
   const { userId, mode, identityId } = job.payload as { userId: string; mode: SyncMode; identityId?: string };
   const max = env.riotHistoryMax;
   const identity = identityId ? await prisma.gameIdentity.findFirst({ where: { id: identityId, userId } }) : await primaryIdentity(userId);
@@ -208,6 +211,9 @@ async function syncHistory(job: AnalysisJob, client?: RiotClient) {
     if (!ids.length) break;
     for (const id of ids) {
       if (seen >= max) break outer;
+      // Hébergement sans worker (Vercel) : on rend la main avant la limite de durée, la suite reprend au prochain passage
+      // (les parties déjà importées sont sautées sans appel à Riot).
+      if (deadline && Date.now() > deadline) return { mode, ...counts, scanned: seen, max, partial: true as const };
       const status = await importOne(userId, puuid, id, c, seen < TIMELINE_RECENT);
       counts[status]++;
       seen++;
@@ -249,4 +255,22 @@ export async function refreshRank(userId: string, identityId: string, client: Ri
       await prisma.rankSnapshot.create({ data: { identityId: identity.id, queue: r.queue, tier: r.tier, division: r.division, lp: r.lp, wins: r.wins, losses: r.losses } });
   }
   return prisma.gameIdentity.update({ where: { id: identity.id }, data: { puuid, rank, rankFetchedAt: new Date() } });
+}
+
+/**
+ * Hébergement sans worker (Vercel) : la synchronisation avance par tranches pendant les visites (after()),
+ * dans la limite de durée d'une requête. Sur le serveur (docker compose), c'est le worker qui s'en charge.
+ */
+export async function runRiotSyncInline(budgetMs = 45_000) {
+  if (!process.env.VERCEL || !env.riotApiKey) return;
+  const job = await claimNextJob(`inline:${process.pid}`, { only: ["RIOT_SYNC"] });
+  if (!job) return;
+  try {
+    const r = await runRiotSync(job, riotClient(undefined, { maxRetries: 3, maxWaitSec: 15 }), { deadline: Date.now() + budgetMs });
+    if ("partial" in r && r.partial)
+      await prisma.analysisJob.update({ where: { id: job.id }, data: { status: "PENDING", lockedAt: null, lockedBy: null, runAfter: new Date(), attempts: { decrement: 1 } } });
+    else await completeJob(job, r);
+  } catch (e) {
+    await failJob(job, e).catch(() => {});
+  }
 }

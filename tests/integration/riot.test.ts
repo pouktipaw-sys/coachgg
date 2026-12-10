@@ -210,6 +210,38 @@ describe("intégration Riot (simulée)", () => {
     await expect(runRiotSync(job, refused)).rejects.toBeInstanceOf(PermanentJobError);
   });
 
+  it("reprend un import coupé par la limite de durée, et va chercher les anciennes parties si la limite a été relevée", async () => {
+    const u = await makeUser("Rex");
+    const identity = await prisma.gameIdentity.create({ data: { userId: u.id, gameName: "Rex", tagLine: "EUW", platform: "EUW1", puuid: "PUUID-REX" } });
+    const ids = ["EUW1_93", "EUW1_92", "EUW1_91"];
+    const client = new RiotClient("k", async (url: string) => {
+      if (url.includes("/ids?")) return new Response(JSON.stringify(new URL(url).searchParams.get("start") === "0" ? ids : []), { status: 200 });
+      const m = /matches\/(EUW1_\d+)$/.exec(url);
+      if (m) return new Response(JSON.stringify(fakeMatch(m[1]!, ["PUUID-REX"])), { status: 200 });
+      if (url.includes("/league/")) return new Response("[]", { status: 200 });
+      return new Response("{}", { status: 404 });
+    });
+    const job = await requestRiotSync(u.id, "full");
+    // Limite de durée déjà dépassée : rien n'est perdu, l'import rend la main sans marquer l'historique comme à jour.
+    const r = await runRiotSync(job, client, { deadline: Date.now() - 1 });
+    expect(r).toMatchObject({ partial: true, scanned: 0 });
+    expect((await prisma.gameIdentity.findUniqueOrThrow({ where: { id: identity.id } })).historySyncedAt).toBeNull();
+    expect(await runRiotSync(job, client)).toMatchObject({ imported: 3 });
+
+    // Historique déjà synchronisé avec une limite plus basse (200 avant) : la visite suivante relance un import complet.
+    await prisma.analysisJob.update({ where: { id: job.id }, data: { status: "SUCCEEDED", result: { mode: "full", scanned: 3, max: 3 } } });
+    await prisma.gameIdentity.update({ where: { id: identity.id }, data: { historySyncedAt: new Date(Date.now() - 3600_000) } });
+    const prevKey = process.env.RIOT_API_KEY;
+    process.env.RIOT_API_KEY = "RGAPI-test";
+    try {
+      const [again] = await autoSyncIfDue(u.id);
+      expect((again!.payload as { mode: string }).mode).toBe("full");
+    } finally {
+      if (prevKey === undefined) delete process.env.RIOT_API_KEY;
+      else process.env.RIOT_API_KEY = prevKey;
+    }
+  });
+
   it("sans clé Riot configurée, aucune synchronisation automatique", async () => {
     const u = await makeUser("Ana");
     await prisma.gameIdentity.create({ data: { userId: u.id, gameName: "Ana", tagLine: "EUW", platform: "EUW1" } });
