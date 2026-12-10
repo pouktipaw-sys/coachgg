@@ -37,7 +37,7 @@ function fakeClaude(calls: Req[]) {
                 ],
                 uncertainties: ["Sorts de l'ennemi inconnus"],
                 interpretation: "Le joueur avance dans une zone sans vision alors que ses alliés sont loin.",
-                alternative: { label: "Reculer vers la tourelle", conditions: "si les ennemis ne sont pas visibles", limits: "l'issue n'est pas garantie" },
+                alternatives: [{ label: "Reculer vers la tourelle", move: "retreat", steps: ["4:58 : clic droit vers la tourelle"], why: "deux ennemis manquent", conditions: "si les ennemis ne sont pas visibles", limits: "l'issue n'est pas garantie" }],
                 advice: "Avant d'avancer, regarde la minimap et pose une balise.",
                 confidence: "MEDIUM",
                 confidenceReason: "Ennemis visibles juste avant la mort.",

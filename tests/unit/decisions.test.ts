@@ -54,6 +54,27 @@ describe("rejoue ta mort autrement", () => {
     expect(r.alternative.at(-1)!.x).toBeLessThan(me[k0]!.x);
     expect(me.at(-1)!.x).toBeGreaterThan(r.alternative.at(-1)!.x);
   });
+  it("plusieurs options, mesurées contre les trajets réels des ennemis, la plus sûre d'abord", () => {
+    const r = deathReplay(tl, "me", tl.kills[0]!)!;
+    expect(r.options.length).toBeGreaterThanOrEqual(2);
+    const moves = r.options.map((o) => o.move);
+    expect(moves).toContain("retreat");
+    expect(moves).toContain("regroup");
+    const retreat = r.options.find((o) => o.move === "retreat")!;
+    expect(retreat.title).toMatch(/^Reculer sous ta tour/);
+    expect(retreat.path).toHaveLength(r.times.length);
+    expect(retreat.steps[0]).toContain("Zed");
+    expect(retreat.steps.join(" ")).toMatch(/\d+:\d{2}/);
+    // Les options « sûres » passent avant les options risquées.
+    const firstRisky = r.options.findIndex((o) => o.outcome === "risky");
+    if (firstRisky >= 0) expect(r.options.slice(firstRisky).every((o) => o.outcome === "risky")).toBe(true);
+    expect(r.options.find((o) => o.move === "regroup")!.title).toBe("Te regrouper avec Jinx");
+  });
+  it("rentrer acheter proposé avec beaucoup d'or en poche", () => {
+    const rich = { ...tl, frames: tl.frames.map((f) => ({ ...f, cur: { "1": 2000 } })) };
+    const r = deathReplay(rich, "me", rich.kills[0]!)!;
+    expect(r.options.map((o) => o.move)).toContain("recall");
+  });
   it("toutes les morts de la partie avec la moyenne", () => {
     const m = matchDecisions(tl, "me");
     expect(m.deaths).toHaveLength(1);

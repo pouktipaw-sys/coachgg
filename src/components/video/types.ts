@@ -19,7 +19,7 @@ export type RecordingDTO = {
   match: { id: string; gameMode: string | null; durationSec: number; source: string; isDemo: boolean } | null;
 };
 
-export type Alternative = { label: string; conditions: string; limits: string };
+export type Alternative = { label: string; conditions: string; limits: string; move?: import("@/lib/coaching/moves").MoveKey; why?: string; steps?: string[] };
 
 export type RecommendationDTO = {
   id: string;

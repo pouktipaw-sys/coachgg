@@ -15,8 +15,9 @@ import { formatMs, gameTimeMs } from "@/lib/annotations/coaching";
 import type { Proposal } from "@/lib/analysis/rules";
 import { bibleText } from "@/lib/coaching/bible";
 import { adviceSpecificity, sharpenRequest } from "@/lib/coaching/specificity";
+import { MOVES } from "@/lib/coaching/moves";
 
-export const AI_VERSION = "ia-1.1.0"; // 1.1 : bible de coaching, fiches champions, refus des conseils évidents
+export const AI_VERSION = "ia-1.2.0"; // 1.1 : bible de coaching, fiches champions, refus des conseils évidents ; 1.2 : 2-3 options détaillées étape par étape
 /** Tours d'enquête maximum par moment (ANALYSIS_AI_LOOKS, 3 par défaut ; 0 = les 6 images seules). */
 export const aiMaxLooks = () => {
   const v = Number(process.env.ANALYSIS_AI_LOOKS);
@@ -75,10 +76,18 @@ export const MomentReviewSchema = z.object({
     .describe("Preuve de chaque affirmation importante : d'où vient-elle ?"),
   uncertainties: z.array(z.string()).describe("Ce que tu ne peux pas savoir à partir des images et des faits"),
   interpretation: z.string(),
-  alternative: z
-    .object({ label: z.string(), conditions: z.string(), limits: z.string() })
-    .nullable()
-    .describe("Ce qui aurait pu être fait à la place, avec ses conditions et ses limites ; null si rien ne le justifie"),
+  alternatives: z
+    .array(
+      z.object({
+        label: z.string().describe("Le coup en quelques mots, ex. « Reculer sous la tour intérieure du bas à 14:20 »"),
+        move: z.enum(MOVES).describe("Famille du coup : retreat (reculer), regroup (se regrouper), recall (rentrer acheter), ward (baliser), opposite (jouer à l'opposé), wait (attendre l'équipe), trade (échange utile)"),
+        steps: z.array(z.string()).describe("2 à 4 étapes concrètes dans l'ordre, chacune avec un timing (mm:ss), un lieu, un clic, un sort ou un champion"),
+        why: z.string().describe("Pourquoi ce coup marche dans CETTE situation (information disponible, rapport de force, timer)"),
+        conditions: z.string(),
+        limits: z.string().describe("Ce que ce coup coûte ou ce qui pourrait le faire échouer"),
+      }),
+    )
+    .describe("0 à 3 options vraiment différentes (pas trois variantes du même recul), la meilleure en premier ; vide si rien ne le justifie"),
   advice: z.string().describe("Un conseil concret et court, à la 2e personne"),
   confidence: z.enum(["LOW", "MEDIUM"]),
   confidenceReason: z.string(),
@@ -100,7 +109,7 @@ Méthode (comme un coach) :
 1. Remplis la grille : vague de sbires, vision et ennemis manquants, rapport de force, sorts visibles, position (tours, rivière, murs).
 2. Croise avec les faits mesurés (tueur, niveaux, or non dépensé, objectifs, alliés à portée) : ils font foi.
 3. Classe 1 à 3 causes, de la plus importante à la moins importante. La cause principale doit expliquer la mort, pas seulement l'accompagner.
-4. Propose UNE alternative réaliste au moment de la décision, et un conseil réutilisable dans les parties suivantes.
+4. Propose 2 ou 3 options réalistes et différentes au moment de la décision (ex. reculer sous la tour / se regrouper avec un allié précis / rentrer acheter / baliser), la meilleure en premier, et un conseil réutilisable dans les parties suivantes. Chaque option est un mode d'emploi : 2 à 4 étapes concrètes dans l'ordre (quand, où cliquer, quel sort garder, qui pinger), pourquoi elle marche ici, et ce qu'elle coûte.
 5. Justifie chaque affirmation importante dans « evidence » (source : « image n », « minimap » ou « faits ») et liste ce que tu ne peux pas savoir dans « uncertainties ».
 
 Règles :
@@ -109,12 +118,13 @@ Règles :
 - Confiance « MEDIUM » au maximum, « LOW » dès que l'image est ambiguë.
 - Coordonnées normalisées sur l'image de décision : (0,0) en haut à gauche, (1,1) en bas à droite. Le champion du joueur est en général au centre de l'écran.
 - Si une minimap agrandie est fournie, sers-t'en pour compter les ennemis (icônes rouges) et alliés (bleues) proches, et dis-le dans les observations. Les faits mesurés (timeline Riot) fournis dans le texte font foi : ne les contredis pas.
-- « clicks » montre le geste à la souris : où le joueur aurait dû faire ses clics droits pour suivre l'alternative (ex. un clic loin derrière, vers la tourelle).
-- L'alternative et le conseil sont en français, au tutoiement, phrases courtes.
+- « clicks » et « saferPath » montrent le geste de la MEILLEURE option (la première) : où le joueur aurait dû faire ses clics droits (ex. un clic loin derrière, vers la tourelle).
+- Les étapes sont précises et vérifiables, jamais vagues : « 14:18 : clic droit derrière la tour intérieure du bas, garde Flash pour le saut de Rell », pas « recule et joue safe ».
+- Les options et le conseil sont en français, au tutoiement, phrases courtes.
 
 Exigence de précision (le cœur de ton travail) :
 - Un conseil que n'importe qui pourrait donner sans avoir vu la partie est INTERDIT : « regarde ta minimap », « joue plus safe », « fais attention au jungler », « pose plus de balises », « ne t'avance pas », « reste avec ton équipe »… Ces phrases ne sont acceptables que si elles portent un élément précis de CETTE mort.
-- Le conseil et l'alternative nomment au moins deux éléments précis vus ou mesurés : un timing (mm:ss), un sort et son état de recharge, l'état de la vague, un niveau ou un palier, un objectif et son délai, un champion, un lieu exact (tribrush, entrée du raptor…).
+- Le conseil et chaque option nomment au moins deux éléments précis vus ou mesurés : un timing (mm:ss), un sort et son état de recharge, l'état de la vague, un niveau ou un palier, un objectif et son délai, un champion, un lieu exact (tribrush, entrée du raptor…).
 - Explique le POURQUOI au moment précis : quelle information le joueur avait (ou aurait pu avoir) et quelle décision elle rendait évidente. Exemple de niveau attendu : « Leur Lee Sin a été vu au carapateur du bas à 6:10 : à 6:35 il pouvait être en haut. Après 20 s sans info, considère qu'il est dans ton buisson de fleuve. »
 - Appuie-toi sur la bible de coaching ci-dessous : trouve la fiche qui explique la mort, applique son principe aux faits de cette partie. Ne récite pas la fiche.
 - Adapte la profondeur au rang du joueur s'il est fourni.
@@ -301,7 +311,7 @@ export async function reviewMoment(
     if (response.stop_reason === "max_tokens" || !response.parsed_output) throw Object.assign(new AiAnalysisError("invalid_output", "Réponse de l'IA incomplète."), { costMicros });
     // Conseil évident : on le renvoie une fois à l'IA pour qu'elle le rende précis.
     const out = response.parsed_output;
-    const spec = adviceSpecificity(`${out.advice} ${out.alternative?.label ?? ""}`, args.knowledge?.names ?? []);
+    const spec = adviceSpecificity(`${out.advice} ${out.alternatives.map((a) => `${a.label} ${a.steps.join(" ")}`).join(" ")}`, args.knowledge?.names ?? []);
     if (out.readable && !spec.specific && sharpened < 1) {
       sharpened++;
       messages.push({ role: "assistant", content: response.content });
@@ -416,7 +426,14 @@ export function proposalFromReview(
         .filter(Boolean)
         .join(" ")
         .slice(0, 2000),
-      alternatives: r.alternative ? [r.alternative] : [],
+      alternatives: r.alternatives.slice(0, 3).map((a) => ({
+        label: a.label.slice(0, 200),
+        conditions: a.conditions.slice(0, 400),
+        limits: a.limits.slice(0, 400),
+        move: a.move,
+        why: a.why.slice(0, 500),
+        steps: a.steps.slice(0, 4).map((x) => x.slice(0, 240)),
+      })),
       confidence: g.confidence,
       confidenceReason: (g.confidence !== r.confidence ? `${g.confidenceNote} ` : "") + r.confidenceReason.slice(0, 400),
       advice: r.advice.slice(0, 500),

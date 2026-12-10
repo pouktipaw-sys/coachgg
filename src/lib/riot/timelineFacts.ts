@@ -296,7 +296,7 @@ export type DeathDiagnosis = {
   title: string;
   observations: string[];
   interpretation: string;
-  alternative: { label: string; conditions: string; limits: string } | null;
+  alternative: { label: string; conditions: string; limits: string; move?: import("@/lib/coaching/moves").MoveKey } | null;
   advice: string;
 };
 
@@ -358,42 +358,42 @@ export function diagnoseDeath(f: DeathFacts): DeathDiagnosis {
     return {
       kind: "MISTAKE", category: "ROTATIONS", title: `Mort ${f.objectiveLost.after} s avant que l'ennemi prenne ${f.objectiveLost.label}`, factors: factorsExcept("objective"),
       observations: obs, interpretation: withFactors(`Ta mort a laissé ton équipe en infériorité numérique juste avant ${f.objectiveLost.label} : c'est souvent là que la partie bascule.`, "objective"),
-      alternative: { label: `Rester en vie et en groupe avant ${f.objectiveLost.label}`, conditions: "dans la minute qui précède l'apparition ou la prise d'un objectif", limits: "l'objectif aurait pu être perdu quand même si l'ennemi avait l'avantage" },
+      alternative: { move: "regroup", label: `Rester en vie et en groupe avant ${f.objectiveLost.label}`, conditions: "dans la minute qui précède l'apparition ou la prise d'un objectif", limits: "l'objectif aurait pu être perdu quand même si l'ennemi avait l'avantage" },
       advice: "Une minute avant un objectif, joue la sécurité : pas d'avancée seul, regroupe-toi et prépare la vision autour.",
     };
   if (underLevel && !isolated)
     return {
       kind: "MISTAKE", category: "ENGAGEMENT", title: `Combat engagé avec ${String(levelGap).replace(".", ",")} niveaux de retard à ${at}`, factors: factorsExcept("level"),
       observations: obs, interpretation: withFactors(`Les ennemis impliqués avaient en moyenne ${String(levelGap).replace(".", ",")} niveaux d'avance : un sort de plus et plus de statistiques, le combat était perdu d'avance sans gros avantage.`, "level"),
-      alternative: { label: "Éviter le combat et rattraper l'écart (farm, expérience)", conditions: "quand tu as 2 niveaux ou plus de retard sur ton adversaire", limits: "un allié en avance peut compenser l'écart" },
+      alternative: { move: "retreat", label: "Éviter le combat et rattraper l'écart (farm, expérience)", conditions: "quand tu as 2 niveaux ou plus de retard sur ton adversaire", limits: "un allié en avance peut compenser l'écart" },
       advice: "Avant un duel, compare les niveaux (au-dessus des barres de vie) : avec 2 niveaux de retard, ne prends pas le combat.",
     };
   if (isolated)
     return {
       kind: "MISTAKE", category: "POSITIONING", title: `Mort isolé face à ${f.enemiesInvolved} ennemis à ${at}`, factors: factorsExcept("isolated"),
       observations: obs, interpretation: withFactors(`Aucun allié ne pouvait t'aider${f.nearestAlly ? ` (le plus proche à ~${n(f.nearestAlly.distance)} unités)` : ""} alors que ${f.enemiesInvolved} ennemis sont venus : la position était perdue avant le combat.`, "isolated"),
-      alternative: { label: "Reculer vers ton équipe ou ta tour avant le combat", conditions: blind ? "surtout sans vision dans cette zone" : "quand plusieurs ennemis ne sont pas visibles sur la minimap", limits: "positions des alliés estimées" },
+      alternative: { move: "retreat", label: "Reculer vers ton équipe ou ta tour avant le combat", conditions: blind ? "surtout sans vision dans cette zone" : "quand plusieurs ennemis ne sont pas visibles sur la minimap", limits: "positions des alliés estimées" },
       advice: blind ? "Ne t'avance pas dans la moitié adverse sans balise ni allié à portée : recule dès que 2 ennemis manquent sur la minimap." : "Quand tu es seul, compte les ennemis visibles sur la minimap : s'il en manque 2, recule vers ton équipe.",
     };
   if (blind)
     return {
       kind: "MISTAKE", category: "VISION", title: `Mort sans vision dans le camp adverse à ${at}`, factors: factorsExcept("blind"),
       observations: obs, interpretation: withFactors("Tu étais dans la moitié adverse sans avoir posé de balise : les ennemis te voyaient avant que tu les voies.", "blind"),
-      alternative: { label: "Poser une balise avant d'entrer dans la zone", conditions: "quand tu traverses la rivière ou entres dans la jungle adverse", limits: "la balise n'empêche pas tout, mais elle te prévient" },
+      alternative: { move: "ward", label: "Poser une balise avant d'entrer dans la zone", conditions: "quand tu traverses la rivière ou entres dans la jungle adverse", limits: "la balise n'empêche pas tout, mais elle te prévient" },
       advice: "Pose ta balise AVANT d'entrer dans une zone sombre, et achète une balise de contrôle à chaque retour.",
     };
   if (outnumbered)
     return {
       kind: "MISTAKE", category: "ENGAGEMENT", title: `Combat en infériorité à ${at} (${f.alliesNear.length + 1} contre ${f.enemiesInvolved})`, factors: factorsExcept("outnumbered"),
       observations: obs, interpretation: withFactors("Ton équipe s'est battue en nombre inférieur : sauf grosse avance, ce combat était difficile à gagner.", "outnumbered"),
-      alternative: { label: "Attendre le regroupement avant d'engager", conditions: "quand un ou plusieurs alliés sont encore en chemin", limits: "positions estimées" },
+      alternative: { move: "wait", label: "Attendre le regroupement avant d'engager", conditions: "quand un ou plusieurs alliés sont encore en chemin", limits: "positions estimées" },
       advice: "Avant d'engager, compte : vous devez être au moins autant que l'ennemi, ou avoir un gros avantage.",
     };
   if (richDeath)
     return {
       kind: "MISTAKE", category: "RESOURCES", title: `Mort avec ${n(f.unspentGold!)} or non dépensé à ${at}`, factors: factorsExcept("gold"),
       observations: obs, interpretation: withFactors("Tu te battais sans avoir converti ton or en objets : tu étais plus faible que ce que ta partie permettait.", "gold"),
-      alternative: { label: "Rentrer acheter avant de te battre", conditions: "dès que tu as de quoi acheter un composant important (environ 1 300 or ou plus)", limits: "rentrer coûte aussi du temps et des sbires" },
+      alternative: { move: "recall", label: "Rentrer acheter avant de te battre", conditions: "dès que tu as de quoi acheter un composant important (environ 1 300 or ou plus)", limits: "rentrer coûte aussi du temps et des sbires" },
       advice: "Avec plus de 1 300 or en poche, cherche le bon moment pour rentrer (vague poussée, ennemi absent) avant le prochain combat.",
     };
   return {

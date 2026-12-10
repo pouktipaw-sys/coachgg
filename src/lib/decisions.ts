@@ -1,7 +1,8 @@
 // Score de décision et « rejoue ta mort autrement » : chaque mort est notée sur 10 d'après les faits mesurés
 // (timeline Riot), et rejouée sur la minimap avec l'alternative : reculer au moment de la décision.
 // Fonctions pures, testées.
-import { type CompactTimeline, type DeathFacts, type Pos, deathFacts, myDeaths, positionAt } from "@/lib/riot/timelineFacts";
+import { type CompactTimeline, type DeathFacts, type Pos, FOUNTAIN, deathFacts, dist, isDeadAt, myDeaths, positionAt } from "@/lib/riot/timelineFacts";
+import type { MoveKey } from "@/lib/coaching/moves";
 
 export type DecisionFactor = { label: string; points: number };
 export type DecisionScore = { score: number; verdict: "bonne" | "discutable" | "erreur"; factors: DecisionFactor[] };
@@ -36,6 +37,8 @@ export type DeathReplay = {
   tracks: ReplayTrack[];
   /** Ton trajet alternatif : de ta position à l'instant de la décision vers le point sûr, à la même vitesse de jeu. */
   alternative: Pos[];
+  /** Plusieurs façons de rejouer la scène, la plus sûre d'abord (chacune avec son trajet et son explication). */
+  options: DeathOption[];
   score: DecisionScore;
   killer: string | null;
 };
@@ -72,7 +75,8 @@ export function deathReplay(ct: CompactTimeline, puuid: string, death: CompactTi
     const moved = Math.min(len, ((t - times[k0]!) / 1000) * 350);
     return { x: start.x + (dx / len) * moved, y: start.y + (dy / len) * moved };
   });
-  return { t: death.t, decisionT: f.decision.t, deathPos: death.pos, safePoint: f.safePoint, times, tracks, alternative, score: decisionScore(f), killer: f.killer };
+  const options = deathOptions(ct, me.pid, f, times, mine.points, tracks.filter((t) => t.side === "enemy"));
+  return { t: death.t, decisionT: f.decision.t, deathPos: death.pos, safePoint: f.safePoint, times, tracks, alternative, options, score: decisionScore(f), killer: f.killer };
 }
 
 /** Toutes les morts d'un joueur dans une partie, avec leur score de décision et leur rejeu. */
@@ -80,4 +84,165 @@ export function matchDecisions(ct: CompactTimeline, puuid: string) {
   const replays = myDeaths(ct, puuid).map((d) => deathReplay(ct, puuid, d)).filter((r): r is DeathReplay => !!r);
   const avg = replays.length ? Math.round((replays.reduce((s, r) => s + r.score.score, 0) / replays.length) * 10) / 10 : null;
   return { average: avg, deaths: replays };
+}
+
+// ───────────── Plusieurs options pour rejouer la mort ─────────────
+
+/** Tours de la Faille (positions standard, unités de jeu) : équipe → [nom, position], de l'extérieur vers la base. */
+const TOWERS: Record<number, { name: string; pos: Pos }[]> = {
+  100: [
+    { name: "ta tour extérieure du haut", pos: { x: 981, y: 10441 } }, { name: "ta tour intérieure du haut", pos: { x: 1512, y: 6699 } }, { name: "ta tour d'inhibiteur du haut", pos: { x: 1169, y: 4287 } },
+    { name: "ta tour extérieure du milieu", pos: { x: 5846, y: 6396 } }, { name: "ta tour intérieure du milieu", pos: { x: 5048, y: 4812 } }, { name: "ta tour d'inhibiteur du milieu", pos: { x: 3651, y: 3696 } },
+    { name: "ta tour extérieure du bas", pos: { x: 10504, y: 1029 } }, { name: "ta tour intérieure du bas", pos: { x: 6919, y: 1483 } }, { name: "ta tour d'inhibiteur du bas", pos: { x: 4281, y: 1253 } },
+  ],
+  200: [
+    { name: "ta tour extérieure du haut", pos: { x: 4318, y: 13875 } }, { name: "ta tour intérieure du haut", pos: { x: 7943, y: 13411 } }, { name: "ta tour d'inhibiteur du haut", pos: { x: 10481, y: 13650 } },
+    { name: "ta tour extérieure du milieu", pos: { x: 8955, y: 8510 } }, { name: "ta tour intérieure du milieu", pos: { x: 9767, y: 10113 } }, { name: "ta tour d'inhibiteur du milieu", pos: { x: 11134, y: 11207 } },
+    { name: "ta tour extérieure du bas", pos: { x: 13866, y: 4505 } }, { name: "ta tour intérieure du bas", pos: { x: 13327, y: 8226 } }, { name: "ta tour d'inhibiteur du bas", pos: { x: 13624, y: 10572 } },
+  ],
+};
+
+const SPEED = 345; // unités/s : vitesse de déplacement moyenne d'un champion
+const SAFE_GAP = 900; // au-delà, un ennemi ne peut plus t'atteindre sans saut ni Flash
+const RECALL_MS = 8000;
+
+export type DeathOption = {
+  move: MoveKey;
+  title: string;
+  /** Résultat mesuré contre les trajets réels des ennemis : « safe » = jamais à portée. */
+  outcome: "safe" | "risky";
+  /** Distance minimale avec un ennemi après la décision, en unités (trajets réels des ennemis). */
+  closest: number;
+  path: Pos[];
+  target: Pos;
+  /** Ce qu'il fallait faire, étape par étape, avec les horaires de la partie. */
+  steps: string[];
+  why: string;
+  risk: string;
+};
+
+const mm = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+const n = (x: number) => Math.round(x).toLocaleString("fr-FR");
+
+/** Trajet à vitesse normale vers une cible (fixe ou mobile), à partir de l'instant de décision ; pause éventuelle à l'arrivée. */
+function walk(times: number[], k0: number, start: Pos, target: (k: number) => Pos, stopAt = 0): Pos[] {
+  const out: Pos[] = [];
+  let p = start;
+  for (let k = 0; k < times.length; k++) {
+    if (k <= k0) { out.push(start); continue; }
+    const dt = (times[k]! - times[k - 1]!) / 1000;
+    const tg = target(k);
+    const d = Math.hypot(tg.x - p.x, tg.y - p.y);
+    const step = Math.min(Math.max(0, d - stopAt), dt * SPEED);
+    p = d > 0 ? { x: p.x + ((tg.x - p.x) / d) * step, y: p.y + ((tg.y - p.y) / d) * step } : p;
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Rejoue la mort de plusieurs façons (reculer sous une tour, se regrouper, rentrer acheter, baliser) et mesure
+ * chacune contre les trajets RÉELS des ennemis impliqués : une option est « sûre » si aucun ennemi ne passe à moins de
+ * 900 unités de toi. Limite assumée : les ennemis auraient pu te suivre autrement ; positions estimées entre deux minutes.
+ */
+export function deathOptions(ct: CompactTimeline, mePid: number, f: DeathFacts, times: number[], mine: Pos[], enemies: ReplayTrack[]): DeathOption[] {
+  const me = ct.participants.find((p) => p.pid === mePid)!;
+  const k0 = Math.max(0, times.findIndex((t) => t >= f.decision.t));
+  const start = mine[k0] ?? f.pos;
+  const fountain = FOUNTAIN[me.teamId] ?? FOUNTAIN[100]!;
+  const enemyNames = enemies.map((e) => e.label);
+  const who = enemyNames.length > 1 ? `${enemyNames.slice(0, -1).join(", ")} et ${enemyNames.at(-1)}` : enemyNames[0] ?? f.killer ?? "l'ennemi";
+  const first = f.decision.enemy ?? enemyNames[0] ?? f.killer ?? "le premier ennemi";
+  const seen = `${mm(f.decision.t)} : ${first} arrive${f.decision.distance ? ` à ${n(f.decision.distance)} unités de toi` : " près de toi"}${f.enemiesInvolved > 1 ? ` (${f.enemiesInvolved} ennemis viennent au total)` : ""}.`;
+  const closest = (path: Pos[]) => {
+    let best = Infinity;
+    for (let k = k0 + 1; k < times.length; k++) for (const e of enemies) best = Math.min(best, dist(path[k]!, e.points[k]!));
+    return Number.isFinite(best) ? Math.round(best) : 99_999;
+  };
+  const opts: (DeathOption & { prio: number })[] = [];
+
+  // 1. Reculer sous la tour alliée la plus proche qui est plus près de ta base que toi.
+  const homeD = dist(start, fountain);
+  const tower = TOWERS[me.teamId]?.filter((t) => dist(t.pos, fountain) < homeD).sort((a, b) => dist(a.pos, start) - dist(b.pos, start))[0];
+  const towerPos = tower?.pos ?? fountain;
+  const towerName = tower?.name ?? "ta base";
+  {
+    const path = walk(times, k0, start, () => towerPos, 350);
+    const c = closest(path);
+    const sec = Math.round(dist(start, towerPos) / SPEED);
+    opts.push({
+      move: "retreat", prio: 1, title: `Reculer sous ${towerName}`, outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: towerPos,
+      steps: [
+        seen,
+        `Clic droit tout de suite derrière toi, vers ${towerName} (${n(dist(start, towerPos))} unités, environ ${sec} s de marche).`,
+        `Ne te retourne pas pour un dernier coup : chaque seconde perdue rapproche ${first}.`,
+        c >= SAFE_GAP ? `Au moment où ${who} arrive${enemyNames.length > 1 ? "nt" : ""} sur ta position, tu es déjà à ${n(c)} unités : hors de portée.` : `Même en reculant, ${first} passe à ${n(c)} unités de toi : garde Flash ou ton sort de fuite pour la fin du trajet.`,
+      ],
+      why: `Sous ta tour, chaque coup de tour sur un ennemi fait +50 % de dégâts au tir suivant : ${who} doi${enemyNames.length > 1 ? "vent" : "t"} plonger et perdre beaucoup de vie pour te tuer. ${f.alliesNear.length ? "" : "Aucun allié ne pouvait venir t'aider là où tu es mort. "}`.trim(),
+      risk: "Tu perds la vague en cours et un peu d'expérience, mais une mort coûte bien plus (or donné, temps mort, pression).",
+    });
+  }
+
+  // 2. Se regrouper avec l'allié vivant le plus proche au moment de la décision.
+  const allies = ct.participants
+    .filter((p) => p.teamId === me.teamId && p.pid !== mePid && !isDeadAt(ct, p.pid, f.decision.t))
+    .map((p) => ({ p, at: positionAt(ct, p.pid, f.decision.t) }))
+    .filter((x): x is { p: (typeof x)["p"]; at: Pos } => !!x.at)
+    .sort((a, b) => dist(a.at, start) - dist(b.at, start));
+  const mate = allies[0];
+  if (mate && dist(mate.at, start) <= 8000) {
+    const track = times.map((t) => positionAt(ct, mate.p.pid, t) ?? mate.at);
+    const path = walk(times, k0, start, (k) => track[k]!, 300);
+    const c = closest(path);
+    const d0 = dist(mate.at, start);
+    opts.push({
+      move: "regroup", prio: f.objectiveLost || f.objectivesUp.length ? 0 : 2, title: `Te regrouper avec ${mate.p.champion}`, outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: track.at(-1)!,
+      steps: [
+        seen,
+        `${mate.p.champion} est à ${n(d0)} unités (environ ${Math.round(d0 / SPEED)} s) : marche vers ${mate.p.champion} plutôt que de rester seul${f.enemiesInvolved > 1 ? ` face à ${f.enemiesInvolved}` : ""}.`,
+        `Ping « en route » pour que ${mate.p.champion} t'attende ou vienne vers toi.`,
+        `Une fois à deux, ${f.enemiesInvolved > 2 ? "reculez ensemble : vous restez en infériorité" : "vous pouvez accepter le combat ou reculer ensemble"}.`,
+      ],
+      why: `À deux, ${first} ne peut plus te tuer seul${f.enemiesInvolved > 1 ? ` ; et ${f.enemiesInvolved} contre 2 coûte beaucoup moins cher que ${f.enemiesInvolved} contre 1` : ""}.${f.objectivesUp.length ? ` ${f.objectivesUp[0]!.label[0]!.toUpperCase()}${f.objectivesUp[0]!.label.slice(1)} ${f.objectivesUp[0]!.inSec <= 0 ? "était disponible" : `apparaissait dans ${f.objectivesUp[0]!.inSec} s`} : ton équipe avait besoin de toi vivant.` : ""}`,
+      risk: `Si ${mate.p.champion} est loin ou occupé, tu traverses une zone sans vision : regarde la minimap avant de partir.`,
+    });
+  }
+
+  // 3. Rentrer acheter : avec beaucoup d'or en poche, s'éloigner puis lancer le retour (8 s immobile).
+  if (f.unspentGold != null && f.unspentGold >= 1100) {
+    const away = { x: start.x + (fountain.x - start.x) * 0.25, y: start.y + (fountain.y - start.y) * 0.25 };
+    const back = walk(times, k0, start, () => away);
+    const c = closest(back);
+    opts.push({
+      move: "recall", prio: f.unspentGold >= 1500 ? 0 : 3, title: `Rentrer acheter (${n(f.unspentGold)} or en poche)`, outcome: c >= SAFE_GAP + 300 ? "safe" : "risky", closest: c, path: back, target: away,
+      steps: [
+        `Avant ${mm(f.decision.t)}, tu avais ${n(f.unspentGold)} or non dépensé.`,
+        `Recule de ${n(dist(start, away))} unités vers ta base, dans un coin sans ennemi visible, puis lance le retour (touche B, ${RECALL_MS / 1000} s).`,
+        `Achète ton prochain composant (${f.unspentGold >= 1300 ? "un gros composant" : "un composant"}) et reviens plus fort.`,
+      ],
+      why: `Te battre avec ${n(f.unspentGold)} or en poche, c'est jouer avec un objet de moins que ce que ta partie t'a donné.`,
+      risk: "Rentrer fait perdre une vague ou deux : fais-le après avoir poussé ta vague si possible.",
+    });
+  }
+
+  // 4. Baliser avant d'entrer dans la zone adverse.
+  if (f.enemyHalf && f.wardsLast3min === 0) {
+    const path = walk(times, k0, start, () => towerPos, 350);
+    const c = closest(path);
+    opts.push({
+      move: "ward", prio: 2, title: "Baliser avant d'avancer", outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: towerPos,
+      steps: [
+        `Tu es entré dans la moitié adverse sans poser de balise dans les 3 minutes avant ${mm(f.t)}.`,
+        `Pose ta balise devant toi, dans le buisson ou l'entrée de jungle par où ${first} est arrivé.`,
+        `Tu vois ${first} arriver quelques secondes plus tôt : recule vers ${towerName} dès qu'il apparaît.`,
+      ],
+      why: `Sans vision, ${who} te voi${enemyNames.length > 1 ? "ent" : "t"} avant que tu les voies : c'est toi qui subis le combat.`,
+      risk: "Une balise peut être détruite : achète aussi une balise de contrôle à chaque retour.",
+    });
+  }
+
+  return opts
+    .sort((a, b) => (a.outcome === b.outcome ? a.prio - b.prio || b.closest - a.closest : a.outcome === "safe" ? -1 : 1))
+    .slice(0, 3)
+    .map(({ prio: _p, ...o }) => o);
 }

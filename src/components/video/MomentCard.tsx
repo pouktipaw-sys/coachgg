@@ -1,4 +1,5 @@
 "use client";
+import { MoveExamples } from "@/components/MoveExamples";
 import { momentChips, momentConsequences } from "@/lib/analysis/chips";
 import { storyOf, type BeatKey } from "@/lib/analysis/momentStory";
 
@@ -226,9 +227,18 @@ export function MomentCard({
           <ul className="space-y-2">
             {m.alternatives.map((a, i) => (
               <li key={i} className="rounded-xl border border-win/25 bg-win/[0.06] p-2.5">
-                <p className="font-medium text-win">↗ {a.label}</p>
+                <p className="font-medium text-win">{m.alternatives.length > 1 ? `Option ${i + 1} · ` : "↗ "}{a.label}</p>
+                {a.steps && a.steps.length > 0 && (
+                  <ol className="mt-1.5 space-y-1 text-sm">
+                    {a.steps.map((st, j) => (
+                      <li key={j} className="flex gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-win/20 text-xs font-bold text-win">{j + 1}</span><span>{st}</span></li>
+                    ))}
+                  </ol>
+                )}
+                {a.why && <p className="mt-1.5 text-sm"><strong>Pourquoi ça marche :</strong> {a.why}</p>}
                 {a.conditions && <p className="mt-1 text-xs text-muted"><strong>Si :</strong> {a.conditions}</p>}
-                {a.limits && <p className="mt-0.5 text-xs text-muted"><strong>Limites :</strong> {a.limits}</p>}
+                {a.limits && <p className="mt-0.5 text-xs text-muted"><strong>Ce que ça coûte :</strong> {a.limits}</p>}
+                {a.move && <div className="mt-2"><MoveExamples move={a.move} /></div>}
               </li>
             ))}
           </ul>
