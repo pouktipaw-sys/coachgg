@@ -32,6 +32,10 @@ const MAX_ACTIVE_UPLOADS = 3;
 const MAX_UPLOADS_PER_DAY = 30;
 
 export async function createUpload(userId: string, raw: unknown, device: { id: string } | null = null) {
+  // Hébergement « serverless » (Vercel) : pas de disque partagé ni de worker vidéo. Message clair plutôt qu'un envoi
+  // qui échoue à mi-chemin. Les vidéos s'envoient sur le serveur (VPS, docker compose).
+  if (process.env.VERCEL)
+    throw new HttpError(503, "video_unavailable", "L'envoi de vidéos ne marche pas sur cette version de test du site. Il marche sur ton serveur (le vrai site).");
   const input = createUploadSchema.parse(raw);
   // Reprise idempotente côté appareil : même clé → même enregistrement.
   if (device && input.clientUploadId) {

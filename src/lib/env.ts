@@ -50,8 +50,9 @@ export const env = {
   get maxVideoDurationSec() {
     return int("MAX_VIDEO_DURATION_SEC", 3 * 3600);
   },
+  /** Taille d'un morceau d'envoi : 4 Mo par défaut, sous les limites courantes des hébergeurs et des proxys (Vercel : 4,5 Mo). */
   get chunkBytes() {
-    return int("UPLOAD_CHUNK_BYTES", 8 * 1024 ** 2);
+    return Math.min(int("UPLOAD_CHUNK_BYTES", 4 * 1024 ** 2), process.env.VERCEL ? 4 * 1024 ** 2 : Infinity);
   },
   get ffmpegThreads() {
     return int("FFMPEG_THREADS", 2);
