@@ -72,7 +72,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
     },
     {
       title: "Détente",
-      items: [{ href: "/app/fun", label: "Espace détente", icon: "bolt" }],
+      items: [{ href: "/app/fun", label: "Espace détente", icon: "bolt" }, { href: "/app/wrapped", label: "Wrapped", icon: "flame" }],
     },
     {
       title: "Compte",

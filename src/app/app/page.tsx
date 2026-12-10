@@ -107,8 +107,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ranks = Array.isArray(identity?.rank) ? (identity!.rank as RankEntry[]) : [];
   const mainRank = ranks.find((r) => r.queue === "RANKED_SOLO_5x5") ?? ranks[0];
 
+  // Wrapped : en décembre pour l'année en cours, en janvier pour l'année qui vient de finir.
+  const now = new Date();
+  const wrappedYear = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;
+  const showWrapped = wrappedYear != null && real.some((m) => new Date(m.date).getFullYear() === wrappedYear);
+
   return (
     <div className="space-y-6">
+      {showWrapped && (
+        <Link href={`/app/wrapped?year=${wrappedYear}`} className="card-glow group relative flex items-center justify-between gap-4 overflow-hidden p-5" data-testid="wrapped-banner">
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-accent/40 via-magenta/25 to-transparent" />
+          <div className="relative">
+            <p className="eyebrow">Nouveau</p>
+            <p className="mt-1 font-poster text-3xl uppercase leading-none md:text-4xl">Ton Wrapped {wrappedYear} est prêt</p>
+            <p className="mt-1 text-sm text-text/80">Ton année sur la Faille : champion, meilleure partie, pire mort, duo, profil de joueur.</p>
+          </div>
+          <span className="relative font-display text-2xl transition group-hover:translate-x-1">→</span>
+        </Link>
+      )}
       {/* ───────── Hero ───────── */}
       <section className="card-glow relative overflow-hidden p-0">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-magenta/20 blur-3xl" />
