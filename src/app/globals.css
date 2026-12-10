@@ -240,6 +240,3 @@ body {
   .reveal { opacity: 1; transform: none; filter: none; transition: none; }
 }
 /* Scènes illustrées de l'accueil (versions allégées sur téléphone) */
-.scene-coach { background-image: url(/hero/coach-scene.webp); }
-@media (max-width: 900px) { .scene-coach { background-image: url(/hero/coach-scene-m.webp); } }
-.card-back { background: url(/hero/card-back.webp) center / cover no-repeat; }

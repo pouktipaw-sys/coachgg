@@ -1,0 +1,84 @@
+/* Page d'accueil « scrollytelling » : plongée Yone → Riven, cartes qui se retournent, démo, fonctionnalités.
+   Règles de fluidité : pendant le défilement on ne change que transform et opacity ; aucun flou ni masque animé. */
+.lx { --bg: #080812; background: var(--bg); color: #fff; overflow-x: clip; }
+.lx .poster { font-family: var(--font-poster); text-transform: uppercase; line-height: .92; }
+.lx .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .32em; text-transform: uppercase; text-shadow: 0 1px 8px rgb(0 0 0 / .8); }
+.lx .stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.lx .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; }
+.lx-top { position: absolute; inset: 0 0 auto; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; }
+
+/* 1. Plongée */
+.lx-dive { height: 340vh; position: relative; }
+.lx-dive .bg, .lx-dive .cut { object-position: 58% 30%; transform-origin: 58% 38%; }
+.lx-word { position: absolute; left: 0; right: 0; top: 18%; display: flex; justify-content: center; font-size: min(44vw, 400px); color: rgba(235, 225, 255, .92); }
+.lx-word span { display: inline-block; will-change: transform, opacity; }
+.lx-shade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 4%, rgb(8 8 18 / .6) 40%, transparent 64%); }
+.lx-hero { position: absolute; inset: 0; will-change: opacity; }
+.lx-h1 { position: absolute; left: 20px; right: 20px; bottom: 8svh; z-index: 5; will-change: transform, opacity; }
+.lx-h1 h1 { font-size: min(15vw, 120px); margin-top: 10px; text-shadow: 0 2px 4px rgb(0 0 0 / .5), 0 6px 40px rgb(0 0 0 / .7); }
+.lx-h1 p { margin-top: 12px; font-size: 16px; max-width: 40ch; opacity: .92; }
+.lx-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.lx-riven { object-position: 62% 40%; }
+.lx-dark { position: absolute; inset: 0; background: #05040c; will-change: opacity; }
+.lx-rshade { position: absolute; inset: 0; opacity: 0; background: linear-gradient(0deg, var(--bg) 6%, rgb(8 8 18 / .8) 40%, transparent 70%); }
+.lx-s2 { position: absolute; left: 20px; right: 20px; bottom: 10svh; opacity: 0; will-change: opacity; }
+.lx-s2 h2 { font-size: min(14vw, 110px); margin-top: 10px; }
+.lx-s2 p { margin-top: 14px; max-width: 38ch; opacity: .88; }
+.lx-s2 .l { display: block; will-change: transform; }
+
+/* 2. Cartes */
+.lx-cards { height: 560vh; position: relative; }
+.lx-cards .stage { background: radial-gradient(80% 60% at 50% 48%, #2d1653, #140a27 65%, var(--bg)); }
+.lx-ctitle { position: absolute; top: 8svh; left: 0; right: 0; text-align: center; will-change: opacity; }
+.lx-ctitle h2 { font-size: min(12vw, 96px); margin-top: 8px; }
+.lx-deck { position: absolute; left: 50%; top: 46%; width: min(62vw, 34svh); aspect-ratio: 2/3; transform: translate(-50%, -50%); perspective: 1400px; }
+.lx-card { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.lx-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 16px; }
+.lx-back { background: url(/landing/back.webp) center / cover; box-shadow: 0 30px 60px -20px rgb(0 0 0 / .8); }
+.lx-front { transform: rotateY(180deg); }
+.lx-frame { position: absolute; inset: 0; overflow: hidden; border-radius: 16px; border: 2px solid rgb(196 139 255 / .85); box-shadow: 0 30px 90px -25px rgb(170 80 255 / .8); background: #140a26; }
+.lx-frame img, .lx-pop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.lx-frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #140a26 6%, transparent 45%); }
+.lx-pop { transform-origin: 50% 62%; will-change: transform; }
+.lx-num { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font: 700 11px/1 var(--font-sans); letter-spacing: .3em; padding: 6px 10px; border-radius: 999px; background: rgb(0 0 0 / .55); border: 1px solid rgb(255 255 255 / .3); }
+.lx-label { position: absolute; left: 0; right: 0; bottom: 7svh; text-align: center; opacity: 0; will-change: transform, opacity; padding: 0 20px; }
+.lx-label h3 { font-size: min(13vw, 84px); }
+.lx-label p { margin: 10px auto 0; max-width: 36ch; opacity: .85; font-size: 15px; }
+.lx-tag { display: block; font-size: 10px; letter-spacing: .3em; font-weight: 700; opacity: .7; margin-bottom: 8px; }
+
+/* 3. Démo */
+.lx-demo { padding: 14svh 20px 10svh; background: radial-gradient(70% 50% at 50% 45%, #241243, var(--bg) 70%); }
+.lx-dhead { text-align: center; }
+.lx-dhead h2 { font-size: min(13vw, 100px); margin-top: 10px; }
+.lx-dstage { perspective: 1200px; margin: 7svh auto 0; max-width: 1100px; }
+.lx-screen { border-radius: 14px; overflow: hidden; border: 2px solid rgb(196 139 255 / .7); box-shadow: 0 40px 120px -30px rgb(150 60 255 / .75); background: #0c0818; transform-origin: 50% 0; will-change: transform; }
+.lx-screen video { display: block; width: 100%; aspect-ratio: 16/9; }
+.lx-chips { display: flex; gap: 8px; margin: 28px auto 0; max-width: 1100px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.lx-chips button { flex: none; font: 600 13px var(--font-sans); color: #fff; background: rgb(255 255 255 / .06); border: 1px solid rgb(255 255 255 / .18); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.lx-chips button[aria-pressed="true"] { background: #c04bff; border-color: #c04bff; }
+@media (max-width: 700px) {
+  .lx-dstage { max-width: 320px; }
+  .lx-screen { border-radius: 26px; }
+  .lx-screen video { aspect-ratio: 390/844; }
+  .lx-chips { max-width: 360px; }
+}
+
+/* 4. Fonctionnalités */
+.lx-more { max-width: 1100px; margin: 0 auto; padding: 12svh 20px; }
+.lx-more .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 34px 40px; margin-top: 26px; }
+.lx-more h3 { font-size: 26px; }
+.lx-more .grp + .grp { margin-top: 12svh; }
+.lx-more .grp > h2 { font-size: clamp(44px, 8vw, 90px); margin-top: 6px; }
+.lx-more p { margin-top: 8px; opacity: .85; line-height: 1.5; }
+@media (max-width: 700px) {
+  .lx-more .grid { grid-template-columns: 1fr 1fr; gap: 22px 16px; }
+  .lx-more h3 { font-size: 21px; }
+  .lx-more .grid p { font-size: 13px; }
+}
+
+/* 5. Fin */
+.lx-end { min-height: 100svh; display: grid; place-items: center; text-align: center; padding: 20px; }
+.lx-end h2 { font-size: min(14vw, 110px); }
+.lx-end .lx-ctas { justify-content: center; margin-top: 32px; }
+.lx-safe { margin: 22px auto 0; opacity: .8; max-width: 44ch; }
+
