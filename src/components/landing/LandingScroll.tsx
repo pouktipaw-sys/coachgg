@@ -1,6 +1,6 @@
 "use client";
 // Page d'accueil « scrollytelling » (proposition validée) :
-// 1. plongée dans le splash de Yone → fondu au noir → Riven « Chaque mort, rejouée. » ;
+// 1. plongée dans le splash de Yone → fondu → « Chaque mort, rejouée. » avec une vraie capture ;
 // 2. trois cartes qui se retournent (le champion sort du cadre) ;
 // 3. la démo vidéo de l'appli, chapitres cliquables ;
 // 4. les autres fonctionnalités ; 5. l'appel final.
@@ -63,7 +63,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
     const q = <T extends Element>(s: string) => el.querySelector(s) as T;
     const qa = <T extends Element>(s: string) => [...el.querySelectorAll(s)] as T[];
     const dive = q<HTMLElement>(".lx-dive"), cardsSec = q<HTMLElement>(".lx-cards");
-    const hero = q<HTMLElement>(".lx-hero"), dark = q<HTMLElement>(".lx-dark"), riven = q<HTMLElement>(".lx-riven"), rshade = q<HTMLElement>(".lx-rshade");
+    const hero = q<HTMLElement>(".lx-hero"), proof = q<HTMLElement>(".lx-proof");
     const bg = q<HTMLElement>(".lx-dive .bg"), cut = q<HTMLElement>(".lx-dive .cut");
     const word = qa<HTMLElement>(".lx-word span"), h1 = q<HTMLElement>(".lx-h1"), s2 = q<HTMLElement>(".lx-s2"), s2l = qa<HTMLElement>(".lx-s2 .l");
     const ct = q<HTMLElement>(".lx-ctitle"), screen = q<HTMLElement>(".lx-screen"), dock = q<HTMLElement>(".lx-dock"), endSec = q<HTMLElement>(".lx-end");
@@ -84,7 +84,6 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
       bg.style.transform = `scale(${1 + z * 0.3})`;
       cut.style.transform = `scale(${1 + z * 0.9}) translateY(${z * 5}%)`;
       hero.style.opacity = String(1 - seg(p, 0.36, 0.5));
-      dark.style.opacity = String(1 - seg(p, 0.5, 0.66));
       word.forEach((w, i) => {
         const k = i - 2;
         w.style.transform = `translate(${k * z * 70}vw, ${-z * 10}vh) rotate(${k * z * 14}deg) scale(${1 + z * 0.6})`;
@@ -93,8 +92,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
       h1.style.opacity = String(1 - seg(p, 0.02, 0.16));
       h1.style.transform = `translateY(${seg(p, 0, 0.16) * 40}px)`;
       h1.style.pointerEvents = p > 0.1 ? "none" : "";
-      rshade.style.opacity = String(seg(p, 0.66, 0.8));
-      riven.style.transform = `scale(${1.08 - out(seg(p, 0.46, 0.95)) * 0.08})`;
+      proof.style.transform = `translateY(${(1 - out(seg(p, 0.7, 0.92))) * 60}px) scale(${0.9 + out(seg(p, 0.7, 0.92)) * 0.1})`;
       s2.style.opacity = String(seg(p, 0.74, 0.86));
       s2l.forEach((l, i) => (l.style.transform = `translateX(${(1 - out(seg(p, 0.74 + i * 0.05, 0.9 + i * 0.05))) * -60}vw)`));
       // — cartes
@@ -149,12 +147,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
     <div ref={root} className="lx">
       <section className="lx-dive">
         <div className="stage">
-          <picture>
-            <source media="(max-width: 700px)" srcSet="/landing/riven-m.webp" />
-            <img className="layer lx-riven" src="/landing/riven.webp" alt="" />
-          </picture>
-          <div className="lx-dark" />
-          <div className="lx-rshade" />
+          <div className="lx-glow" />
           <div className="lx-hero">
             <picture>
               <source media="(max-width: 700px)" srcSet="/landing/yone-m.webp" />

@@ -27,13 +27,12 @@
   .lx-h1 { left: 6vw; bottom: 12svh; }
   .lx-ctas { flex-direction: row; align-items: center; gap: 18px; }
 }
-.lx-riven { object-position: 62% 40%; }
-.lx-dark { position: absolute; inset: 0; background: #05040c; will-change: opacity; }
-.lx-rshade { position: absolute; inset: 0; opacity: 0; background: linear-gradient(0deg, var(--bg) 6%, rgb(8 8 18 / .8) 40%, transparent 70%); }
+.lx-glow { position: absolute; inset: 0; background: radial-gradient(60% 45% at 50% 38%, #3a1a6b, #160b2b 60%, var(--bg)); }
+@media (min-width: 701px) { .lx-glow { background: radial-gradient(45% 60% at 72% 50%, #3a1a6b, #160b2b 60%, var(--bg)); } }
 .lx-s2 { position: absolute; left: 20px; right: 20px; bottom: 9svh; opacity: 0; will-change: opacity; display: flex; flex-direction: column; gap: 22px; }
 .lx-s2 h2 { font-size: clamp(44px, 12vw, 100px); margin-top: 10px; }
 .lx-s2 p:not(.eyebrow) { margin-top: 12px; font-size: 18px; opacity: .9; }
-.lx-proof { width: min(58vw, 34svh); border-radius: 16px; border: 2px solid rgb(196 139 255 / .7); box-shadow: 0 30px 80px -20px rgb(150 60 255 / .7); align-self: center; }
+.lx-proof { width: min(74vw, 44svh); will-change: transform; border-radius: 16px; border: 2px solid rgb(196 139 255 / .7); box-shadow: 0 30px 80px -20px rgb(150 60 255 / .7); align-self: center; }
 @media (min-width: 701px) {
   .lx-s2 { left: 6vw; right: 6vw; bottom: auto; top: 50%; translate: 0 -50%; flex-direction: row-reverse; align-items: center; justify-content: space-between; }
   .lx-proof { width: min(30vw, 40svh); }
