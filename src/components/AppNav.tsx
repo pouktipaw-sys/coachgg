@@ -1,5 +1,5 @@
 "use client";
-// Navigation : barre latérale par catégories (ordinateur) ; barre du bas + tiroir « Plus » (mobile).
+// Navigation : 8 rubriques qui se déplient (ordinateur et tiroir mobile) ; barre du bas + tiroir « Plus » (mobile).
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -7,7 +7,8 @@ import { Icon, type IconName } from "./icons";
 import { Logo } from "./Logo";
 
 type Item = { href: string; label: string; icon: IconName; badge?: number };
-type Group = { title: string; items: Item[] };
+// Une entrée = un lien direct, ou une rubrique qui se déplie (une seule ouverte à la fois).
+type Entry = { key: string; label: string; icon: IconName; href?: string; items?: Item[] };
 
 export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: { user: { displayName: string }; unread: number; invites: number; friendRequests?: number; isAdmin: boolean }) {
   const path = usePathname();
@@ -15,76 +16,55 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
 
-  const groups: Group[] = [
-    {
-      title: "Analyser",
-      items: [
-        { href: "/app", label: "Tableau de bord", icon: "home" },
-        { href: "/app/videos", label: "Vidéos & coaching", icon: "studio" },
-        { href: "/app/clips", label: "Clips", icon: "clip" },
-        { href: "/app/capture", label: "Capture PC", icon: "capture" },
-      ],
-    },
-    {
-      title: "Performance",
-      items: [
-        { href: "/app/matches", label: "Matchs & stats", icon: "stats" },
-        { href: "/app/progress", label: "Progression", icon: "progress" },
-        { href: "/app/insights", label: "Stats avancées", icon: "stats" },
-        { href: "/app/skills", label: "Rang suivant", icon: "rank" },
-        { href: "/app/goals", label: "Objectifs", icon: "goal" },
-        { href: "/app/training", label: "Entraînement", icon: "target" },
-        { href: "/app/coach", label: "Coach", icon: "coach" },
-      ],
-    },
-    {
-      title: "Explorer",
-      items: [
-        { href: "/app/players", label: "Recherche joueur", icon: "friends" },
-        { href: "/app/live", label: "Partie en cours", icon: "target" },
-        { href: "/app/champions", label: "Champions", icon: "rank" },
-        { href: "/app/knowledge", label: "Connaissance", icon: "book" },
-        { href: "/app/quiz", label: "Quiz", icon: "help" },
-        { href: "/app/leaderboard", label: "Classement", icon: "trophy" },
-        { href: "/app/tierlist", label: "Tier list", icon: "flame" },
-        { href: "/app/draft", label: "Aide à la sélection", icon: "bolt" },
-      ],
-    },
-    {
-      title: "Compétitif",
-      items: [
-        { href: "/app/scouting", label: "Scouting", icon: "target" },
-        { href: "/app/notebook", label: "Carnet de matchups", icon: "book" },
-        { href: "/app/benchmark", label: "Comparaison haut niveau", icon: "progress" },
-        { href: "/app/scrims", label: "Scrims & draft", icon: "trophy" },
-        { href: "/app/overlay", label: "Overlay stream", icon: "play" },
-      ],
-    },
-    {
-      title: "Social",
-      items: [
-        { href: "/app/community", label: "Communauté", icon: "community" },
-        { href: "/app/friends", label: "Amis", icon: "friends", badge: friendRequests },
-        { href: "/app/teams", label: "Groupes", icon: "teams" },
-        { href: "/app/invitations", label: "Invitations", icon: "mail", badge: invites },
-        { href: "/app/duo", label: "Coach de duo", icon: "friends" },
-      ],
-    },
-    {
-      title: "Détente",
-      items: [{ href: "/app/fun", label: "Espace détente", icon: "bolt" }, { href: "/app/wrapped", label: "Wrapped", icon: "flame" }],
-    },
-    {
-      title: "Compte",
-      items: [
-        { href: "/app/notifications", label: "Notifications", icon: "bell", badge: unread },
-        { href: "/app/settings", label: "Paramètres", icon: "settings" },
-        { href: "/app/support", label: "Aide", icon: "help" },
-        ...(isAdmin ? [{ href: "/app/admin", label: "Administration", icon: "admin" as const }] : []),
-      ],
-    },
+  const entries: Entry[] = [
+    { key: "home", label: "Accueil", icon: "home", href: "/app" },
+    { key: "games", label: "Mes games", icon: "play", items: [
+      { href: "/app/matches", label: "Historique", icon: "stats" },
+      { href: "/app/videos", label: "Vidéos & coaching", icon: "studio" },
+      { href: "/app/clips", label: "Clips", icon: "clip" },
+      { href: "/app/capture", label: "Capture PC", icon: "capture" },
+    ] },
+    { key: "up", label: "Progresser", icon: "progress", items: [
+      { href: "/app/progress", label: "Ma progression", icon: "progress" },
+      { href: "/app/skills", label: "Rang suivant", icon: "rank" },
+      { href: "/app/training", label: "Entraînement", icon: "target" },
+      { href: "/app/goals", label: "Objectifs", icon: "goal" },
+      { href: "/app/insights", label: "Stats avancées", icon: "stats" },
+    ] },
+    { key: "coach", label: "Coach IA", icon: "coach", href: "/app/coach" },
+    { key: "social", label: "Social", icon: "friends", items: [
+      { href: "/app/friends", label: "Amis", icon: "friends", badge: friendRequests },
+      { href: "/app/community", label: "Communauté", icon: "community" },
+      { href: "/app/leaderboard", label: "Classement", icon: "trophy" },
+      { href: "/app/duo", label: "Coach de duo", icon: "friends" },
+      { href: "/app/teams", label: "Groupes", icon: "teams" },
+      { href: "/app/invitations", label: "Invitations", icon: "mail", badge: invites },
+    ] },
+    { key: "fun", label: "Jeux", icon: "flame", items: [
+      { href: "/app/fun", label: "Mini-jeux", icon: "bolt" },
+      { href: "/app/quiz", label: "Quiz", icon: "help" },
+      { href: "/app/wrapped", label: "Wrapped", icon: "flame" },
+    ] },
+    { key: "explore", label: "Infos jeu", icon: "eye", items: [
+      { href: "/app/live", label: "Partie en cours", icon: "target" },
+      { href: "/app/players", label: "Recherche joueur", icon: "friends" },
+      { href: "/app/champions", label: "Champions", icon: "rank" },
+      { href: "/app/tierlist", label: "Tier list", icon: "flame" },
+      { href: "/app/draft", label: "Aide à la sélection", icon: "bolt" },
+      { href: "/app/knowledge", label: "Connaissance", icon: "book" },
+    ] },
+    { key: "pro", label: "Compétitif", icon: "trophy", items: [
+      { href: "/app/scouting", label: "Scouting", icon: "target" },
+      { href: "/app/notebook", label: "Carnet de matchups", icon: "book" },
+      { href: "/app/benchmark", label: "Comparaison haut niveau", icon: "progress" },
+      { href: "/app/scrims", label: "Scrims & draft", icon: "trophy" },
+      { href: "/app/overlay", label: "Overlay stream", icon: "play" },
+    ] },
   ];
   const active = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+  const current = entries.find((e) => e.items?.some((i) => active(i.href)))?.key ?? null;
+  const [section, setSection] = useState<string | null>(current);
+  useEffect(() => setSection(current), [current]);
   const alerts = unread + invites + friendRequests;
 
   async function logout() {
@@ -93,48 +73,80 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
     router.refresh();
   }
 
+  const row = (on: boolean) =>
+    `group relative flex w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-[15px] font-medium transition-colors ${on ? "text-white" : "text-text/75 hover:bg-white/[0.04] hover:text-white"}`;
+  const tile = (on: boolean) =>
+    `grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-all ${on ? "bg-gradient-to-br from-accent to-magenta text-white shadow-[0_6px_18px_-4px_rgb(211_74_255/0.8)]" : "bg-white/[0.05] text-muted group-hover:text-accent-2"}`;
+
   const nav = (
-    <nav className="flex flex-col gap-5 px-3" aria-label="Navigation principale">
-      {groups.map((g) => (
-        <div key={g.title}>
-          <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted/60">{g.title}</p>
-          <div className="flex flex-col gap-0.5">
-            {g.items.map((it) => {
-              const on = active(it.href);
-              return (
-                <Link
-                  key={it.href}
-                  href={it.href}
-                  aria-current={on ? "page" : undefined}
-                  className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all ${
-                    on ? "bg-gradient-to-r from-accent/25 to-magenta/5 text-white" : "text-muted hover:bg-white/[0.04] hover:text-text"
-                  }`}
-                >
-                  {on && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gradient-to-b from-accent to-magenta shadow-[0_0_12px_rgb(211_74_255/0.9)]" />}
-                  <Icon name={it.icon} className={on ? "text-accent-2" : "text-muted/80 group-hover:text-accent-2"} />
-                  <span className="flex-1">{it.label}</span>
-                  {!!it.badge && <span className="rounded-full bg-magenta px-1.5 text-[11px] font-bold text-white shadow-[0_0_10px_rgb(211_74_255/0.7)]">{it.badge}</span>}
-                </Link>
-              );
-            })}
+    <nav className="flex flex-col gap-1 px-3" aria-label="Navigation principale">
+      {entries.map((e) => {
+        if (e.href) {
+          const on = active(e.href);
+          return (
+            <Link key={e.key} href={e.href} aria-current={on ? "page" : undefined} className={row(on)}>
+              <span className={tile(on)}><Icon name={e.icon} size={18} /></span>
+              {e.label}
+            </Link>
+          );
+        }
+        const isOpen = section === e.key;
+        const has = e.key === current;
+        const badge = e.items!.reduce((n, i) => n + (i.badge ?? 0), 0);
+        return (
+          <div key={e.key}>
+            <button type="button" onClick={() => setSection(isOpen ? null : e.key)} aria-expanded={isOpen} className={row(has)}>
+              <span className={tile(has)}><Icon name={e.icon} size={18} /></span>
+              <span className="flex-1 text-left">{e.label}</span>
+              {!!badge && !isOpen && <span className="h-2 w-2 rounded-full bg-magenta shadow-[0_0_8px_rgb(211_74_255)]" />}
+              <Icon name="chevron" size={16} className={`text-muted transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
+            </button>
+            <div className={`grid transition-[grid-template-rows] duration-200 ${isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+              <div className="overflow-hidden">
+                <div className="ml-[26px] mt-1 mb-2 flex flex-col border-l border-line/70 pl-3">
+                  {e.items!.map((it) => {
+                    const on = active(it.href);
+                    return (
+                      <Link
+                        key={it.href}
+                        href={it.href}
+                        tabIndex={isOpen ? undefined : -1}
+                        aria-current={on ? "page" : undefined}
+                        className={`relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors ${on ? "bg-accent/15 font-medium text-white" : "text-muted hover:text-text"}`}
+                      >
+                        {on && <span aria-hidden className="absolute -left-[13px] inset-y-1.5 w-[2px] rounded-full bg-gradient-to-b from-accent to-magenta" />}
+                        <span className="flex-1">{it.label}</span>
+                        {!!it.badge && <span className="rounded-full bg-magenta px-1.5 text-[11px] font-bold text-white">{it.badge}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </nav>
   );
 
+  const iconBtn = "relative grid h-9 w-9 place-items-center rounded-xl text-muted transition-colors hover:bg-white/[0.06] hover:text-white";
   const userBox = (
-    <div className="border-t border-line/70 px-4 py-4">
+    <div className="border-t border-line/70 px-4 py-3">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-accent to-magenta font-display text-sm font-bold text-white">
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-magenta font-display text-sm font-bold text-white">
           {user.displayName.slice(0, 1).toUpperCase()}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{user.displayName}</p>
-          <button onClick={logout} className="flex items-center gap-1 text-xs text-muted hover:text-text">
-            <Icon name="logout" size={13} /> Se déconnecter
-          </button>
-        </div>
+        <p className="min-w-0 flex-1 truncate text-sm font-medium">{user.displayName}</p>
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <Link href="/app/notifications" className={iconBtn} aria-label={`Notifications${unread ? ` (${unread} non lues)` : ""}`} title="Notifications">
+          <Icon name="bell" size={18} />
+          {!!unread && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-magenta" />}
+        </Link>
+        <Link href="/app/settings" className={iconBtn} aria-label="Paramètres" title="Paramètres"><Icon name="settings" size={18} /></Link>
+        <Link href="/app/support" className={iconBtn} aria-label="Aide" title="Aide"><Icon name="help" size={18} /></Link>
+        {isAdmin && <Link href="/app/admin" className={iconBtn} aria-label="Administration" title="Administration"><Icon name="admin" size={18} /></Link>}
+        <button onClick={logout} className={iconBtn} aria-label="Se déconnecter" title="Se déconnecter"><Icon name="logout" size={18} /></button>
       </div>
     </div>
   );
@@ -167,7 +179,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
             <Icon name="bolt" size={16} /> Analyser ma partie
           </Link>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-4">{nav}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:thin]">{nav}</div>
         {userBox}
       </aside>
 
