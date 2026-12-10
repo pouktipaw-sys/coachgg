@@ -54,11 +54,17 @@ Règles d'appariement : une détection « écran grisé » est correcte si elle 
 Protocole recommandé avant de sortir du statut expérimental : au moins 20 parties complètes, de rôles et résolutions variés, étiquetées par la timeline Riot si possible ; publier version des règles, nombre de vidéos, précision, rappel. Recueillir le consentement des joueurs dont les vidéos composent le jeu de test.
 
 ## Limites connues
-- Précision sur de **vraies parties : non mesurée**. Tests réalisés sur une vidéo de synthèse contrôlée. La revue humaine sert de mesure de terrain.
+- **Où on en est (décembre 2026)** :
+  - Banc de synthèse : morts 43/43, minimap trouvée 20/20, champions suivis 99 % (voir « Banc d'essai » et « Suivi des champions »).
+  - Vraies vidéos : un clip de stream (calage de la détection des morts : saturation médiane, hystérésis, clips coupés) et un
+    extrait Ahri 1280×720 (suivi minimap : tourelles et inhibiteurs écartés, « toi » suivi sur 96 % des images contre 46 %,
+    barre de vie lue sur 100 % des images).
+  - **Pas encore mesuré** : précision et rappel sur des parties **complètes** comparées à la timeline Riot. C'est la prochaine
+    étape (protocole ci-dessus, 20 parties) ; tant qu'elle n'est pas faite, les chiffres du banc ne valent pas pour toutes les parties.
 - L'écran grisé peut avoir d'autres causes (effets, menus). Une zone de la carte très terne traversée d'un coup (couleurs à 38 % de la normale sur le banc d'essai) reste proche du seuil du gris partiel (35 %) : à mesurer sur de vraies parties. Combat / caméra : seuils calés sur le banc synthétique, à confirmer sur de vraies parties (rapport `real_report.py` : planches `combat_k` et `camera_k`) ; un combat entre champions dont les barres de vie sont masquées (interface réduite, mod) n'est repéré que par le mouvement, avec un ennemi visible. Les marqueurs rouges peuvent être des signaux ou des structures.
-- Résolution d'analyse de 320 px : position minimap approximative (± 1/10 de la minimap).
-- La zone minimap doit être définie à la main (pas de détection automatique).
-- Non couvert : placement, compétences, ressources, objectifs, positions des champions.
+- Résolution d'analyse de 320 px pour la détection des morts ; le suivi des champions lit la minimap en pleine résolution (erreur ~0,9 % de la minimap sur le banc).
+- La zone minimap est détectée automatiquement (20/20 sur le banc) ; elle peut être corrigée à la main si l'interface est inhabituelle.
+- Non couvert par l'image seule : état des sorts et de Flash, vague de sbires (lus par l'analyse IA quand une clé Anthropic est configurée).
 
 ## Lancer
 ```bash
