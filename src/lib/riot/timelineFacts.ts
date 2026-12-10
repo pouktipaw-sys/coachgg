@@ -8,13 +8,13 @@ export type Pos = { x: number; y: number };
 export const FOUNTAIN: Record<number, Pos> = { 100: { x: 400, y: 400 }, 200: { x: 14400, y: 14400 } };
 
 /** v2 : sbires tués par minute (cs), achats d'objets (buys) et rôle de chaque joueur. */
-export const COMPACT_VERSION = 2;
+export const COMPACT_VERSION = 3; // 3 : position des bâtiments détruits
 export type CompactTimeline = {
-  v: 1 | 2;
+  v: 1 | 2 | 3;
   participants: { pid: number; puuid: string; teamId: number; champion: string; role?: string | null }[];
   frames: { t: number; pos: Record<string, Pos>; gold: Record<string, number>; level?: Record<string, number>; cur?: Record<string, number>; cs?: Record<string, number>; xp?: Record<string, number> }[];
   kills: { t: number; pos: Pos; killer: number; victim: number; assists: number[] }[];
-  objectives: { t: number; kind: "DRAGON" | "BARON" | "HERALD" | "GRUBS" | "ATAKHAN" | "TOWER" | "INHIBITOR" | "OTHER"; team: number }[];
+  objectives: { t: number; kind: "DRAGON" | "BARON" | "HERALD" | "GRUBS" | "ATAKHAN" | "TOWER" | "INHIBITOR" | "OTHER"; team: number; pos?: Pos }[];
   wards: { t: number; pid: number }[];
   buys?: { t: number; pid: number }[];
 };
@@ -49,7 +49,7 @@ export function compactTimeline(t: RawTimeline, players: { puuid: string; teamId
     return { pid: i + 1, puuid, teamId: p?.teamId ?? (i < 5 ? 100 : 200), champion: p?.champion ?? `Joueur ${i + 1}`, role: p?.role ?? null };
   });
   const teamOf = (pid: number) => participants.find((p) => p.pid === pid)?.teamId ?? 0;
-  const out: CompactTimeline = { v: 2, participants, frames: [], kills: [], objectives: [], wards: [], buys: [] };
+  const out: CompactTimeline = { v: 3, participants, frames: [], kills: [], objectives: [], wards: [], buys: [] };
   for (const f of t.info.frames) {
     const pos: Record<string, Pos> = {};
     const gold: Record<string, number> = {};
@@ -73,7 +73,7 @@ export function compactTimeline(t: RawTimeline, players: { puuid: string; teamId
         out.objectives.push({ t: e.timestamp, kind: MONSTERS[e.monsterType ?? ""] ?? "OTHER", team: e.killerTeamId ?? teamOf(e.killerId ?? 0) });
       else if (e.type === "BUILDING_KILL")
         // teamId = équipe PROPRIÉTAIRE du bâtiment détruit → l'objectif profite à l'autre équipe.
-        out.objectives.push({ t: e.timestamp, kind: e.buildingType === "INHIBITOR_BUILDING" ? "INHIBITOR" : "TOWER", team: e.teamId === 100 ? 200 : 100 });
+        out.objectives.push({ t: e.timestamp, kind: e.buildingType === "INHIBITOR_BUILDING" ? "INHIBITOR" : "TOWER", team: e.teamId === 100 ? 200 : 100, ...(e.position ? { pos: { x: e.position.x, y: e.position.y } } : {}) });
       else if (e.type === "WARD_PLACED" && e.creatorId) out.wards.push({ t: e.timestamp, pid: e.creatorId });
       else if (e.type === "ITEM_PURCHASED" && e.participantId) out.buys!.push({ t: e.timestamp, pid: e.participantId });
     }

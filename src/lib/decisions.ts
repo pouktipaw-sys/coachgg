@@ -163,7 +163,10 @@ export function deathOptions(ct: CompactTimeline, mePid: number, f: DeathFacts, 
 
   // 1. Reculer sous la tour alliée la plus proche qui est plus près de ta base que toi.
   const homeD = dist(start, fountain);
-  const tower = TOWERS[me.teamId]?.filter((t) => dist(t.pos, fountain) < homeD).sort((a, b) => dist(a.pos, start) - dist(b.pos, start))[0];
+  // Tours encore debout à l'instant de la décision (un bâtiment détruit porte sa position depuis la version 3).
+  const lost = ct.objectives.filter((o) => o.kind === "TOWER" && o.team !== me.teamId && o.t <= f.decision.t && o.pos);
+  const standing = (TOWERS[me.teamId] ?? []).filter((t) => !lost.some((o) => dist(o.pos!, t.pos) < 800));
+  const tower = standing.filter((t) => dist(t.pos, fountain) < homeD).sort((a, b) => dist(a.pos, start) - dist(b.pos, start))[0];
   const towerPos = tower?.pos ?? fountain;
   const towerName = tower?.name ?? "ta base";
   {
@@ -196,7 +199,7 @@ export function deathOptions(ct: CompactTimeline, mePid: number, f: DeathFacts, 
     const c = closest(path);
     const d0 = dist(mate.at, start);
     opts.push({
-      move: "regroup", prio: f.objectiveLost || f.objectivesUp.length ? 0 : 2, title: `Te regrouper avec ${mate.p.champion}`, outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: track.at(-1)!,
+      move: "regroup", prio: f.objectiveLost ? 0 : 2, title: `Te regrouper avec ${mate.p.champion}`, outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: track.at(-1)!,
       steps: [
         seen,
         `${mate.p.champion} est à ${n(d0)} unités (environ ${Math.round(d0 / SPEED)} s) : marche vers ${mate.p.champion} plutôt que de rester seul${f.enemiesInvolved > 1 ? ` face à ${f.enemiesInvolved}` : ""}.`,
@@ -241,8 +244,51 @@ export function deathOptions(ct: CompactTimeline, mePid: number, f: DeathFacts, 
     });
   }
 
+  // 5. Jouer à l'opposé : quand 3 ennemis ou plus viennent sur toi, va prendre de l'avance sur la voie la plus éloignée.
+  if (f.enemiesInvolved >= 3) {
+    const lanes = [
+      { name: "la voie du haut", pos: me.teamId === 100 ? { x: 1500, y: 11500 } : { x: 3500, y: 13500 } },
+      { name: "la voie du milieu", pos: me.teamId === 100 ? { x: 6000, y: 6000 } : { x: 8800, y: 8800 } },
+      { name: "la voie du bas", pos: me.teamId === 100 ? { x: 11500, y: 1500 } : { x: 13500, y: 3500 } },
+    ];
+    const lane = lanes.sort((a, b) => dist(b.pos, f.pos) - dist(a.pos, f.pos))[0]!;
+    const path = walk(times, k0, start, () => lane.pos);
+    const c = closest(path);
+    opts.push({
+      move: "opposite", prio: 1, title: `Jouer à l'opposé, sur ${lane.name}`, outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: lane.pos,
+      steps: [
+        seen,
+        `${f.enemiesInvolved} ennemis sont de ton côté de la carte : ils ne peuvent pas être ailleurs en même temps.`,
+        `Pars vers ${lane.name} (${n(dist(start, lane.pos))} unités) : pousse la vague, prends les sbires, et la tour si elle est faible.`,
+        "Pingue à ton équipe de reculer pendant que tu prends l'avance de l'autre côté.",
+      ],
+      why: `À ${f.enemiesInvolved} contre toi, tu ne gagnes rien en restant. De l'autre côté de la carte, personne ne peut t'arrêter : c'est de l'or et une tour gratuits.`,
+      risk: "Ton équipe doit reculer aussi, sinon elle se bat en infériorité sans toi.",
+    });
+  }
+
+  // 6. Attendre l'équipe : un objectif approche et des alliés arrivent — tiens une position sûre au lieu d'avancer.
+  if (f.objectiveLost && mate && f.alliesNear.length === 0) {
+    const hold = { x: start.x + (fountain.x - start.x) * 0.15, y: start.y + (fountain.y - start.y) * 0.15 };
+    const path = walk(times, k0, start, () => hold);
+    const c = closest(path);
+    const obj = f.objectiveLost.label;
+    opts.push({
+      move: "wait", prio: 1, title: `Attendre ton équipe avant ${obj}`, outcome: c >= SAFE_GAP ? "safe" : "risky", closest: c, path, target: hold,
+      steps: [
+        seen,
+        `Recule de ${n(dist(start, hold))} unités et arrête-toi là, dans un endroit déjà balisé si possible.`,
+        `Attends que ${mate.p.champion} et ton équipe arrivent avant de toucher à ${obj}.`,
+        "Tous ensemble, prenez le combat ou l'objectif à nombre égal.",
+      ],
+      why: `Seul avant ${obj}, ta mort offre l'objectif à l'adversaire. Vivant et groupé, c'est vous qui choisissez le combat.`,
+      risk: "L'adversaire peut commencer l'objectif pendant que tu attends : garde un œil dessus.",
+    });
+  }
+
   return opts
-    .sort((a, b) => (a.outcome === b.outcome ? a.prio - b.prio || b.closest - a.closest : a.outcome === "safe" ? -1 : 1))
+    // Pertinence d'abord (priorité selon la situation), une option risquée compte 1,5 rang de moins.
+    .sort((a, b) => a.prio + (a.outcome === "risky" ? 1.5 : 0) - (b.prio + (b.outcome === "risky" ? 1.5 : 0)) || b.closest - a.closest)
     .slice(0, 3)
     .map(({ prio: _p, ...o }) => o);
 }

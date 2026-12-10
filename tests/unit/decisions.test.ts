@@ -54,7 +54,7 @@ describe("rejoue ta mort autrement", () => {
     expect(r.alternative.at(-1)!.x).toBeLessThan(me[k0]!.x);
     expect(me.at(-1)!.x).toBeGreaterThan(r.alternative.at(-1)!.x);
   });
-  it("plusieurs options, mesurées contre les trajets réels des ennemis, la plus sûre d'abord", () => {
+  it("plusieurs options, mesurées contre les trajets réels des ennemis", () => {
     const r = deathReplay(tl, "me", tl.kills[0]!)!;
     expect(r.options.length).toBeGreaterThanOrEqual(2);
     const moves = r.options.map((o) => o.move);
@@ -65,15 +65,39 @@ describe("rejoue ta mort autrement", () => {
     expect(retreat.path).toHaveLength(r.times.length);
     expect(retreat.steps[0]).toContain("Zed");
     expect(retreat.steps.join(" ")).toMatch(/\d+:\d{2}/);
-    // Les options « sûres » passent avant les options risquées.
-    const firstRisky = r.options.findIndex((o) => o.outcome === "risky");
-    if (firstRisky >= 0) expect(r.options.slice(firstRisky).every((o) => o.outcome === "risky")).toBe(true);
     expect(r.options.find((o) => o.move === "regroup")!.title).toBe("Te regrouper avec Jinx");
   });
   it("rentrer acheter proposé avec beaucoup d'or en poche", () => {
     const rich = { ...tl, frames: tl.frames.map((f) => ({ ...f, cur: { "1": 2000 } })) };
     const r = deathReplay(rich, "me", rich.kills[0]!)!;
     expect(r.options.map((o) => o.move)).toContain("recall");
+  });
+  it("ne propose pas de reculer sous une tour déjà détruite", () => {
+    const base = deathReplay(tl, "me", tl.kills[0]!)!.options.find((o) => o.move === "retreat")!;
+    expect(base.title).toBe("Reculer sous ta tour extérieure du milieu");
+    const gone: CompactTimeline = { ...tl, objectives: [{ t: 300_000, kind: "TOWER", team: 200, pos: { x: 5846, y: 6396 } }] };
+    const r = deathReplay(gone, "me", gone.kills[0]!)!.options.find((o) => o.move === "retreat")!;
+    expect(r.title).not.toContain("extérieure du milieu");
+  });
+  it("à 3 ennemis ou plus : jouer à l'opposé", () => {
+    const three: CompactTimeline = {
+      ...tl,
+      participants: [...tl.participants, { pid: 7, puuid: "e2", teamId: 200, champion: "Lux" }, { pid: 8, puuid: "e3", teamId: 200, champion: "Vi" }],
+      frames: tl.frames.map((f) => ({ ...f, pos: { ...f.pos, "7": f.pos["6"]!, "8": f.pos["6"]! } })),
+      kills: [{ ...tl.kills[0]!, assists: [7, 8] }],
+    };
+    const r = deathReplay(three, "me", three.kills[0]!)!;
+    const all = r.options.map((o) => o.move);
+    expect(all.length).toBeLessThanOrEqual(3);
+    expect(all).toContain("opposite");
+    expect(r.options.find((o) => o.move === "opposite")!.steps.join(" ")).toContain("3 ennemis");
+  });
+  it("objectif perdu juste après : attendre l'équipe", () => {
+    const obj: CompactTimeline = { ...tl, objectives: [{ t: 620_000, kind: "DRAGON", team: 200 }] };
+    const r = deathReplay(obj, "me", obj.kills[0]!)!;
+    const w = r.options.find((o) => o.move === "wait")!;
+    expect(w.title).toBe("Attendre ton équipe avant le dragon");
+    expect(r.options[0]!.move).toMatch(/regroup|wait|retreat/);
   });
   it("toutes les morts de la partie avec la moyenne", () => {
     const m = matchDecisions(tl, "me");
