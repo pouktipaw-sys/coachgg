@@ -54,6 +54,17 @@ function run(cmd, args) {
   return spawnSync(cmd, args, { stdio: "inherit", shell: win }).status ?? 1;
 }
 
+// ── Démarrage automatique avec Windows (fenêtre réduite, sans navigateur) : localhost:3000 marche toujours ──
+if (win && !process.env.COACHGG_NO_AUTOSTART) {
+  const cmd = `cmd /c start "CoachGG" /min "${path.join(root, "CoachGG.bat")}" --boot`;
+  const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+  const cur = spawnSync("reg", ["query", key, "/v", "CoachGG-site"], { encoding: "utf8" });
+  if (cur.status !== 0 || !cur.stdout.includes("--boot")) {
+    const r = spawnSync("reg", ["add", key, "/v", "CoachGG-site", "/t", "REG_SZ", "/d", cmd, "/f"], { encoding: "utf8" });
+    if (r.status === 0) say("CoachGG démarrera tout seul avec Windows : ouvre juste http://localhost:3000.");
+  }
+}
+
 // ── Déjà lancé ? ──
 if (await isUp()) {
   say("CoachGG tourne déjà : ouverture du navigateur.");
