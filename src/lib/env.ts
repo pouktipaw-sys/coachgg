@@ -22,6 +22,11 @@ function resolvePython(configured: string | null): string {
   return configured;
 }
 
+let riotKeyOverride: string | null = null;
+export function setRiotKeyOverride(key: string | null) {
+  riotKeyOverride = key?.trim() || null;
+}
+
 export const env = {
   /**
    * Adresse publique du site, toujours une URL complète sans « / » final. Tolère une valeur saisie
@@ -75,8 +80,9 @@ export const env = {
   get recapFormat(): "landscape" | "vertical" {
     return process.env.RECAP_FORMAT?.trim().toLowerCase() === "vertical" ? "vertical" : "landscape";
   },
+  /** Clé collée sur le site (page « Clé Riot ») en priorité, sinon RIOT_API_KEY. */
   get riotApiKey() {
-    return process.env.RIOT_API_KEY?.trim() || null;
+    return riotKeyOverride || process.env.RIOT_API_KEY?.trim() || null;
   },
   /** URL SMTP (smtp:// ou smtps://). Absente : pas d'envoi réel d'email. */
   get smtpUrl() {

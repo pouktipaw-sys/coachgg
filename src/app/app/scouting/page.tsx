@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { env } from "@/lib/env";
 import { EmptyState, IntegrationNotice, PageHeader, SectionHeader, formatDate } from "@/components/ui";
 import { ScoutForm } from "@/components/scouting/ScoutForm";
 import { requirePageUser } from "@/server/auth/page";
@@ -19,7 +20,7 @@ export default async function ScoutingPage() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Compétitif" title="Scouting" subtitle="Prépare un Clash, un tournoi ou un scrim : champions joués, forme récente et habitudes du jungler adverse." />
-      {!process.env.RIOT_API_KEY && (
+      {!env.riotApiKey && (
         <IntegrationNotice title="Clé Riot non configurée">Le scouting interroge l&apos;API Riot : ajoute <code>RIOT_API_KEY</code> dans le fichier .env du serveur.</IntegrationNotice>
       )}
       <ScoutForm platforms={PLATFORMS} defaultPlatform={ids[0]?.platform ?? "EUW1"} teams={teams} />

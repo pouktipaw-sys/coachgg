@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 // Statistiques « méta » : collecte de parties classées publiques (tâche META_CRAWL) et lecture des agrégats
 // (tier list, build d'un champion, contres, aide à la sélection).
 // • Active dès qu'une clé Riot est configurée (EUW1 par défaut) ; META_CRAWL_PLATFORMS="OFF" pour la couper.
@@ -201,7 +202,7 @@ export async function runMetaCrawl(job: AnalysisJob) {
  */
 export async function scheduleMetaCrawls(now = new Date(), opts: { rush?: string } = {}) {
   const { platforms, perRun, everyMin } = metaConfig();
-  if (!platforms.length || !process.env.RIOT_API_KEY) return 0;
+  if (!platforms.length || !env.riotApiKey) return 0;
   const slot = Math.floor(now.getTime() / (everyMin * 60_000));
   for (const platform of platforms)
     await enqueueJob({ type: "META_CRAWL", idempotencyKey: opts.rush ? `meta:${platform}:patch:${opts.rush}` : `meta:${platform}:${everyMin}:${slot}`, payload: { platform, max: perRun }, maxAttempts: 1 });
