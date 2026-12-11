@@ -94,6 +94,16 @@ ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=30 -t 20 -c:v libx264 -pix_fmt yu
 
 Administrateur : `npm run admin:promote -- email@exemple.fr`.
 
+**Centre de pilotage** (`/app/admin/pilotage`, réservé aux administrateurs) : suivi du projet en un seul endroit.
+- **Tâches** : liste à faire (À faire → En cours → Fait), priorité, domaine, échéance ; une alerte peut devenir une tâche en un clic.
+- **Sécurité** : connexions échouées et attaques par force brute (adresses IP jamais stockées en clair), échecs sur un compte admin,
+  nouveau compte administrateur, pic de « mot de passe oublié », failles connues des dépendances (`npm audit`, une fois par jour),
+  contrôles de configuration (HTTPS, limitation des tentatives, mot de passe de la base, sauvegardes, SMTP, push, mentions légales).
+- **Données** : nouveaux inscrits, paliers d'utilisateurs, traitements en échec, coût IA sur 24 h, disque presque plein, worker arrêté,
+  clé Riot expirée, signalements à modérer, tâches en retard, résumé quotidien.
+- Le worker vérifie tout toutes les 5 minutes ; les alertes arrivent dans la cloche et en **push sur le téléphone** (clés VAPID +
+  notifications activées dans Paramètres). Seuils et gravité minimale réglables dans l'onglet Réglages.
+
 Vidéo de démonstration (serveur et worker lancés ; vidéo de partie au choix) :
 
 ```bash

@@ -80,11 +80,17 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
         { href: "/app/notifications", label: "Notifications", icon: "bell", badge: unread },
         { href: "/app/settings", label: "Paramètres", icon: "settings" },
         { href: "/app/support", label: "Aide", icon: "help" },
-        ...(isAdmin ? [{ href: "/app/admin", label: "Administration", icon: "admin" as const }] : []),
+        ...(isAdmin
+          ? [
+              { href: "/app/admin/pilotage", label: "Centre de pilotage", icon: "target" as const },
+              { href: "/app/admin", label: "Administration", icon: "admin" as const },
+            ]
+          : []),
       ],
     },
   ];
-  const active = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+  const active = (href: string) =>
+    href === "/app" ? path === "/app" : href === "/app/admin" ? path === href : path.startsWith(href);
   const alerts = unread + invites + friendRequests;
 
   async function logout() {

@@ -40,7 +40,7 @@ export default async function AdminPage() {
   const [precision, evaluation, coach] = await Promise.all([automaticPrecision(), evaluationSummary(), coachUsage()]);
   return (
     <div className="space-y-6">
-      <PageHeader title="Administration" />
+      <PageHeader title="Administration" actions={<Link href="/app/admin/pilotage" className="btn-primary">Centre de pilotage</Link>} />
       {missingLegalFields().length > 0 && (
         <div className="mb-4">
           <IntegrationNotice title="Mentions légales incomplètes">

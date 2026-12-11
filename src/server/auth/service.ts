@@ -7,6 +7,7 @@ import { createSession, newToken, sha256 } from "./session";
 import { sendMail } from "../mailer";
 import { consumeEmailInvite } from "../teams/service";
 import { env } from "@/lib/env";
+import { recordSecurityEvent } from "../pilot/security";
 
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -46,23 +47,27 @@ export async function register(raw: unknown) {
 // Hash factice pour égaliser le temps de réponse si l'email n'existe pas.
 let dummyHash: Promise<string> | null = null;
 
-export async function login(raw: unknown) {
+export async function login(raw: unknown, ctx: { ip?: string | null } = {}) {
   const input = loginSchema.parse(raw);
   const user = await prisma.user.findUnique({ where: { email: input.email } });
   if (!user) {
     dummyHash ??= hashPassword("dummy-password-for-timing");
     await verifyPassword(input.password, await dummyHash);
+    await recordSecurityEvent("login_failed", { ip: ctx.ip, detail: "compte inconnu" });
     throw new HttpError(401, "invalid_credentials", "Email ou mot de passe incorrect.");
   }
-  if (!(await verifyPassword(input.password, user.passwordHash)))
+  if (!(await verifyPassword(input.password, user.passwordHash))) {
+    await recordSecurityEvent("login_failed", { ip: ctx.ip, userId: user.id, detail: "mot de passe incorrect" });
     throw new HttpError(401, "invalid_credentials", "Email ou mot de passe incorrect.");
+  }
   return { user, session: await createSession(user.id) };
 }
 
 /** Réponse identique que le compte existe ou non (pas d'énumération). */
-export async function requestPasswordReset(rawEmail: unknown) {
+export async function requestPasswordReset(rawEmail: unknown, ctx: { ip?: string | null } = {}) {
   const email = z.string().trim().toLowerCase().email().parse(rawEmail);
   const user = await prisma.user.findUnique({ where: { email } });
+  await recordSecurityEvent("password_reset_requested", { ip: ctx.ip, userId: user?.id, detail: user ? undefined : "compte inconnu" });
   if (!user) return;
   const token = newToken();
   await prisma.passwordResetToken.create({
@@ -107,6 +112,7 @@ export async function changePassword(userId: string, currentToken: string | unde
     prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(input.newPassword) } }),
     prisma.session.deleteMany({ where: { userId, ...(currentToken ? { id: { not: sha256(currentToken) } } : {}) } }),
   ]);
+  await recordSecurityEvent("password_changed", { userId });
   await sendMail({
     to: user.email,
     subject: "CoachGG — mot de passe modifié",
@@ -121,6 +127,7 @@ export async function changeEmail(userId: string, raw: unknown) {
   if (input.email === user.email) throw badRequest("C'est déjà l'adresse de ton compte.");
   if (await prisma.user.findUnique({ where: { email: input.email } })) throw new HttpError(409, "email_taken", "Un compte existe déjà avec cet email.");
   await prisma.user.update({ where: { id: userId }, data: { email: input.email } });
+  await recordSecurityEvent("email_changed", { userId });
   await sendMail({
     to: user.email,
     subject: "CoachGG — adresse email modifiée",

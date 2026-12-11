@@ -17,6 +17,7 @@ import { runRiotSync } from "../server/riot/import";
 import { markRecapFailed, renderRecap } from "../server/recap";
 import { runMetaCrawl, scheduleMetaCrawls } from "../server/meta";
 import { checkNewPatch } from "../server/patchNotes";
+import { runWatch } from "../server/pilot/watch";
 
 const workerId = `${os.hostname()}:${process.pid}`;
 let stopping = false;
@@ -102,6 +103,7 @@ async function main() {
   process.on("SIGINT", () => (stopping = true));
   process.on("SIGTERM", () => (stopping = true));
   let lastPurge = 0;
+  let lastWatch = 0;
   let lastMetaSchedule = 0;
   const stats = statsLoop();
   while (!stopping) {
@@ -130,6 +132,13 @@ async function main() {
       await sendWeeklyReviews()
         .then((n) => n && console.log(`[worker] bilans hebdomadaires : ${n} notification(s)`))
         .catch((e) => console.error("[worker] bilans hebdomadaires échoués :", e instanceof Error ? e.message : e));
+    }
+    // Centre de pilotage : alertes sécurité / données / exploitation toutes les 5 minutes (audit npm une fois par jour).
+    if (Date.now() - lastWatch > 5 * 60_000) {
+      lastWatch = Date.now();
+      await runWatch({ audit: "auto" })
+        .then((r) => (r.notified || r.failedRules.length) && console.log(`[worker] surveillance : ${r.notified} notification(s)${r.failedRules.length ? `, règles en échec : ${r.failedRules.join(" ; ")}` : ""}`))
+        .catch((e) => console.error("[worker] surveillance échouée :", e instanceof Error ? e.message : e));
     }
     if (Date.now() - lastMetaSchedule > 60_000) {
       lastMetaSchedule = Date.now(); // créneaux de META_CRAWL_EVERY_MIN minutes, vérifiés chaque minute
