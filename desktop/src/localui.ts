@@ -58,13 +58,13 @@ export function startLocalUi(agent: Agent, opts: { port?: number; home?: string 
         const { code, serverUrl } = body as { code: string; serverUrl?: string };
         const server = serverUrl || agent.cfg.serverUrl;
         const r = await new CoachApi(server, null).pair(code, agent.cfg.deviceName || os.hostname(), process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux", AGENT_VERSION);
-        agent.cfg = configSchema.parse({ ...agent.cfg, serverUrl: server, deviceToken: r.token });
+        agent.applyConfig(configSchema.parse({ ...agent.cfg, serverUrl: server, deviceToken: r.token }));
         saveConfig(agent.cfg, opts.home);
         return send(200, { ok: true, device: r.device });
       }
       if (req.method === "POST" && url.pathname === "/api/config") {
         const patch = body as Partial<AgentConfig>;
-        agent.cfg = configSchema.parse({ ...agent.cfg, ...patch, deviceToken: agent.cfg.deviceToken });
+        agent.applyConfig(configSchema.parse({ ...agent.cfg, ...patch, deviceToken: agent.cfg.deviceToken }));
         saveConfig(agent.cfg, opts.home);
         return send(200, { ok: true });
       }
@@ -127,7 +127,7 @@ table{width:100%;font-size:13px;border-collapse:collapse}td{padding:4px;border-t
 <p class="muted">Quand ton champion est verrouillé : page de runes et ensemble d'objets « méta » importés dans le client (désactivable dans config.json : champSelect.importRunes / importItems). Tu choisis et verrouilles toujours toi-même.</p></section>
 <section><h2 style="margin-top:0">Fenêtre par-dessus le jeu</h2>
 <label style="color:#e6e9ef;font-size:14px"><input id="ov" type="checkbox" style="width:auto" onchange="post('/api/config',{overlay:{enabled:this.checked}}).then(load)"> Afficher la fenêtre CoachGG en jeu</label>
-<p class="muted">Comme Blitz : le sort à monter à chaque niveau, le prochain objet de ton build et tes sbires/min face à l'objectif de ton rang. Tes infos seulement, rien sur les ennemis, aucun clic à ta place. Le jeu doit être en « fenêtré sans bordure ». Premier lancement : téléchargement d'Electron (~100 Mo).</p></section>
+<p class="muted">Comme Blitz : le sort à monter à chaque niveau, le prochain objet de ton build et tes sbires/min face à l'objectif de ton rang. Tes infos seulement, rien sur les ennemis, aucun clic à ta place. Le jeu doit être en « fenêtré sans bordure ».${process.env.COACHGG_APP ? "" : " Premier lancement : téléchargement d'Electron (~100 Mo)."}</p></section>
 <section id="pairing"><h2 style="margin-top:0">Appairage</h2>
 <p class="muted">Sur le site CoachGG : Capture PC → « Générer un code ». Saisissez-le ici.</p>
 <label>Serveur</label><input id="server"><label>Code d'appairage</label><input id="code" placeholder="ABCD-EFGH">

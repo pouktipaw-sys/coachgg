@@ -1,4 +1,4 @@
-# Application PC de capture (phase 5) — agent `0.1.0`, expérimental
+# Application PC de capture — CoachGG pour Windows `1.0.0`
 
 ## État
 | Élément | État |
@@ -9,7 +9,7 @@
 | Découpage après match, file d'envoi reprenable, reprise après interruption | ✅ Testé |
 | Interface locale (configuration, appairage, test d'enregistrement) | ✅ Testé |
 | **Capture réelle de la fenêtre du jeu sous Windows (`gdigrab`)** | ⚠️ **Écrite, non testée** (environnement de développement Linux) |
-| Installeur Windows signé, démarrage automatique, icône de zone de notification | ⏳ Non fait |
+| Installeur Windows (`CoachGG-Setup.exe`), démarrage avec Windows, icône de zone de notification, appairage en un clic (`coachgg://`) | ✅ Fait (application testée sous Linux ; installeur non signé) |
 
 ## Choix technique
 Un **agent Node.js/TypeScript** pilote **FFmpeg** (un seul moteur pour la capture, l'encodage et le découpage) :
@@ -54,8 +54,23 @@ Rien n'est affiché ni conseillé pendant la partie. Aucune lecture mémoire, au
 6. Couper le réseau pendant l'envoi → reprise.
 7. Vérifier l'absence de toute alerte de l'anti-triche.
 
-## Packaging (à faire)
-Exécutable unique (Node SEA ou `pkg`) + `ffmpeg.exe` (build LGPL), installeur signé (MSIX ou Inno Setup), démarrage avec Windows, icône de zone de notification. Licence FFmpeg : utiliser une build LGPL et fournir les sources/notice correspondantes ; libx264 est GPL — en cas de distribution d'une build GPL, l'agent doit respecter la GPL, sinon privilégier les encodeurs matériels.
+## Application installable (`desktop/app`)
+**CoachGG-Setup.exe** : application Electron qui fait tourner l'agent, avec FFmpeg intégré — rien d'autre à installer.
+- Fenêtre principale = interface locale de l'agent ; fermer la fenêtre la réduit près de l'horloge (l'enregistrement continue).
+- Menu de l'icône : état, ouvrir le site, dossier des vidéos, **Démarrer avec Windows** (activé au premier lancement), fenêtre en jeu, quitter
+  (l'enregistrement en cours est finalisé avant de quitter).
+- Fenêtre en jeu et raccourcis intégrés à l'application (plus de téléchargement d'Electron au premier lancement).
+- Liens `coachgg://pair?code=…&server=…` : bouton « Appairer dans l'application » de la page Capture PC (confirmation demandée).
+- Installation pour l'utilisateur seul (`%LOCALAPPDATA%\Programs\CoachGG`, sans droits administrateur) ; réglages et vidéos dans
+  `%APPDATA%\CoachGG` (conservés à la mise à jour, effacés à la désinstallation seulement si on le demande).
+
+Construire : `cd desktop/app && npm ci && node build.mjs` (Linux ou Windows, NSIS requis : `apt install nsis`) → `release/CoachGG-Setup.exe`.
+Essai sous Linux : `node build.mjs --linux` → `release/linux-unpacked`.
+Publier : GitHub → Actions → **Application Windows** → *Run workflow* (ou étiquette `desktop-v1.2.3`) : l'installeur est joint à une
+Release ; le site pointe vers `releases/latest/download/CoachGG-Setup.exe` (modifiable par `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`).
+
+Licences : FFmpeg (build GPL BtbN, avec libx264) est livré comme programme séparé avec sa licence (`resources\ffmpeg\LICENSE.txt`).
+Reste à faire : signature du code (évite l'avertissement SmartScreen), mise à jour automatique.
 
 ## Sélection des champions (runes, objets, conseils)
 

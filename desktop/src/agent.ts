@@ -1,8 +1,7 @@
 // Orchestration de l'agent :
 // partie détectée → enregistrement de la fenêtre du jeu → fin de partie →
 // (découpage) → file d'envoi persistante → envoi reprenable → nettoyage.
-import type { ChildProcess } from "node:child_process";
-import { launchOverlay, overlayData, type OverlayData } from "./overlay";
+import { launchOverlay, overlayData, type OverlayData, type OverlayHandle } from "./overlay";
 import { addMark, flashSlot, goldDiff, markTimers, myTeamOf, objectiveTimers, type Mark, type Position, type ScoreboardPlayer } from "./ingame";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -75,7 +74,7 @@ export class Agent {
   /** Minuteurs saisis par le joueur pendant la partie (sorts et buffs ennemis vus). */
   marks: Mark[] = [];
   private board: { me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null = null;
-  private overlayProc: ChildProcess | null = null;
+  private overlayProc: OverlayHandle | null = null;
   /** Écran de chargement : habitudes du jungler adverse. */
   liveScout: { champion: string; riotId: string; summary: string[]; link: string | null } | null = null;
   /** Bilan d'après-partie : demandé au serveur quelques minutes après la fin (le temps que Riot publie la partie). */
@@ -85,6 +84,13 @@ export class Agent {
   private probe: GameProbe;
   private api: CoachApi;
   private markerPath: string;
+
+  /** Applique une configuration modifiée (appairage, serveur) sans redémarrer l'agent. */
+  applyConfig(cfg: AgentConfig) {
+    this.cfg = cfg;
+    this.champSelect.cfg = cfg;
+    this.api.configure?.(cfg.serverUrl, cfg.deviceToken);
+  }
 
   get backend() {
     return resolveBackend(this.cfg);

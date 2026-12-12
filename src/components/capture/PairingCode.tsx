@@ -35,6 +35,18 @@ export function PairingCode() {
           <span className="text-xs text-muted">valable encore {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}, utilisable une seule fois</span>
         </p>
       )}
+      {code && left > 0 && (
+        <p className="text-sm">
+          <a
+            className="btn-ghost inline-flex"
+            data-testid="pairing-open-app"
+            href={`coachgg://pair?code=${encodeURIComponent(code.code)}&server=${encodeURIComponent(window.location.origin)}`}
+          >
+            Appairer dans l&apos;application
+          </a>{" "}
+          <span className="text-xs text-muted">Adresse du site à saisir dans CoachGG : {window.location.origin}</span>
+        </p>
+      )}
       {code && left === 0 && <p className="text-xs text-muted">Code expiré : générez-en un nouveau.</p>}
       {msg && <p role="alert" className="text-sm text-loss">{msg}</p>}
     </div>

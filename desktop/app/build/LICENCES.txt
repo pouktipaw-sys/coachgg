@@ -1,0 +1,19 @@
+CoachGG pour Windows
+====================
+
+CoachGG enregistre uniquement la fenêtre de League of Legends pendant tes parties (aucun son, micro
+ni webcam), puis envoie la vidéo sur ton compte CoachGG pour l'analyse. Rien n'est lu dans la mémoire
+du jeu ; seules les API locales officielles du client sont utilisées (lecture seule, plus l'import des
+runes et objets que tu peux désactiver).
+
+CoachGG isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
+officially involved in producing or managing Riot Games properties. Riot Games, and all associated
+properties are trademarks or registered trademarks of Riot Games, Inc.
+
+Composants tiers
+----------------
+- Electron (licence MIT) — https://www.electronjs.org
+- FFmpeg (licence GPL v3, build « BtbN FFmpeg-Builds ») — https://ffmpeg.org
+  FFmpeg est fourni comme programme séparé (ffmpeg.exe, dossier « resources\ffmpeg ») et lancé par
+  CoachGG. Son code source est disponible sur https://github.com/BtbN/FFmpeg-Builds et
+  https://ffmpeg.org/download.html ; le texte de sa licence est joint dans le même dossier.

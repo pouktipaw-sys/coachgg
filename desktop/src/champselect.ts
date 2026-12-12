@@ -24,7 +24,7 @@ export class ChampSelectAssistant {
   private adviceAt = 0;
 
   constructor(
-    private cfg: AgentConfig,
+    public cfg: AgentConfig,
     private api: CoachApi,
     private lcu: () => Lcu | null,
     private log: (m: string) => void = () => {},

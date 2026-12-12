@@ -1,0 +1,45 @@
+# Construit l'installeur Windows de CoachGG (CoachGG-Setup.exe) et le publie dans une « Release » GitHub.
+# Le site propose toujours la dernière : https://github.com/<dépôt>/releases/latest/download/CoachGG-Setup.exe
+#  • lancement manuel : onglet Actions → « Application Windows » → Run workflow ;
+#  • ou en poussant une étiquette desktop-v1.2.3.
+name: Application Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Outils (NSIS)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - name: Dépendances
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd desktop/app && npm ci --no-audit --no-fund
+      - name: Installeur
+        run: cd desktop/app && node build.mjs
+      - name: Version
+        id: v
+        run: echo "version=$(node -p "require('./desktop/app/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: desktop-v${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" desktop/app/release/CoachGG-Setup.exe --clobber
+          else
+            gh release create "$TAG" desktop/app/release/CoachGG-Setup.exe --target "$GITHUB_SHA" --latest \
+              --title "CoachGG pour Windows ${{ steps.v.outputs.version }}" \
+              --notes "Télécharge **CoachGG-Setup.exe** ci-dessous, lance-le, puis appaire ton PC depuis le site (Capture PC). Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même* (application pas encore signée)."
+          fi

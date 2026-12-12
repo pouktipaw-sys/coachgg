@@ -1,0 +1,98 @@
+{
+  "name": "coachgg-desktop",
+  "productName": "CoachGG",
+  "version": "1.0.0",
+  "description": "CoachGG — enregistre tes parties de League of Legends et les envoie à ton coach IA",
+  "author": "CoachGG",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs --bundle-only && electron ."
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "gg.coach.desktop",
+    "productName": "CoachGG",
+    "artifactName": "CoachGG-Setup.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "dist/**",
+      "build/icon.png",
+      "build/tray.png",
+      "package.json"
+    ],
+    "asar": true,
+    "protocols": [
+      {
+        "name": "CoachGG",
+        "schemes": [
+          "coachgg"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "vendor/ffmpeg-win",
+          "to": "ffmpeg",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CoachGG",
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "language": "1036",
+      "license": "build/LICENCES.txt"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "vendor/ffmpeg-linux",
+          "to": "ffmpeg",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
+    },
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ]
+  }
+}

@@ -82,8 +82,16 @@ export function overlayData(
 
 export const ELECTRON_VERSION = "33.2.1";
 
-/** Lance la fenêtre (processus Electron séparé) ; la ferme à la fin de la partie. */
-export function launchOverlay(url: string, log: (m: string) => void): ChildProcess | null {
+/** Fenêtre gérée par l'application installée (Electron intégré) : elle se branche ici à la place du processus séparé. */
+export type OverlayHandle = Pick<ChildProcess, "kill" | "on">;
+let customLauncher: ((url: string) => OverlayHandle | null) | null = null;
+export function setOverlayLauncher(fn: ((url: string) => OverlayHandle | null) | null) {
+  customLauncher = fn;
+}
+
+/** Lance la fenêtre (processus Electron séparé, ou fenêtre de l'application installée) ; la ferme à la fin de la partie. */
+export function launchOverlay(url: string, log: (m: string) => void): OverlayHandle | null {
+  if (customLauncher) return customLauncher(url);
   const main = path.join(__dirname, "..", "overlay", "main.cjs");
   try {
     const child = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["--yes", `electron@${ELECTRON_VERSION}`, main, url], { stdio: "ignore", windowsHide: true });

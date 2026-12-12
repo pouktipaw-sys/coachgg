@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
 import { PairingCode } from "@/components/capture/PairingCode";
-import { Badge, EmptyState, IntegrationNotice, PageHeader, RECORDING_STATUS, formatBytes, formatDate } from "@/components/ui";
+import { Badge, EmptyState, PageHeader, RECORDING_STATUS, formatBytes, formatDate } from "@/components/ui";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
 import { listDevices } from "@/server/devices";
 
 export const metadata = { title: "Capture PC" };
+
+/** Installeur Windows : dernière version publiée (voir .github/workflows/desktop.yml). */
+const DESKTOP_DOWNLOAD_URL =
+  process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ?? "https://github.com/pouktipaw-sys/coachgg/releases/latest/download/CoachGG-Setup.exe";
 export const dynamic = "force-dynamic";
 
 const STATE: Record<string, { label: string; tone: "ok" | "info" | "warn" | "bad" | "neutral" }> = {
@@ -31,24 +35,26 @@ export default async function CapturePage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow="Analyser" title="Application PC de capture" subtitle="Enregistre automatiquement la fenêtre du jeu pendant vos parties et envoie la vidéo après le match." />
 
-      <IntegrationNotice title="Version expérimentale — capture Windows non encore validée sur un vrai PC">
-        L&apos;agent a été testé avec une source vidéo de test ; la capture de la fenêtre du jeu (Windows) doit être confirmée sur votre PC
-        avec le <strong>test d&apos;enregistrement</strong> intégré. Il n&apos;existe pas encore d&apos;installeur signé : l&apos;agent se lance en ligne de commande.
-      </IntegrationNotice>
-
-      <section className="card space-y-3">
-        <h2 className="h2">1 · Installer l&apos;agent</h2>
+      <section className="card-glow space-y-3" data-testid="desktop-download">
+        <h2 className="h2">1 · Installer CoachGG sur ton PC</h2>
+        <p className="text-sm text-muted">
+          Une vraie application Windows : tout est inclus (FFmpeg compris), rien d&apos;autre à installer. Elle démarre avec Windows, reste près de
+          l&apos;horloge et enregistre chaque partie toute seule.
+        </p>
+        <a href={DESKTOP_DOWNLOAD_URL} className="btn-primary inline-flex" data-testid="desktop-download-link">
+          Télécharger CoachGG pour Windows
+        </a>
         <ol className="list-decimal space-y-1 pl-5 text-sm">
-          <li>Installez <strong>Node.js 20+</strong> et <strong>FFmpeg</strong> (ffmpeg.exe dans le PATH).</li>
-          <li>Récupérez le dossier CoachGG, puis dans un terminal : <code className="rounded bg-panel-2 px-1">npm install</code>.</li>
-          <li>Lancez <code className="rounded bg-panel-2 px-1">npm run agent -- start</code> : l&apos;adresse de l&apos;interface locale s&apos;affiche.</li>
-          <li>Dans le jeu, choisissez le mode d&apos;affichage <strong>Fenêtré sans bordure</strong>, puis lancez « Tester l&apos;enregistrement ».</li>
+          <li>Lance <strong>CoachGG-Setup.exe</strong>. Si Windows affiche « Windows a protégé votre ordinateur » : <em>Informations complémentaires</em> → <em>Exécuter quand même</em> (application pas encore signée).</li>
+          <li>Dans le jeu, choisis l&apos;affichage <strong>Fenêtré sans bordure</strong>.</li>
+          <li>Appaire ton PC ci-dessous, puis lance « Tester l&apos;enregistrement » dans CoachGG.</li>
         </ol>
+        <p className="text-xs text-muted">Windows 10 ou 11, 64 bits. Aucun son, micro ni webcam enregistrés ; aucune lecture de la mémoire du jeu.</p>
       </section>
 
       <section className="card space-y-3">
         <h2 className="h2">2 · Appairer ce PC à votre compte</h2>
-        <p className="text-sm text-muted">Saisissez le code dans l&apos;interface locale de l&apos;agent (ou <code>npm run agent -- pair CODE --server {"<adresse>"}</code>).</p>
+        <p className="text-sm text-muted">Génère un code puis clique sur « Appairer dans l&apos;application », ou saisis le code (et l&apos;adresse de ce site) dans CoachGG.</p>
         <PairingCode />
       </section>
 

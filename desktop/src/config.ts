@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
-export const AGENT_VERSION = "0.1.0";
+export const AGENT_VERSION = "1.0.0";
 
 export function appHome(): string {
   if (process.env.COACHGG_HOME) return process.env.COACHGG_HOME;
@@ -90,6 +90,11 @@ export function saveConfig(cfg: AgentConfig, home = appHome()) {
   const p = configPath(home);
   writeFileSync(`${p}.tmp`, JSON.stringify(configSchema.parse(cfg), null, 2), { mode: 0o600 });
   renameSync(`${p}.tmp`, p);
+}
+
+/** FFmpeg : celui fourni avec l'application installée (COACHGG_FFMPEG), sinon celui du PATH. */
+export function ffmpegBin(): string {
+  return process.env.COACHGG_FFMPEG || "ffmpeg";
 }
 
 export function resolveBackend(cfg: AgentConfig): "gdigrab" | "testsrc" | "none" {
