@@ -22,6 +22,10 @@ Toutes les variables sont lues côté serveur. Copiez `.env.example` en `.env`. 
 | `LIAMSI_WORKERS` | nb de cœurs (4 max) | Onglets Chromium qui rendent le montage en parallèle. |
 | `RIOT_API_KEY` | vide | Active l'import Riot. |
 | `ANALYSIS_AI` | (actif si clé) | `off` pour ne jamais envoyer d'images à Claude, même avec `ANTHROPIC_API_KEY`. |
+| `COACH_PROVIDER` | auto | `anthropic` ou `openai`. Vide : Claude si `ANTHROPIC_API_KEY` est défini, sinon l'API compatible OpenAI si elle est configurée. |
+| `COACH_OPENAI_BASE_URL` | vide | API compatible OpenAI pour le coach (Groq : `https://api.groq.com/openai/v1`, Ollama : `http://localhost:11434/v1`). |
+| `COACH_OPENAI_API_KEY` | vide | Clé de cette API (vide pour Ollama). |
+| `COACH_OPENAI_MODEL` | vide | Modèle à utiliser ; il doit gérer l'appel d'outils. Coût non compté dans `COACH_MONTHLY_BUDGET_USD`. |
 | `COACH_EFFORT` | `high` | Réflexion du coach IA : `low`, `medium`, `high` (plus précis, plus cher). |
 | `COACH_MONTHLY_BUDGET_USD` | vide (illimité) | Dépense IA maximale du coach par joueur et par mois ; au-delà, mode sans IA jusqu'au mois suivant. Visible dans la page Coach. |
 | `ANALYSIS_TRACKING` | (actif) | `off` pour désactiver le suivi des champions sur la minimap (modèle de vision CoachGG, gratuit, sans IA externe). Les icônes des champions sont téléchargées une fois depuis Data Dragon dans `STORAGE_DIR/ddragon`. |

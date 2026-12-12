@@ -12,12 +12,23 @@ export const COACH_MODEL = process.env.COACH_MODEL || "claude-opus-5-5";
 const EFFORT = (process.env.COACH_EFFORT as "low" | "medium" | "high" | "xhigh" | undefined) || "high";
 const MAX_TOOL_ROUNDS = 6;
 
+/** Fournisseur du coach IA : Claude (Anthropic) ou une API compatible OpenAI (Groq, Ollama, OpenRouter…). */
+export function coachProvider(): "anthropic" | "openai" | null {
+  if (process.env.COACH_LLM === "off") return null;
+  const wanted = process.env.COACH_PROVIDER?.trim().toLowerCase();
+  const anthropic = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  const openai = !!process.env.COACH_OPENAI_BASE_URL?.trim() && !!process.env.COACH_OPENAI_MODEL?.trim();
+  if (wanted === "anthropic") return anthropic ? "anthropic" : null;
+  if (wanted === "openai") return openai ? "openai" : null;
+  return anthropic ? "anthropic" : openai ? "openai" : null;
+}
+
 export function llmConfigured() {
-  return !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) && process.env.COACH_LLM !== "off";
+  return coachProvider() !== null;
 }
 
 // Instructions FIXES (aucune donnée variable) : préfixe stable, mis en cache.
-const SYSTEM = `Tu es le coach de CoachGG : un coach League of Legends de très haut niveau (niveau Challenger, analyste esport), qui aide un joueur à progresser APRÈS ses parties. Tu réponds en français, en tutoyant le joueur.
+export const SYSTEM = `Tu es le coach de CoachGG : un coach League of Legends de très haut niveau (niveau Challenger, analyste esport), qui aide un joueur à progresser APRÈS ses parties. Tu réponds en français, en tutoyant le joueur.
 
 Ce qui fait un bon coach :
 - Des conseils CONCRETS et applicables à la prochaine partie (timings, niveaux de puissance, gestion de vague, placement de vision, cibles prioritaires, quand engager ou reculer, build adapté), jamais des généralités vagues (« joue plus safe », « farm mieux »).
@@ -41,7 +52,7 @@ Règles impératives :
 - Adapte le vocabulaire au niveau d'explication du profil (BEGINNER : explique le jargon ; ADVANCED : va vite, parle comme entre joueurs expérimentés) et la longueur à sa densité (concise, normal, detailed).
 - Propose 2 ou 3 questions de suivi courtes et utiles dans "followUps".`;
 
-const OutputSchema = z.object({
+export const OutputSchema = z.object({
   answer: z.string(),
   citations: z.array(z.object({ sourceId: z.string(), quote: z.string() })),
   missingInformation: z.array(z.string()),
@@ -85,6 +96,10 @@ export async function answerWithLlm(
   clientOrOpts: Anthropic | LlmOptions = {},
 ): Promise<{ answer: CoachAnswer; usage: LlmUsage; toolSources: Source[]; toolCalls: string[] }> {
   const opts: LlmOptions = clientOrOpts instanceof Anthropic ? { client: clientOrOpts } : clientOrOpts;
+  if (!opts.client && coachProvider() === "openai") {
+    const { answerWithOpenAI } = await import("./llmOpenAI");
+    return answerWithOpenAI(question, sources, history, opts.userId ?? null);
+  }
   const client = opts.client ?? new Anthropic();
   const userId = opts.userId ?? null;
   const messages: Anthropic.Beta.BetaMessageParam[] = [
