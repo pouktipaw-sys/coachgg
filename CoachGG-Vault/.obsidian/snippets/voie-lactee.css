@@ -1,0 +1,221 @@
+/* ==========================================================
+   Voie lactée — thème du coffre CoachGG
+   Ciel étoilé, bande galactique, nébuleuses violet/bleu,
+   titres lumineux, graphe en constellation.
+   ========================================================== */
+
+.theme-dark, .theme-light {
+  --vl-void: #05060f;
+  --vl-deep: #0a0c1f;
+  --vl-dust: #141633;
+  --vl-violet: #9b7bff;
+  --vl-blue: #6fb6ff;
+  --vl-cyan: #7ff0ff;
+  --vl-pink: #ff8bd8;
+  --vl-gold: #ffd98a;
+  --vl-star: #eef1ff;
+  --vl-text: #d7dcf5;
+  --vl-muted: #8d93b8;
+
+  color-scheme: dark;
+  --background-primary: rgba(8, 10, 28, 0.50);
+  --background-primary-alt: rgba(14, 16, 40, 0.75);
+  --background-secondary: rgba(6, 7, 20, 0.78);
+  --background-secondary-alt: rgba(10, 12, 30, 0.85);
+  --background-modifier-border: rgba(155, 123, 255, 0.18);
+  --background-modifier-hover: rgba(111, 182, 255, 0.10);
+  --background-modifier-active-hover: rgba(155, 123, 255, 0.18);
+  --divider-color: rgba(155, 123, 255, 0.15);
+
+  --text-normal: var(--vl-text);
+  --text-muted: var(--vl-muted);
+  --text-faint: #5b6088;
+  --text-accent: var(--vl-cyan);
+  --text-accent-hover: var(--vl-star);
+  --text-selection: rgba(155, 123, 255, 0.35);
+  --interactive-accent: var(--vl-violet);
+  --interactive-accent-hover: #b39bff;
+  --color-accent: var(--vl-violet);
+
+  --link-color: var(--vl-blue);
+  --link-color-hover: var(--vl-cyan);
+  --link-unresolved-color: var(--vl-pink);
+  --link-external-color: var(--vl-gold);
+
+  --h1-color: var(--vl-star);
+  --h2-color: #c9b8ff;
+  --h3-color: var(--vl-blue);
+  --h4-color: var(--vl-cyan);
+  --h5-color: var(--vl-pink);
+  --h6-color: var(--vl-gold);
+
+  --code-background: rgba(20, 22, 51, 0.8);
+  --code-normal: #cfd6ff;
+  --blockquote-border-color: var(--vl-violet);
+  --hr-color: rgba(155, 123, 255, 0.35);
+  --tag-color: var(--vl-cyan);
+  --tag-background: rgba(127, 240, 255, 0.08);
+  --tag-border-color: rgba(127, 240, 255, 0.3);
+  --checkbox-color: var(--vl-violet);
+  --table-header-background: rgba(155, 123, 255, 0.10);
+  --table-border-color: rgba(155, 123, 255, 0.18);
+
+  /* Canvas */
+  --canvas-background: transparent;
+  --canvas-dot-pattern: rgba(238, 241, 255, 0.10);
+}
+
+/* ---------- Le ciel : étoiles + bande galactique ---------- */
+body {
+  background-color: var(--vl-void) !important;
+  background-image:
+    /* étoiles brillantes */
+    radial-gradient(1.6px 1.6px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 78% 12%, #dfe8ff 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 64% 72%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 32% 84%, #ffeeda 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 90% 58%, #d9e4ff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 45% 38%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 62%, #fff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 52% 6%, #fff4d6 50%, transparent 51%),
+    /* bande de la Voie lactée (diagonale) */
+    linear-gradient(118deg,
+      transparent 28%,
+      rgba(120, 100, 220, 0.18) 40%,
+      rgba(190, 170, 255, 0.30) 47%,
+      rgba(255, 225, 200, 0.26) 50%,
+      rgba(150, 190, 255, 0.26) 53%,
+      rgba(110, 90, 200, 0.14) 60%,
+      transparent 72%),
+    /* nébuleuses */
+    radial-gradient(ellipse 45% 35% at 22% 30%, rgba(155, 123, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 80% 75%, rgba(255, 139, 216, 0.10), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 70% 20%, rgba(111, 182, 255, 0.12), transparent 70%),
+    radial-gradient(ellipse at 50% 50%, var(--vl-deep), var(--vl-void));
+  background-attachment: fixed;
+}
+
+/* poussière d'étoiles fine, qui scintille doucement */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.8;
+  background-image:
+    radial-gradient(0.7px 0.7px at 20px 30px, #fff 50%, transparent 51%),
+    radial-gradient(0.6px 0.6px at 90px 110px, #cfe0ff 50%, transparent 51%),
+    radial-gradient(0.8px 0.8px at 150px 60px, #fff 50%, transparent 51%),
+    radial-gradient(0.5px 0.5px at 210px 170px, #ffe9d0 50%, transparent 51%),
+    radial-gradient(0.7px 0.7px at 60px 200px, #fff 50%, transparent 51%),
+    radial-gradient(0.6px 0.6px at 260px 20px, #dfe6ff 50%, transparent 51%);
+  background-size: 280px 230px;
+  animation: vl-twinkle 6s ease-in-out infinite alternate;
+}
+@keyframes vl-twinkle { from { opacity: 0.5; } to { opacity: 0.95; } }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+/* laisser voir le ciel à travers l'interface */
+.app-container, .workspace, .workspace-split, .workspace-tabs,
+.workspace-tab-container, .workspace-leaf, .view-content,
+.markdown-reading-view, .markdown-source-view, .cm-scroller,
+.workspace-ribbon, .titlebar, .status-bar {
+  background-color: transparent !important;
+}
+.workspace-split.mod-left-split, .workspace-split.mod-right-split,
+.workspace-ribbon.mod-left {
+  background-color: var(--background-secondary) !important;
+  backdrop-filter: blur(6px);
+}
+.workspace-leaf-content[data-type="markdown"] .view-content {
+  background-color: var(--background-primary) !important;
+  
+}
+
+/* ---------- Typographie lumineuse ---------- */
+.markdown-rendered h1, .HyperMD-header-1 {
+  text-shadow: 0 0 18px rgba(155, 123, 255, 0.7), 0 0 4px rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.02em;
+}
+.markdown-rendered h2, .HyperMD-header-2 { text-shadow: 0 0 12px rgba(155, 123, 255, 0.45); }
+.markdown-rendered h3, .HyperMD-header-3 { text-shadow: 0 0 10px rgba(111, 182, 255, 0.4); }
+.inline-title {
+  background: linear-gradient(90deg, var(--vl-star), #c9b8ff 45%, var(--vl-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(155, 123, 255, 0.55));
+}
+
+/* liens qui brillent au survol */
+.markdown-rendered a.internal-link:hover,
+.cm-hmd-internal-link:hover {
+  text-shadow: 0 0 8px var(--vl-cyan);
+}
+
+/* séparateur = trait d'étoile filante */
+.markdown-rendered hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--vl-violet), var(--vl-star), transparent);
+  box-shadow: 0 0 8px rgba(155, 123, 255, 0.6);
+}
+
+/* tableaux et blocs de code en verre */
+.markdown-rendered table { backdrop-filter: blur(4px); }
+.markdown-rendered pre {
+  border: 1px solid rgba(155, 123, 255, 0.2);
+  box-shadow: 0 0 18px rgba(155, 123, 255, 0.12) inset;
+}
+
+/* cases cochées = étoiles */
+.markdown-rendered input[type="checkbox"]:checked,
+.markdown-source-view input[type="checkbox"]:checked {
+  box-shadow: 0 0 8px var(--vl-violet);
+}
+
+/* ---------- Callouts façon nébuleuse ---------- */
+.callout {
+  background: linear-gradient(135deg, rgba(var(--callout-color), 0.14), rgba(10, 12, 30, 0.55)) !important;
+  border: 1px solid rgba(var(--callout-color), 0.35);
+  box-shadow: 0 0 22px rgba(var(--callout-color), 0.15);
+  backdrop-filter: blur(4px);
+}
+.callout[data-callout="quote"] { --callout-color: 155, 123, 255; }
+.callout[data-callout="tip"]   { --callout-color: 127, 240, 255; }
+.callout[data-callout="info"], .callout[data-callout="note"] { --callout-color: 111, 182, 255; }
+.callout[data-callout="warning"], .callout[data-callout="todo"] { --callout-color: 255, 217, 138; }
+.callout[data-callout="bug"], .callout[data-callout="question"] { --callout-color: 255, 139, 216; }
+
+/* ---------- Graphe : une constellation ---------- */
+.graph-view.color-fill            { color: var(--vl-star); }
+.graph-view.color-fill-focused    { color: var(--vl-gold); }
+.graph-view.color-fill-highlight  { color: var(--vl-cyan); }
+.graph-view.color-fill-tag        { color: var(--vl-pink); }
+.graph-view.color-fill-attachment { color: var(--vl-blue); }
+.graph-view.color-fill-unresolved { color: #5b6088; }
+.graph-view.color-line            { color: rgba(155, 123, 255, 0.35); }
+.graph-view.color-line-highlight  { color: var(--vl-cyan); }
+.graph-view.color-arrow           { color: var(--vl-violet); }
+.graph-view.color-circle          { color: var(--vl-gold); }
+.graph-view.color-text            { color: var(--vl-text); }
+.workspace-leaf-content[data-type="graph"] .view-content,
+.workspace-leaf-content[data-type="localgraph"] .view-content {
+  background: transparent !important;
+}
+
+/* ---------- Explorateur et onglets ---------- */
+.nav-file-title.is-active, .tree-item-self.is-active {
+  background: linear-gradient(90deg, rgba(155, 123, 255, 0.25), transparent) !important;
+  box-shadow: inset 2px 0 0 var(--vl-violet);
+  color: var(--vl-star) !important;
+}
+.workspace-tab-header.is-active {
+  box-shadow: 0 -2px 0 var(--vl-violet) inset, 0 0 14px rgba(155, 123, 255, 0.25);
+}
+.nav-folder-title { color: #b9b0f0; }
+
+/* barre de défilement discrète */
+::-webkit-scrollbar-thumb { background: rgba(155, 123, 255, 0.25); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(155, 123, 255, 0.45); }

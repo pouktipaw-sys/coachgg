@@ -1,0 +1,7 @@
+{
+  "theme": "obsidian",
+  "accentColor": "#9b7bff",
+  "enabledCssSnippets": ["voie-lactee"],
+  "baseFontSize": 16,
+  "translucency": false
+}

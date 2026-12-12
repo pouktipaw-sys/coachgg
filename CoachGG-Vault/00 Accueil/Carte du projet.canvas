@@ -1,40 +1,306 @@
 {
- "nodes":[
-  {"id":"home","type":"file","file":"00 Accueil/🏠 Accueil.md","x":-200,"y":-60,"width":400,"height":120,"color":"6"},
-  {"id":"g1","type":"group","label":"Produit","x":-900,"y":-460,"width":560,"height":400,"color":"5"},
-  {"id":"p1","type":"file","file":"10 Produit/État des fonctionnalités.md","x":-880,"y":-420,"width":250,"height":60},
-  {"id":"p2","type":"file","file":"10 Produit/Lecteur de coaching.md","x":-610,"y":-420,"width":250,"height":60},
-  {"id":"p3","type":"file","file":"10 Produit/Social - amis, groupes, MVP.md","x":-880,"y":-330,"width":250,"height":60},
-  {"id":"p4","type":"file","file":"10 Produit/Explorer et méta.md","x":-610,"y":-330,"width":250,"height":60},
-  {"id":"p5","type":"file","file":"10 Produit/Application PC.md","x":-880,"y":-240,"width":250,"height":60},
-  {"id":"p6","type":"file","file":"10 Produit/Communauté.md","x":-610,"y":-240,"width":250,"height":60},
-  {"id":"g2","type":"group","label":"Technique","x":340,"y":-460,"width":560,"height":400,"color":"3"},
-  {"id":"t1","type":"file","file":"20 Technique/Architecture.md","x":360,"y":-420,"width":250,"height":60},
-  {"id":"t2","type":"file","file":"20 Technique/Modèle de données.md","x":630,"y":-420,"width":250,"height":60},
-  {"id":"t3","type":"file","file":"20 Technique/Pipeline vidéo.md","x":360,"y":-330,"width":250,"height":60},
-  {"id":"t4","type":"file","file":"20 Technique/File de tâches.md","x":630,"y":-330,"width":250,"height":60},
-  {"id":"t5","type":"file","file":"20 Technique/Sécurité.md","x":360,"y":-240,"width":250,"height":60},
-  {"id":"t6","type":"file","file":"20 Technique/Intégration Riot.md","x":630,"y":-240,"width":250,"height":60},
-  {"id":"g3","type":"group","label":"IA et analyse","x":-900,"y":160,"width":560,"height":300,"color":"2"},
-  {"id":"a1","type":"file","file":"30 IA et analyse/Analyse vidéo assistée.md","x":-880,"y":200,"width":250,"height":60},
-  {"id":"a2","type":"file","file":"30 IA et analyse/Liamsi.md","x":-610,"y":200,"width":250,"height":60},
-  {"id":"a3","type":"file","file":"30 IA et analyse/Science du jeu.md","x":-880,"y":290,"width":250,"height":60},
-  {"id":"a4","type":"file","file":"30 IA et analyse/Coach conversationnel.md","x":-610,"y":290,"width":250,"height":60},
-  {"id":"a5","type":"file","file":"30 IA et analyse/Note CoachGG et MVP.md","x":-880,"y":380,"width":250,"height":60},
-  {"id":"g4","type":"group","label":"Exploitation & pilotage","x":340,"y":160,"width":560,"height":300,"color":"4"},
-  {"id":"o1","type":"file","file":"40 Exploitation/Déploiement.md","x":360,"y":200,"width":250,"height":60},
-  {"id":"o2","type":"file","file":"40 Exploitation/Tests.md","x":630,"y":200,"width":250,"height":60},
-  {"id":"o3","type":"file","file":"50 Pilotage/Feuille de route.md","x":360,"y":290,"width":250,"height":60},
-  {"id":"o4","type":"file","file":"50 Pilotage/Décisions.md","x":630,"y":290,"width":250,"height":60},
-  {"id":"o5","type":"file","file":"40 Exploitation/Juridique et conformité.md","x":360,"y":380,"width":250,"height":60}
+ "nodes": [
+  {
+   "id": "home",
+   "type": "file",
+   "file": "00 Accueil/🏠 Accueil.md",
+   "x": -200,
+   "y": -60,
+   "width": 400,
+   "height": 120,
+   "color": "#ffd98a"
+  },
+  {
+   "id": "g1",
+   "type": "group",
+   "label": "🪐 Produit",
+   "x": -900,
+   "y": -460,
+   "width": 560,
+   "height": 400,
+   "color": "#c9b8ff"
+  },
+  {
+   "id": "p1",
+   "type": "file",
+   "file": "10 Produit/État des fonctionnalités.md",
+   "x": -880,
+   "y": -420,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "p2",
+   "type": "file",
+   "file": "10 Produit/Lecteur de coaching.md",
+   "x": -610,
+   "y": -420,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "p3",
+   "type": "file",
+   "file": "10 Produit/Social - amis, groupes, MVP.md",
+   "x": -880,
+   "y": -330,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "p4",
+   "type": "file",
+   "file": "10 Produit/Explorer et méta.md",
+   "x": -610,
+   "y": -330,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "p5",
+   "type": "file",
+   "file": "10 Produit/Application PC.md",
+   "x": -880,
+   "y": -240,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "p6",
+   "type": "file",
+   "file": "10 Produit/Communauté.md",
+   "x": -610,
+   "y": -240,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "g2",
+   "type": "group",
+   "label": "🛰️ Technique",
+   "x": 340,
+   "y": -460,
+   "width": 560,
+   "height": 400,
+   "color": "#6fb6ff"
+  },
+  {
+   "id": "t1",
+   "type": "file",
+   "file": "20 Technique/Architecture.md",
+   "x": 360,
+   "y": -420,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "t2",
+   "type": "file",
+   "file": "20 Technique/Modèle de données.md",
+   "x": 630,
+   "y": -420,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "t3",
+   "type": "file",
+   "file": "20 Technique/Pipeline vidéo.md",
+   "x": 360,
+   "y": -330,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "t4",
+   "type": "file",
+   "file": "20 Technique/File de tâches.md",
+   "x": 630,
+   "y": -330,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "t5",
+   "type": "file",
+   "file": "20 Technique/Sécurité.md",
+   "x": 360,
+   "y": -240,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "t6",
+   "type": "file",
+   "file": "20 Technique/Intégration Riot.md",
+   "x": 630,
+   "y": -240,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "g3",
+   "type": "group",
+   "label": "🌠 IA et analyse",
+   "x": -900,
+   "y": 160,
+   "width": 560,
+   "height": 300,
+   "color": "#ffd98a"
+  },
+  {
+   "id": "a1",
+   "type": "file",
+   "file": "30 IA et analyse/Analyse vidéo assistée.md",
+   "x": -880,
+   "y": 200,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "a2",
+   "type": "file",
+   "file": "30 IA et analyse/Liamsi.md",
+   "x": -610,
+   "y": 200,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "a3",
+   "type": "file",
+   "file": "30 IA et analyse/Science du jeu.md",
+   "x": -880,
+   "y": 290,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "a4",
+   "type": "file",
+   "file": "30 IA et analyse/Coach conversationnel.md",
+   "x": -610,
+   "y": 290,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "a5",
+   "type": "file",
+   "file": "30 IA et analyse/Note CoachGG et MVP.md",
+   "x": -880,
+   "y": 380,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "g4",
+   "type": "group",
+   "label": "🚀 Exploitation & 🧭 pilotage",
+   "x": 340,
+   "y": 160,
+   "width": 560,
+   "height": 300,
+   "color": "#7ff0ff"
+  },
+  {
+   "id": "o1",
+   "type": "file",
+   "file": "40 Exploitation/Déploiement.md",
+   "x": 360,
+   "y": 200,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "o2",
+   "type": "file",
+   "file": "40 Exploitation/Tests.md",
+   "x": 630,
+   "y": 200,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "o3",
+   "type": "file",
+   "file": "50 Pilotage/Feuille de route.md",
+   "x": 360,
+   "y": 290,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "o4",
+   "type": "file",
+   "file": "50 Pilotage/Décisions.md",
+   "x": 630,
+   "y": 290,
+   "width": 250,
+   "height": 60
+  },
+  {
+   "id": "o5",
+   "type": "file",
+   "file": "40 Exploitation/Juridique et conformité.md",
+   "x": 360,
+   "y": 380,
+   "width": 250,
+   "height": 60
+  }
  ],
- "edges":[
-  {"id":"e1","fromNode":"home","fromSide":"left","toNode":"g1","toSide":"right"},
-  {"id":"e2","fromNode":"home","fromSide":"right","toNode":"g2","toSide":"left"},
-  {"id":"e3","fromNode":"home","fromSide":"bottom","toNode":"g3","toSide":"top"},
-  {"id":"e4","fromNode":"home","fromSide":"bottom","toNode":"g4","toSide":"top"},
-  {"id":"e5","fromNode":"t3","fromSide":"bottom","toNode":"a1","toSide":"right","label":"tâche ANALYZE_RECORDING"},
-  {"id":"e6","fromNode":"a1","fromSide":"right","toNode":"a2","toSide":"left","label":"récap"},
-  {"id":"e7","fromNode":"p5","fromSide":"right","toNode":"t3","toSide":"left","label":"envoi par morceaux"}
+ "edges": [
+  {
+   "id": "e1",
+   "fromNode": "home",
+   "fromSide": "left",
+   "toNode": "g1",
+   "toSide": "right"
+  },
+  {
+   "id": "e2",
+   "fromNode": "home",
+   "fromSide": "right",
+   "toNode": "g2",
+   "toSide": "left"
+  },
+  {
+   "id": "e3",
+   "fromNode": "home",
+   "fromSide": "bottom",
+   "toNode": "g3",
+   "toSide": "top"
+  },
+  {
+   "id": "e4",
+   "fromNode": "home",
+   "fromSide": "bottom",
+   "toNode": "g4",
+   "toSide": "top"
+  },
+  {
+   "id": "e5",
+   "fromNode": "t3",
+   "fromSide": "bottom",
+   "toNode": "a1",
+   "toSide": "right",
+   "label": "tâche ANALYZE_RECORDING"
+  },
+  {
+   "id": "e6",
+   "fromNode": "a1",
+   "fromSide": "right",
+   "toNode": "a2",
+   "toSide": "left",
+   "label": "récap"
+  },
+  {
+   "id": "e7",
+   "fromNode": "p5",
+   "fromSide": "right",
+   "toNode": "t3",
+   "toSide": "left",
+   "label": "envoi par morceaux"
+  }
  ]
 }
