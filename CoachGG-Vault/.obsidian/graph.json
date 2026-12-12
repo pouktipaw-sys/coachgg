@@ -1,0 +1,7 @@
+{"colorGroups":[
+{"query":"path:\"10 Produit\"","color":{"a":1,"rgb":3900150}},
+{"query":"path:\"20 Technique\"","color":{"a":1,"rgb":10181046}},
+{"query":"path:\"30 IA et analyse\"","color":{"a":1,"rgb":15105570}},
+{"query":"path:\"40 Exploitation\"","color":{"a":1,"rgb":3066993}},
+{"query":"path:\"50 Pilotage\"","color":{"a":1,"rgb":15158332}}],
+"showTags":false,"showAttachments":false,"hideUnresolved":false,"showOrphans":true}

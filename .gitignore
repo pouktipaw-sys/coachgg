@@ -19,3 +19,8 @@ __pycache__/
 analysis/vision/.cache/
 analysis/vision/models/*.pt
 /backups/
+
+# Obsidian (état local de l’interface)
+CoachGG-Vault/.obsidian/workspace*.json
+CoachGG-Vault/.obsidian/cache
+CoachGG-Vault/.trash/
