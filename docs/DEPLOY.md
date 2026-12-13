@@ -35,7 +35,16 @@ Puis, sur le serveur :
 curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
 ```
 
-À la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.
+**Tu as déjà ton domaine** (ex. `coachgg.fr`) : fais d'abord pointer le domaine et `www` vers l'IP du serveur (voir
+« Ton nom de domaine » plus bas), puis lance plutôt :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | DOMAIN=coachgg.fr bash
+```
+
+Le site est alors directement sur `https://coachgg.fr` (et `www.coachgg.fr` y renvoie) : rien à changer dans `.env`.
+
+Sinon, à la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.
 `sslip.io` est un service gratuit qui fait pointer ce nom vers ton IP : aucune inscription, et le HTTPS marche.
 
 ## 3. Ajouter les clés (Riot, Anthropic, email)

@@ -2,6 +2,7 @@
 # Installation de CoachGG sur un serveur Ubuntu neuf (VPS OVH, Oracle Cloud, ou tout VPS Ubuntu 22.04/24.04, ARM ou x86).
 # À lancer UNE fois, connecté au serveur :
 #   curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
+# Avec ton propre domaine (DNS déjà pointé vers le serveur, www compris) : … | DOMAIN=coachgg.fr bash
 # Relançable sans risque : ne remplace jamais un .env existant.
 set -euo pipefail
 
@@ -44,12 +45,18 @@ git fetch -q origin "$BRANCH" && git checkout -q "$BRANCH" && git reset -q --har
 
 say "4/6 Fichier de configuration (.env)"
 if [ ! -f .env ]; then
-  IP="$(curl -fsS https://api.ipify.org || curl -fsS https://ifconfig.me)"
-  DOMAIN="coachgg.${IP//./-}.sslip.io"
+  if [ -n "${DOMAIN:-}" ]; then
+    WWW_REDIRECT="on"   # domaine personnel : www.<domaine> renvoie vers <domaine>
+  else
+    IP="$(curl -fsS https://api.ipify.org || curl -fsS https://ifconfig.me)"
+    DOMAIN="coachgg.${IP//./-}.sslip.io"
+    WWW_REDIRECT="off"
+  fi
   cat > .env <<EOF
 # ─── Mise en ligne (créé par deploy/install.sh) ───
 DOMAIN="$DOMAIN"
 APP_URL="https://$DOMAIN"
+WWW_REDIRECT="$WWW_REDIRECT"
 DEPLOY_BRANCH="$BRANCH"
 DB_PASSWORD="$(openssl rand -hex 24)"
 
