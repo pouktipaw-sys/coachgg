@@ -153,6 +153,25 @@ abonnements existants cesseraient de fonctionner.
 Avec un domaine gratuit DuckDNS (`coachgg.duckdns.org`) ou acheté : fais-le pointer vers l'IP du serveur, puis dans `.env`
 change `DOMAIN` et `APP_URL`, et lance `docker compose up -d`. Le certificat HTTPS est créé tout seul.
 
+**Domaine chez OVH** (ex. `coachgg.fr`) : *Noms de domaine → coachgg.fr → Zone DNS*.
+
+1. Modifie l'enregistrement **A** du domaine lui-même (sous-domaine vide) : mets l'**IP du VPS**.
+2. Pour `www` : modifie (ou crée) l'enregistrement de `www` pour qu'il pointe aussi vers le VPS, soit un **A** vers la même
+   IP, soit un **CNAME** vers `coachgg.fr.`.
+3. Ne touche pas aux lignes **MX**, **SPF** et aux autres **TXT** : ce sont celles des emails.
+
+Puis dans `~/coachgg/.env` :
+
+```
+DOMAIN="coachgg.fr"
+APP_URL="https://coachgg.fr"
+WWW_REDIRECT="on"
+```
+
+et `docker compose up -d`. `WWW_REDIRECT="on"` (exactement `on`) redirige `www.coachgg.fr` vers `coachgg.fr` en gardant
+le chemin ; sans cette ligne, `www` n'est pas servi. La propagation DNS prend de quelques minutes à quelques heures : tant
+qu'elle n'est pas finie, Caddy réessaie seul d'obtenir les certificats (`docker compose logs -f caddy`).
+
 ## Localhost et serveur
 
 Même code (GitHub), **données séparées** : les comptes et vidéos du site en ligne ne sont pas dans ton localhost, et inversement.

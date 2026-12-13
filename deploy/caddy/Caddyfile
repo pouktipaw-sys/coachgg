@@ -1,5 +1,5 @@
 # HTTPS automatique (certificat Let's Encrypt gratuit, renouvelé tout seul) devant le site.
-# DOMAIN vient du .env, ex. coachgg.141-145-12-34.sslip.io ou coachgg.duckdns.org
+# DOMAIN vient du .env, ex. coachgg.fr, coachgg.141-145-12-34.sslip.io ou coachgg.duckdns.org
 {$DOMAIN} {
 	encode zstd gzip
 	reverse_proxy web:3000 {
@@ -10,3 +10,6 @@
 		}
 	}
 }
+
+# www.<domaine> → <domaine> si WWW_REDIRECT="on" dans .env (il faut aussi l'enregistrement DNS de www).
+import www-{$WWW_REDIRECT:off}.caddy

@@ -97,8 +97,9 @@ services:
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN:?DOMAIN manquant dans .env}
+      WWW_REDIRECT: ${WWW_REDIRECT:-off}
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
