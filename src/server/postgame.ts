@@ -49,14 +49,13 @@ export async function buildPostGame(userId: string, matchId: string): Promise<Po
   const s = p.scores[0];
   const comps = ((s?.components ?? []) as Comp[]).filter((c) => c.available && c.score != null).sort((a, b) => b.score! - a.score!);
   const label = (c: Comp) => `${COMPONENT_LABELS[c.key] ?? c.key} (${c.display ?? `${c.score}/10`})`;
-  const strengths = [
-    ...comps.filter((c) => c.score! >= 7).slice(0, 2).map(label),
-    ...((s?.positives ?? []) as { text: string }[]).map((x) => x.text),
-  ].slice(0, 3);
-  const weaknesses = [
-    ...comps.filter((c) => c.score! < 5).reverse().slice(0, 2).map(label),
-    ...((s?.negatives ?? []) as { text: string }[]).map((x) => x.text),
-  ].slice(0, 3);
+  // Une dimension déjà citée (« Ressources (farm) (6,0 CS/min) ») n'est pas répétée par son explication détaillée.
+  const merge = (picked: Comp[], notes: { text: string }[]) => {
+    const names = picked.map((c) => COMPONENT_LABELS[c.key] ?? c.key);
+    return [...picked.map(label), ...notes.map((x) => x.text).filter((t) => !names.some((n) => t.startsWith(n)))].slice(0, 3);
+  };
+  const strengths = merge(comps.filter((c) => c.score! >= 7).slice(0, 2), (s?.positives ?? []) as { text: string }[]);
+  const weaknesses = merge(comps.filter((c) => c.score! < 5).reverse().slice(0, 2), (s?.negatives ?? []) as { text: string }[]);
 
   const ct = p.match.timelineFacts as unknown as CompactTimeline | null;
   const lane = ct && p.puuid ? laneSentence(laneSummary(ct, p.puuid)) : null;

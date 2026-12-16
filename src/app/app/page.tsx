@@ -15,6 +15,8 @@ import { KIND_LABELS } from "@/lib/annotations/schema";
 import { competitiveSummary, dashboardModeOf, gettingStarted } from "@/server/dashboard";
 import { latestPostGame, POSTGAME_WINDOW_MS } from "@/server/postgame";
 import { PostGameCard } from "@/components/PostGameCard";
+import { ChampIcon } from "@/components/explore/Bits";
+import { championIcons } from "@/server/riot/ddragon";
 import { GettingStarted } from "@/components/dashboard/GettingStarted";
 import { ModeSwitch } from "@/components/dashboard/ModeSwitch";
 import { CompetitivePanel } from "@/components/dashboard/CompetitivePanel";
@@ -32,6 +34,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const allAccounts = sp.account === "all" && accounts.length > 1;
   const identity = allAccounts ? null : accounts.find((a) => a.id === sp.account) ?? accounts[0] ?? null;
   const accountFilter = accounts.length > 1 && identity ? accountParticipantWhere(identity) : {};
+  const iconsP = championIcons();
   const [profile, matches, recordings, moments, goal, teams, jobs, scores] = await Promise.all([
     prisma.playerProfile.findUnique({ where: { userId: user.id } }),
     listUserMatches(user.id, parseMatchFilters({ account: accounts.length > 1 && identity ? identity.id : undefined }), 20),
@@ -50,6 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       include: { participant: { select: { match: { select: { gameStartAt: true, createdAt: true } } } } },
     }),
   ]);
+  const icons = await iconsP;
   const goalProg = goal ? await goalProgress(goal) : null;
   const mode = dashboardModeOf(profile);
   const [activeDefi, suggestedDefi, lastDefi] = await Promise.all([
@@ -275,8 +279,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <Link href={`/app/matches/${m.id}`} className={`group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 transition-colors hover:border-line hover:bg-white/[0.03] ${m.me.win ? "bg-win/[0.04]" : "bg-loss/[0.04]"}`}>
                     <span aria-hidden className={`h-8 w-1 rounded-full ${m.me.win ? "bg-win shadow-[0_0_10px_rgb(52_211_153/0.7)]" : "bg-loss shadow-[0_0_10px_rgb(248_113_113/0.6)]"}`} />
                     <span className={`w-6 font-display font-bold ${m.me.win ? "text-win" : "text-loss"}`}>{m.me.win ? "V" : "D"}</span>
+                    <ChampIcon version={icons.version} file={icons.find(m.me.championName)?.file} name={icons.find(m.me.championName)?.name ?? m.me.championName} size={32} />
                     <span className="min-w-0 flex-1 truncate">
-                      <span className="font-medium">{m.me.championName}</span> · <span className="tabular-nums">{m.me.kills}/{m.me.deaths}/{m.me.assists}</span>
+                      <span className="font-medium">{icons.find(m.me.championName)?.name ?? m.me.championName}</span> · <span className="tabular-nums">{m.me.kills}/{m.me.deaths}/{m.me.assists}</span>
                       {allAccounts && m.me.riotId && <span className="text-xs text-muted"> · {m.me.riotId}</span>}
                       {m.friends.length > 0 && <span className="text-xs text-muted"> · avec {m.friends.join(", ")}</span>}
                     </span>

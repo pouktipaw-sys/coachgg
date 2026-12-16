@@ -7,6 +7,8 @@ import { prisma } from "@/server/db";
 import { autoSyncIfDue, syncStatuses } from "@/server/riot/import";
 import { RiotSyncStatus } from "@/components/riot/RiotSyncStatus";
 import { ChampionInput } from "@/components/ChampionInput";
+import { ChampIcon } from "@/components/explore/Bits";
+import { championIcons } from "@/server/riot/ddragon";
 
 export const metadata = { title: "Matchs & statistiques" };
 
@@ -22,14 +24,17 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   ]);
   const PER_PAGE = 50;
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-  const [fetched, teams] = await Promise.all([
+  const [fetched, teams, icons] = await Promise.all([
     listUserMatches(user.id, f, PER_PAGE + 1, (page - 1) * PER_PAGE),
     prisma.team.findMany({ where: { memberships: { some: { userId: user.id } } }, select: { id: true, name: true } }),
+    championIcons(),
   ]);
+  const champ = (name: string) => icons.find(name) ?? { file: null, name };
   const mate = f.mate ? await prisma.teammate.findFirst({ where: { id: f.mate, ownerId: user.id } }) : null;
   const mateLabel = mate ? mate.nickname ?? `${mate.gameName}#${mate.tagLine}` : null;
   const rows = fetched.slice(0, PER_PAGE);
   const hasMore = fetched.length > PER_PAGE;
+  const activeFilters = Object.entries(sp).filter(([k, v]) => k !== "page" && !!v && v !== "all").length;
   const filtered = Object.entries(sp).some(([k, v]) => k !== "page" && !!v);
   const pageHref = (n: number) => `/app/matches?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => !!v)) as Record<string, string>, page: String(n) })}`;
 
@@ -41,7 +46,12 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
         actions={<Link href="/app/matches/new" className="btn-primary">Ajouter un match</Link>}
       />
       {syncAccounts.some((a) => a.job) && <RiotSyncStatus initial={JSON.parse(JSON.stringify(syncAccounts))} />}
-      <form className="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-7" aria-label="Filtres">
+      {/* Mobile : filtres repliés derrière un bouton (case à cocher CSS, sans JavaScript) ; toujours visibles dès sm. */}
+      <input id="filters-toggle" type="checkbox" className="peer sr-only" defaultChecked={false} />
+      <label htmlFor="filters-toggle" className="btn-ghost mb-3 flex w-full cursor-pointer items-center justify-center gap-2 peer-focus-visible:ring-2 peer-focus-visible:ring-accent sm:hidden">
+        Filtres{activeFilters > 0 && <span className="rounded-full bg-accent px-2 text-xs font-bold text-white">{activeFilters}</span>}
+      </label>
+      <form className="mb-4 hidden gap-2 peer-checked:grid sm:grid sm:grid-cols-3 lg:grid-cols-7" aria-label="Filtres">
         <select name="period" defaultValue={f.period} className="input" aria-label="Période">
           <option value="all">Toute période</option>
           <option value="7d">7 jours</option>
@@ -108,7 +118,36 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
           action={filtered ? { href: "/app/matches", label: "Réinitialiser les filtres" } : { href: "/app/matches/new", label: "Ajouter un match" }}
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-line/80 bg-panel/60 backdrop-blur-sm">
+        <>
+        {/* Mobile : une carte par partie, lisible sans défilement horizontal. */}
+        <ul className="space-y-2 sm:hidden" data-testid="matches-cards">
+          {rows.map((r) => {
+            const c = champ(r.me.championName);
+            return (
+              <li key={r.id}>
+                <Link href={`/app/matches/${r.id}`} className={`flex items-center gap-3 rounded-2xl border border-line/80 bg-panel/60 p-3 transition-colors active:bg-accent/[0.08] ${r.me.win ? "shadow-[inset_3px_0_0_#34d399]" : "shadow-[inset_3px_0_0_#f87171]"}`}>
+                  <ChampIcon version={icons.version} file={c.file} name={c.name} size={44} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-display font-semibold">{c.name}</span>
+                      <span className={`shrink-0 font-display text-sm font-semibold ${r.me.win ? "text-win" : "text-loss"}`}>{r.me.win ? "Victoire" : "Défaite"}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
+                      <span className="truncate">
+                        <span className="font-mono text-text">{r.me.kills}/{r.me.deaths}/{r.me.assists}</span>
+                        {r.me.creepScore != null && <> · {r.me.creepScore} CS</>} · {fmtDuration(r.durationSec)}
+                        {r.me.role && <> · {ROLE_LABELS[r.me.role]}</>}
+                      </span>
+                      <span className="shrink-0">{new Date(r.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}</span>
+                    </span>
+                  </span>
+                  {r.me.score != null && <ScorePill score={r.me.score} reliability={r.me.reliability} />}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-2xl border border-line/80 bg-panel/60 backdrop-blur-sm sm:block">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-panel-2/80 text-left text-[11px] uppercase tracking-[0.12em] text-muted">
               <tr>
@@ -133,7 +172,12 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
                   <td className="px-3 py-2">
                     <span className={`font-display font-semibold ${r.me.win ? "text-win" : "text-loss"}`}>{r.me.win ? "Victoire" : "Défaite"}</span>
                   </td>
-                  <td className="px-3 py-2 font-medium">{r.me.championName}</td>
+                  <td className="px-3 py-2 font-medium">
+                    {(() => {
+                      const c = champ(r.me.championName);
+                      return <span className="flex items-center gap-2"><ChampIcon version={icons.version} file={c.file} name={c.name} size={28} />{c.name}</span>;
+                    })()}
+                  </td>
                   <td className="px-3 py-2">{r.me.role ? ROLE_LABELS[r.me.role] : "—"}</td>
                   <td className="px-3 py-2 font-mono">{r.me.kills}/{r.me.deaths}/{r.me.assists}</td>
                   <td className="px-3 py-2 font-mono">{r.me.creepScore ?? "—"}</td>
@@ -149,6 +193,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
             </tbody>
           </table>
         </div>
+        </>
       )}
       {(page > 1 || hasMore) && (
         <nav className="mt-3 flex items-center gap-3 text-sm" aria-label="Pages">

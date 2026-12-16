@@ -151,3 +151,23 @@ export const img = {
   item: (v: string, id: string | number) => `${CDN}/cdn/${v}/img/item/${id}.png`,
   rune: (icon: string) => `${CDN}/cdn/img/${icon}`,
 };
+
+export type ChampionIconInfo = { file: string; name: string };
+export type ChampionIcons = { version: string | null; find: (name: string) => ChampionIconInfo | null };
+
+/** Icônes des champions pour l'affichage (listes de parties) : jamais bloquant, repli sur les initiales hors ligne. */
+export async function championIcons(): Promise<ChampionIcons> {
+  try {
+    const [version, list] = await Promise.all([ddVersion(), ddChampions()]);
+    const map = new Map<string, ChampionIconInfo>();
+    for (const c of list) {
+      const info = { file: c.image.full, name: c.name };
+      map.set(normChamp(c.id), info);
+      map.set(normChamp(c.name), info);
+      map.set(c.key, info);
+    }
+    return { version, find: (name) => map.get(normChamp(name)) ?? map.get(name) ?? null };
+  } catch {
+    return { version: null, find: () => null };
+  }
+}
