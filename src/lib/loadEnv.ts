@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 
 export function loadEnv(file = ".env") {
-  if (!existsSync(file)) return false;
-  let raw = readFileSync(file, "utf8");
+  if (!existsSync(/* turbopackIgnore: true */ file)) return false;
+  let raw = readFileSync(/* turbopackIgnore: true */ file, "utf8");
   if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   for (const line of raw.split(/\r?\n/)) {
     const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);

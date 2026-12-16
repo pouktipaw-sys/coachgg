@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 import { S3Client } from "./storage/s3";
 
 const NAME = /^coachgg-(\d{8})-(\d{4})(\d{2})?\.dump$/;
-export const backupDir = () => path.resolve(process.env.BACKUP_DIR ?? "./backups");
+export const backupDir = () => path.resolve(/* turbopackIgnore: true */ process.env.BACKUP_DIR ?? "./backups");
 
 /** Date d'un export d'après son nom (coachgg-AAAAMMJJ-HHMM.dump), en UTC. */
 export function backupDate(name: string): Date | null {
@@ -18,12 +18,12 @@ export function backupDate(name: string): Date | null {
 }
 
 export async function localBackups(dir = backupDir()) {
-  const names = await fs.readdir(dir).catch(() => [] as string[]);
+  const names = await fs.readdir(/* turbopackIgnore: true */ dir).catch(() => [] as string[]);
   const out: { name: string; size: number; date: Date }[] = [];
   for (const name of names) {
     const date = backupDate(name);
     if (!date) continue;
-    const st = await fs.stat(path.join(dir, name)).catch(() => null);
+    const st = await fs.stat(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name)).catch(() => null);
     if (st) out.push({ name, size: st.size, date });
   }
   return out.sort((a, b) => b.date.getTime() - a.date.getTime());
@@ -41,7 +41,7 @@ export async function offsiteBackups(client?: S3Client, dir = backupDir(), now =
   for (const b of await localBackups(dir)) {
     const key = `backups/${b.name}`;
     if (have.get(key) === b.size) continue;
-    await s3.putFile(key, path.join(dir, b.name), "application/octet-stream");
+    await s3.putFile(key, path.join(/* turbopackIgnore: true */ dir, b.name), "application/octet-stream");
     uploaded++;
   }
   let pruned = 0;

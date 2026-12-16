@@ -22,6 +22,18 @@ function createClient() {
 
 const g = globalThis as unknown as { __prisma?: PrismaClient };
 
-export const prisma = g.__prisma ?? createClient();
+function client(): PrismaClient {
+  if (!g.__prisma) g.__prisma = createClient();
+  return g.__prisma;
+}
 
-if (process.env.NODE_ENV !== "production") g.__prisma = prisma;
+// Client créé au premier usage, pas à l'import : un module qui importe la base sans s'en servir
+// (tests unitaires, `next build`, outils) ne réclame plus DATABASE_URL.
+export const prisma = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const c = client();
+    const value = Reflect.get(c, prop, c);
+    return typeof value === "function" ? value.bind(c) : value;
+  },
+  has: (_target, prop) => prop in client(),
+});
