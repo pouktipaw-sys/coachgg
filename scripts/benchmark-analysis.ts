@@ -26,6 +26,12 @@ export function parseTime(t: string | number): number {
   return Math.round(((Number(m[1] ?? 0) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000);
 }
 
+/** Temps vidéo en « m:ss.s », le format accepté par labels.json. */
+export function fmtTime(ms: number): string {
+  const s = ms / 1000;
+  return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const dir = args.find((a) => !a.startsWith("--"));
@@ -38,6 +44,8 @@ async function main() {
   const labels = JSON.parse(await readFile(path.join(dir, "labels.json"), "utf8")) as Record<string, Label>;
 
   const rows: Record<string, unknown>[] = [];
+  // Détections brutes par vidéo (rapport JSON) : sert aussi à étiqueter une nouvelle vidéo en vérifiant chaque instant.
+  const detections: Record<string, { début: string; fin: string; confiance: string }[]> = {};
   const results = [];
   for (const [file, label] of Object.entries(labels)) {
     const video = path.resolve(dir, file);
@@ -54,6 +62,9 @@ async function main() {
         contextSec: 10,
         minimap: label.minimap ?? null,
       });
+      detections[file] = out.events
+        .filter((e) => e.type === "grey_screen")
+        .map((e) => ({ début: fmtTime(e.startMs), fin: fmtTime(e.endMs), confiance: e.confidence }));
       const r = evaluateDetections(
         out.events.filter((e) => e.type === "grey_screen"),
         label.deaths.map((d) => ({ videoMs: parseTime(d) })),
@@ -74,7 +85,7 @@ async function main() {
   if (total.videos < 20) console.log("⚠ Moins de 20 vidéos : résultat indicatif, pas une mesure fiable.");
   const outFile = opt("--out");
   if (outFile) {
-    await writeFile(outFile, JSON.stringify({ version: RULES_VERSION, toleranceMs, date: new Date().toISOString(), rows, total }, null, 2));
+    await writeFile(outFile, JSON.stringify({ version: RULES_VERSION, toleranceMs, date: new Date().toISOString(), rows, total, detections }, null, 2));
     console.log(`Rapport écrit dans ${outFile}`);
   }
 }

@@ -32,6 +32,23 @@ class Grey(unittest.TestCase):
         self.assertEqual((found[0]["startIdx"], found[0]["endIdx"]), (20, 33))
         self.assertEqual(found[0]["confidence"], "MEDIUM")
 
+    def test_long_death_split_by_effects_counted_once(self):
+        # Mort de fin de partie (≈ 50 s) : des effets font remonter les couleurs à 50-70 % un instant au milieu.
+        sat = np.full(400, 120.0)
+        sat[100:130] = 15.0
+        sat[130:150] = np.tile([70.0, 60.0, 85.0, 55.0], 5)  # 10 s sans vrai retour des couleurs
+        sat[150:200] = 15.0
+        found = detect_grey(ser(sat), fps=2)[0]
+        self.assertEqual([(g["startIdx"], g["endIdx"]) for g in found], [(100, 199)])
+
+    def test_respawn_then_new_death_kept_apart(self):
+        # Réapparition (couleurs normales 8 s) puis nouvelle mort 20 s plus tard : deux morts.
+        sat = np.full(400, 120.0)
+        sat[100:130] = 15.0
+        sat[170:200] = 15.0
+        found = detect_grey(ser(sat), fps=2)[0]
+        self.assertEqual([(g["startIdx"], g["endIdx"]) for g in found], [(100, 129), (170, 199)])
+
     def test_short_dip_ignored(self):
         sat = np.full(60, 120.0)
         sat[10:13] = 10.0  # 1,5 s

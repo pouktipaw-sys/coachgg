@@ -52,6 +52,9 @@ MIN_SAT_REF = 4.0        # en dessous, la saturation n'est plus une mesure utili
 MIN_SPREAD_REF = 0.004   # idem pour la dispersion des chromaticités
 SHORT_FPS = 12.0
 MAX_DEATHS = 30          # une partie entière peut compter plus de 12 morts
+SAME_DEATH_GAP_SEC = 30.0 # deux écrans grisés séparés de moins de 30 s…
+ALIVE_SCORE = 0.75       # … sans retour franc des couleurs (≥ 75 % de la normale)…
+ALIVE_SEC = 10.0         # … pendant au moins 10 s d'affilée = une seule mort (attente coupée par une scène colorée ; réapparaître puis remourir prend plus de 10 s)
 RED_RISE_MIN = 0.01      # +1 % de la surface de la minimap
 SHEET_FRAMES = 8
 SAMPLE_WIDTH = 320
@@ -201,6 +204,7 @@ def detect_grey(s: "Series", fps: float, measure=None) -> tuple[list[dict], floa
             "depth": round(depth, 3), "sharpOnset": sharp,
             "confidence": "MEDIUM" if dur >= 5 and depth <= 0.25 and (sharp or a == 0) else "LOW",
         })
+    out = merge_same_death(out, score, fps)
     if len(out) > MAX_DEATHS:
         warnings.append(f"Plus de {MAX_DEATHS} écrans grisés : seuls les {MAX_DEATHS} plus nets sont gardés.")
         out = sorted(sorted(out, key=lambda g: g["depth"])[:MAX_DEATHS], key=lambda g: g["startIdx"])
@@ -208,6 +212,29 @@ def detect_grey(s: "Series", fps: float, measure=None) -> tuple[list[dict], floa
 
 
 REFINE_FPS = 60.0  # pas de 17 ms (images dupliquées si la vidéo est en 30 i/s : précision = 1 image)
+
+
+def merge_same_death(greys: list[dict], score, fps: float) -> list[dict]:
+    """Réunit les écrans grisés d'une même mort. En fin de partie, l'attente dure 40 à 60 s et les effets à l'écran
+    (sorts, filtre rouge, tableau des scores) font remonter les couleurs par moments : la mort était comptée 2 fois.
+    Pour réapparaître puis mourir à nouveau, il faut être vivant, donc retrouver ses couleurs plusieurs secondes."""
+    sc = np.nan_to_num(np.asarray(score, dtype=float), nan=0.0)
+    alive_n = max(1, int(round(ALIVE_SEC * fps)))
+    merged: list[dict] = []
+    for g in greys:
+        prev = merged[-1] if merged else None
+        if prev is not None and g["startIdx"] - prev["endIdx"] <= SAME_DEATH_GAP_SEC * fps:
+            gap = sc[prev["endIdx"] + 1 : g["startIdx"]]
+            alive = any(b - a + 1 >= alive_n for a, b in segments(gap >= ALIVE_SCORE, 1, max_gap=0)) if len(gap) else False
+            if not alive:
+                prev["endIdx"] = g["endIdx"]
+                prev["durationSec"] = round((g["endIdx"] - prev["startIdx"] + 1) / fps, 1)
+                prev["depth"] = min(prev["depth"], g["depth"])
+                if g["confidence"] == "MEDIUM":
+                    prev["confidence"] = "MEDIUM"
+                continue
+        merged.append(g)
+    return merged
 
 
 def first_grey_index(sats: list[float], threshold: float) -> int | None:
