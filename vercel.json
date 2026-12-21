@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "npm ci --no-audit --no-fund",
-  "buildCommand": "npx prisma migrate deploy && npx next build",
-  "git": { "deploymentEnabled": { "main": true, "claude/peaceful-pasteur-j5bzj9": true } }
+  "buildCommand": "if [ -n \"$DATABASE_URL\" ]; then npx prisma migrate deploy; else echo \"DATABASE_URL absent : migrations sautées (pages sans compte seulement)\"; fi && npx next build",
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "claude/peaceful-pasteur-j5bzj9": true,
+      "claude/exciting-brahmagupta-snpwg2": true
+    }
+  }
 }
