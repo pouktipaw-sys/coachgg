@@ -32,14 +32,14 @@ ssh ubuntu@IP_DU_SERVEUR
 Puis, sur le serveur :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/exciting-brahmagupta-snpwg2/deploy/install.sh | bash
 ```
 
 **Tu as déjà ton domaine** (ex. `coachgg.fr`) : fais d'abord pointer le domaine et `www` vers l'IP du serveur (voir
 « Ton nom de domaine » plus bas), puis lance plutôt :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/peaceful-pasteur-j5bzj9/deploy/install.sh | DOMAIN=coachgg.fr bash
+curl -fsSL https://raw.githubusercontent.com/pouktipaw-sys/coachgg/claude/exciting-brahmagupta-snpwg2/deploy/install.sh | DOMAIN=coachgg.fr bash
 ```
 
 Le site est alors directement sur `https://coachgg.fr` (et `www.coachgg.fr` y renvoie) : rien à changer dans `.env`.
