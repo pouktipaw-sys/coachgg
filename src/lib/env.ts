@@ -22,6 +22,11 @@ function resolvePython(configured: string | null): string {
   return configured;
 }
 
+let riotKeyOverride: string | null = null;
+export function setRiotKeyOverride(key: string | null) {
+  riotKeyOverride = key?.trim() || null;
+}
+
 export const env = {
   /**
    * Adresse publique du site, toujours une URL complète sans « / » final. Tolère une valeur saisie
@@ -56,8 +61,9 @@ export const env = {
   get maxVideoDurationSec() {
     return int("MAX_VIDEO_DURATION_SEC", 3 * 3600);
   },
+  /** Taille d'un morceau d'envoi : 4 Mo par défaut, sous les limites courantes des hébergeurs et des proxys (Vercel : 4,5 Mo). */
   get chunkBytes() {
-    return int("UPLOAD_CHUNK_BYTES", 8 * 1024 ** 2);
+    return Math.min(int("UPLOAD_CHUNK_BYTES", 4 * 1024 ** 2), process.env.VERCEL ? 4 * 1024 ** 2 : Infinity);
   },
   get ffmpegThreads() {
     return int("FFMPEG_THREADS", 2);
@@ -80,8 +86,9 @@ export const env = {
   get recapFormat(): "landscape" | "vertical" {
     return process.env.RECAP_FORMAT?.trim().toLowerCase() === "vertical" ? "vertical" : "landscape";
   },
+  /** Clé collée sur le site (page « Clé Riot ») en priorité, sinon RIOT_API_KEY. */
   get riotApiKey() {
-    return process.env.RIOT_API_KEY?.trim() || null;
+    return riotKeyOverride || process.env.RIOT_API_KEY?.trim() || null;
   },
   /** URL SMTP (smtp:// ou smtps://). Absente : pas d'envoi réel d'email. */
   get smtpUrl() {
@@ -92,7 +99,8 @@ export const env = {
   },
   /** Nombre maximal de parties importées lors de la synchronisation de l'historique Riot. */
   get riotHistoryMax() {
-    return int("RIOT_HISTORY_MAX", 200);
+    // Tout l'historique que Riot garde (environ 2 ans) : la synchronisation s'arrête d'elle-même à la dernière page.
+    return int("RIOT_HISTORY_MAX", 2000);
   },
   /**
    * Stockage externe S3 compatible (Cloudflare R2, Backblaze B2, Oracle Object Storage, Scaleway, MinIO…).

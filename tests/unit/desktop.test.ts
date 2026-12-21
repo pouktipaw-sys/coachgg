@@ -319,4 +319,16 @@ describe("interface locale", () => {
     expect(await req(`/?t=${ui.token}`, { Host: "evil.example:47912" })).toBe(421);
     ui.server.close();
   });
+
+  it("connexion en un clic : le retour du site n'est accepté qu'avec le state donné par l'appli", async () => {
+    const a = new Agent(cfg({ serverUrl: "http://127.0.0.1:9" }), { home: tmp(), log: () => {} });
+    const ui = startLocalUi(a, { port: 47913, home: tmp() });
+    await new Promise((r) => setTimeout(r, 100));
+    const req = (p: string) =>
+      new Promise<number>((resolve) => http.get({ host: "127.0.0.1", port: 47913, path: p }, (r) => resolve(r.statusCode ?? 0)).on("error", () => resolve(0)));
+    // Un site tiers qui ne connaît pas le state ne peut pas associer ce PC à son compte.
+    expect(await req("/callback?code=ABCD1234&state=deviné-au-hasard-xxxxxxxx")).toBe(400);
+    expect(a.cfg.deviceToken).toBeNull();
+    ui.server.close();
+  });
 });

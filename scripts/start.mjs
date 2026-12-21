@@ -1,4 +1,5 @@
 // Lanceur en un clic (CoachGG.bat sous Windows, coachgg.command / coachgg.sh sous macOS / Linux) :
+//  0. récupère les dernières modifications de la branche (git pull, seulement si rien n'est modifié sur le PC) ;
 //  1. crée .env à partir de .env.example s'il manque ;
 //  2. installe les dépendances si besoin (première fois, ou package-lock.json modifié par une mise à jour) ;
 //  3. applique les migrations de la base de données, puis la sauvegarde (une fois par jour, ./backups) ;
@@ -53,11 +54,34 @@ function run(cmd, args) {
   return spawnSync(cmd, args, { stdio: "inherit", shell: win }).status ?? 1;
 }
 
+// ── Démarrage automatique avec Windows (fenêtre réduite, sans navigateur) : localhost:3000 marche toujours ──
+if (win && !process.env.COACHGG_NO_AUTOSTART) {
+  const cmd = `cmd /c start "CoachGG" /min "${path.join(root, "CoachGG.bat")}" --boot`;
+  const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+  const cur = spawnSync("reg", ["query", key, "/v", "CoachGG-site"], { encoding: "utf8" });
+  if (cur.status !== 0 || !cur.stdout.includes("--boot")) {
+    const r = spawnSync("reg", ["add", key, "/v", "CoachGG-site", "/t", "REG_SZ", "/d", cmd, "/f"], { encoding: "utf8" });
+    if (r.status === 0) say("CoachGG démarrera tout seul avec Windows : ouvre juste http://localhost:3000.");
+  }
+}
+
 // ── Déjà lancé ? ──
 if (await isUp()) {
   say("CoachGG tourne déjà : ouverture du navigateur.");
   openBrowser();
   process.exit(0);
+}
+
+// ── 0 bis. Dernière version du code (branche actuelle), sans jamais écraser un changement local ──
+if (existsSync(".git") && !process.env.COACHGG_NO_UPDATE) {
+  const git = (...a) => spawnSync("git", a, { encoding: "utf8", shell: win });
+  const branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout?.trim();
+  const dirty = git("status", "--porcelain", "--untracked-files=no").stdout?.trim();
+  if (branch && branch !== "HEAD" && !dirty) {
+    say(`Récupération des dernières modifications (${branch})…`);
+    const r = git("pull", "--ff-only", "--quiet", "origin", branch);
+    if (r.status !== 0) say("Mise à jour impossible (pas d'internet ?) : je lance la version déjà présente.");
+  } else if (dirty) say("Fichiers modifiés sur ce PC : pas de mise à jour automatique, je lance tel quel.");
 }
 
 // ── 1. Configuration ──

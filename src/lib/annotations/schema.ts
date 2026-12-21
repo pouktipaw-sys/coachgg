@@ -8,6 +8,7 @@
 //  • MINIMAP : coordonnées normalisées [0,1] dans la zone minimap déclarée de la
 //              vidéo (Recording.minimapRegion). La minimap est une vue du dessus
 //              fixe : c'est l'espace adapté aux trajectoires et rotations.
+import { MOVES } from "@/lib/coaching/moves";
 import { z } from "zod";
 
 export const ANNOTATION_SCHEMA_VERSION = 1;
@@ -150,6 +151,10 @@ export const alternativeSchema = z.object({
   label: z.string().trim().min(1).max(200),
   conditions: z.string().trim().max(400).default(""),
   limits: z.string().trim().max(400).default(""),
+  // Détails facultatifs (analyse IA, options du rejeu) : famille du coup, pourquoi, étapes concrètes.
+  move: z.enum(MOVES).optional(),
+  why: z.string().trim().max(500).optional(),
+  steps: z.array(z.string().trim().min(1).max(240)).max(4).optional(),
 });
 
 export const recommendationInputSchema = z

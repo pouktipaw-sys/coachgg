@@ -279,6 +279,7 @@ test("application PC : appairage, enregistrement d'une partie simulée, envoi au
 
   await register(page, "Dana");
   await page.goto("/app/capture");
+  await page.click("[data-testid=manual-pairing] summary");
   await page.click("[data-testid=pairing-generate]");
   const code = (await page.locator("[data-testid=pairing-code]").textContent())!.trim();
 

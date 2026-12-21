@@ -32,7 +32,7 @@ const review: MomentReview = {
   ],
   uncertainties: [],
   interpretation: "Le joueur avance alors que Flash est en recharge.",
-  alternative: { label: "Attendre Flash", conditions: "vague poussée", limits: "perte de pression" },
+  alternatives: [{ label: "Attendre Flash", move: "wait", steps: ["12:40 : attends Flash avant d'avancer"], why: "sans Flash tu ne peux pas fuir", conditions: "vague poussée", limits: "perte de pression" }],
   advice: "Regarde ton Flash avant d'avancer.",
   confidence: "MEDIUM",
   confidenceReason: "HUD lisible.",

@@ -33,6 +33,15 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npx playwright-core install --with-deps chromium && rm -rf /var/lib/apt/lists/*
 
 COPY . .
+# Installateur Windows de l'application de capture (public/download/CoachGG-Setup.exe), avec l'adresse du site intégrée.
+# APP_URL vient du .env (docker-compose : args). Sans réseau ou sans APP_URL : le site fonctionne, sans téléchargement.
+ARG APP_URL=
+RUN if [ -n "$APP_URL" ]; then \
+      ( apt-get update && apt-get install -y --no-install-recommends nsis unzip \
+        && node scripts/build-desktop.mjs --server "$APP_URL" ) \
+      || echo "Installateur Windows non fabriqué : le site fonctionne sans."; \
+      rm -rf build /var/lib/apt/lists/*; \
+    fi
 # Aucune connexion pendant la construction : URL factice, la vraie est fournie au démarrage.
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx next build
 

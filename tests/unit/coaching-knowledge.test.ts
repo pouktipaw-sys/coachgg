@@ -171,7 +171,7 @@ describe("relance d'un conseil trop générique", () => {
   const base: MomentReview = {
     readable: true, title: "Mort isolée", kind: "MISTAKE", category: "POSITIONING", observations: ["Image 2 : seul."],
     checklist: { wave: "?", vision: "?", numbers: "?", cooldowns: "?", position: "?" }, causes: ["Seul"], evidence: [], uncertainties: [],
-    interpretation: "", alternative: null, advice: "Joue plus safe.", confidence: "LOW", confidenceReason: "", decisionImage: 2,
+    interpretation: "", alternatives: [], advice: "Joue plus safe.", confidence: "LOW", confidenceReason: "", decisionImage: 2,
     drawing: { actualPath: [], saferPath: [], saferLabel: "", danger: null, enemies: [], clicks: [] },
   };
   const precise = "Leur Malphite a quitté le top à 14:10 : à 14:30 il pouvait être dans ton buisson du fleuve, recule à ta tour.";

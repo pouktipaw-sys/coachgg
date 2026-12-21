@@ -52,9 +52,24 @@ export function AuthForm({ mode }: { mode: Mode }) {
     reset: "Nouveau mot de passe",
   };
 
+  const taglines: Record<Mode, string> = {
+    login: "Bon retour sur la Faille.",
+    register: "Ta prochaine défaite va enfin servir à quelque chose.",
+    forgot: "On t'envoie un lien pour en choisir un nouveau.",
+    reset: "Choisis-en un solide.",
+  };
+
   return (
-    <form onSubmit={onSubmit} className="card w-full max-w-sm space-y-4" noValidate={false}>
-      <h1 className="h1">{titles[mode]}</h1>
+    <form
+      onSubmit={onSubmit}
+      className="hero-in w-full max-w-sm space-y-4 rounded-3xl border border-white/10 bg-panel/55 p-6 shadow-[0_30px_80px_-30px_rgb(146_46_255/0.55),inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-xl md:p-8"
+      style={{ animationDelay: ".35s" }}
+      noValidate={false}
+    >
+      <div className="pb-1">
+        <h1 className="font-poster text-5xl uppercase leading-[0.95] tracking-wide">{titles[mode]}</h1>
+        <p className="mt-2 text-sm text-white/60">{taglines[mode]}</p>
+      </div>
       {mode === "register" && (
         <div>
           <label className="label" htmlFor="displayName">Pseudo CoachGG</label>
@@ -104,7 +119,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       )}
       {error && <p role="alert" className="text-sm text-loss">{error}</p>}
       {info && <p role="status" className="text-sm text-win">{info}</p>}
-      <button className="btn-primary w-full" disabled={busy}>{busy ? "…" : titles[mode]}</button>
+      <button className="btn-cta w-full justify-center py-3 pl-6 disabled:cursor-not-allowed disabled:opacity-60" disabled={busy}>{busy ? "…" : titles[mode]}</button>
       <div className="flex justify-between text-xs text-muted">
         {mode === "login" && (
           <>

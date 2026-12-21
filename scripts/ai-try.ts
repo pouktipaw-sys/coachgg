@@ -64,7 +64,7 @@ async function main() {
     console.log(`Preuves : ${v.evidence.map((e) => `${e.claim} [${e.source}]`).join(" ; ")}`);
     if (v.uncertainties.length) console.log(`Incertitudes : ${v.uncertainties.join(" ; ")}`);
     console.log(`\n${v.interpretation}`);
-    if (v.alternative) console.log(`\n➡️  Alternative : ${v.alternative.label} (si ${v.alternative.conditions} ; limites : ${v.alternative.limits})`);
+    for (const [i, a] of v.alternatives.entries()) console.log(`\n➡️  Option ${i + 1} (${a.move}) : ${a.label}\n${a.steps.map((x, j) => `   ${j + 1}. ${x}`).join("\n")}\n   Pourquoi : ${a.why}\n   Si ${a.conditions} ; coût : ${a.limits}`);
     console.log(`💡 Conseil : ${v.advice}`);
     console.log(`\nCoût : ${(r.costMicros / 1e6).toFixed(3)} $ · ${r.times.length} images vues au total`);
   } catch (e) {

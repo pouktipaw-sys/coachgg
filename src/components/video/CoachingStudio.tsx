@@ -20,6 +20,7 @@ import { AnnotationOverlay, Shape } from "./AnnotationOverlay";
 import { AnnotationEditor, buildAnnotation, emptyDraft, requiredPoints, type Draft } from "./AnnotationEditor";
 import { KIND_ICON, KIND_TONE, MomentCard } from "./MomentCard";
 import { MomentForm } from "./MomentForm";
+import { QuickGoodAction } from "./QuickGoodAction";
 import { TeamReview } from "./TeamReview";
 import type { AnnotationDTO, RecommendationDTO, RecordingDTO } from "./types";
 
@@ -579,6 +580,15 @@ export function CoachingStudio({
           {isOwner && <TabBtn active={panel.k === "sync"} onClick={() => setPanel({ k: "sync" })}>Synchro</TabBtn>}
           <TabBtn active={panel.k === "team"} onClick={() => setPanel({ k: "team" })}>Équipe</TabBtn>
         </div>
+
+        {isOwner && (panel.k === "moments" || panel.k === "moment") && (
+          <QuickGoodAction
+            recordingId={recording.id}
+            currentMs={() => (videoRef.current?.currentTime ?? 0) * 1000}
+            durationMs={durationMs}
+            onSaved={(r) => setMoments((s) => [...s.filter((x) => x.id !== r.id), r].sort((a, b) => a.decisionMs - b.decisionMs))}
+          />
+        )}
 
         {panel.k === "team" && <TeamReview recordingId={recording.id} viewerId={viewerId} isOwner={isOwner} videoRef={videoRef} seek={seek} />}
 
