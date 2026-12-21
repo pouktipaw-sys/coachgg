@@ -34,6 +34,34 @@ const GROUPS = [
   { tag: "En équipe et en live", items: ["Scouting", "Scrims & draft", "Partie en cours", "Overlay stream"] },
 ];
 
+// Bandeau éphémère : affiché jusqu'à cette date (exclue), et masqué pour de bon si on le ferme.
+const PROMO_UNTIL = new Date("2027-02-01T00:00:00");
+const PROMO_KEY = "lx-promo-wrapped-2026";
+
+function Promo({ loggedIn }: { loggedIn: boolean }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let closed = false;
+    try { closed = localStorage.getItem(PROMO_KEY) === "1"; } catch {}
+    setShow(!closed && Date.now() < PROMO_UNTIL.getTime());
+  }, []);
+  if (!show) return null;
+  const close = () => {
+    setShow(false);
+    try { localStorage.setItem(PROMO_KEY, "1"); } catch {}
+  };
+  return (
+    <div className="lx-promo" role="region" aria-label="Nouveauté">
+      <Link href={loggedIn ? "/app/wrapped" : "/register"} className="lx-promo-link">
+        <b>Nouveau</b>
+        <span>Découvre ton Wrapped LoL 2026</span>
+        <i aria-hidden="true">→</i>
+      </Link>
+      <button type="button" onClick={close} aria-label="Fermer le bandeau">×</button>
+    </div>
+  );
+}
+
 function Ctas({ start, loggedIn }: { start: string; loggedIn: boolean }) {
   return (
     <div className="lx-ctas">
@@ -165,6 +193,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
               <LogoMark uid="lx" />
               <span className="font-display text-lg font-bold tracking-wide">CoachGG</span>
             </Link>
+            <Promo loggedIn={loggedIn} />
             {loggedIn ? <Link className="btn-glass" href="/app">Ouvrir CoachGG</Link> : <Link className="btn-glass" href="/login">Connexion</Link>}
           </header>
           <div className="lx-h1">
