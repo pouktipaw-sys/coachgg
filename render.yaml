@@ -13,7 +13,7 @@ services:
     name: coachgg
     runtime: docker
     plan: free
-    branch: claude/peaceful-pasteur-j5bzj9
+    branch: claude/exciting-brahmagupta-snpwg2
     dockerfilePath: ./Dockerfile
     # Migrations, worker (analyses, imports) en arrière-plan, puis le site sur le port fourni par Render.
     dockerCommand: sh -c "npx prisma migrate deploy && (npm run worker &) && npx next start -p $PORT"
