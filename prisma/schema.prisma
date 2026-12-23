@@ -33,6 +33,8 @@ model User {
   // Conditions d'utilisation et politique de confidentialité acceptées à l'inscription (preuve du consentement).
   termsAcceptedAt DateTime?
   termsVersion    String?
+  // Compte suspendu depuis la console Morjex : connexion refusée, sessions fermées.
+  suspendedAt     DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

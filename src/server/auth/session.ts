@@ -34,14 +34,16 @@ export async function userFromToken(token: string | undefined | null): Promise<S
   if (!token) return null;
   const session = await prisma.session.findUnique({
     where: { id: sha256(token) },
-    include: { user: { select: { id: true, email: true, displayName: true, role: true, createdAt: true } } },
+    include: { user: { select: { id: true, email: true, displayName: true, role: true, createdAt: true, suspendedAt: true } } },
   });
   if (!session) return null;
+  if (session.user.suspendedAt) return null;
   if (session.expiresAt < new Date()) {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
     return null;
   }
-  return session.user;
+  const { suspendedAt: _s, ...user } = session.user;
+  return user;
 }
 
 /** Utilisateur courant (Server Components / route handlers). */

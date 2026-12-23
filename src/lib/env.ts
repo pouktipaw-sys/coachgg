@@ -119,5 +119,6 @@ export function integrationStatus() {
     automaticVideoAnalysis: "experimental", // nécessite Python + OpenCV côté worker
     objectStorage: "local_disk",
     coachLlm: process.env.ANTHROPIC_API_KEY ? "configured" : "not_configured",
+    morjexConsole: (process.env.MORJEX_API_KEY?.trim().length ?? 0) >= 32 ? "configured" : "not_configured",
   } as const;
 }

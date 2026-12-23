@@ -17,6 +17,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test --trace off",
     "dev:all": "node scripts/dev.mjs",
+    "morjex": "node morjex/server.mjs",
     "start:app": "node scripts/start.mjs",
     "storage:sync": "tsx scripts/storage-sync.ts",
     "db:backup": "node scripts/backup.mjs",

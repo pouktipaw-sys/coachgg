@@ -56,6 +56,8 @@ export async function login(raw: unknown) {
   }
   if (!(await verifyPassword(input.password, user.passwordHash)))
     throw new HttpError(401, "invalid_credentials", "Email ou mot de passe incorrect.");
+  // Vérifié après le mot de passe : un tiers ne peut pas savoir si un compte est suspendu.
+  if (user.suspendedAt) throw new HttpError(403, "account_suspended", "Ce compte est suspendu. Contacte l'administration.");
   return { user, session: await createSession(user.id) };
 }
 
