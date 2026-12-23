@@ -168,22 +168,22 @@
     $("#view").innerHTML = `<div class="grid g4">
       ${kpi("Visiteurs aujourd'hui", v ? n(v.today.visitors) : "—", v ? `${n(v.today.views)} pages vues` : "")}
       ${kpi("Comptes", n(s.users.total), `+${n(s.users.new24h)} aujourd'hui · +${n(s.users.new7d)} sur 7 j`)}
-      ${kpi("Connectés", n(s.sessions.connectedUsers), `${n(s.sessions.active)} sessions ouvertes`)}
+      ${kpi("Connectés", n(s.sessions.connectedUsers), s.sessions.connectedHint ?? `${n(s.sessions.active)} sessions ouvertes`)}
       ${kpi("Actifs sur 7 jours", n(s.sessions.activeUsers7d))}
     </div>
     <div class="grid g21 mt">
       <div class="card"><div class="head"><h2>Visites sur 30 jours</h2><div class="legend"><span><i class="lg-a"></i>Pages vues</span><span><i class="lg-b"></i>Visiteurs</span></div></div>${v ? `<div class="chart" data-chart='${esc(JSON.stringify(v.daily))}'></div>` : '<p class="mute">Cette application ne compte pas encore les visites.</p>'}</div>
-      <div class="grid">
+      <div class="grid">${s.extra ? s.extra.slice(0, 4).map((x) => kpi(x.label, n(x.value), x.hint ?? "", x.warn ? "warn" : "")).join("") : `
         ${kpi("Administrateurs", n(s.users.admins))}
         ${kpi("Premium", n(s.users.premium))}
         ${kpi("Comptes suspendus", n(s.users.suspended), "", s.users.suspended ? "warn" : "")}
-        ${kpi("Signalements à traiter", n(s.openReports), "", s.openReports ? "warn" : "")}
+        ${kpi("Signalements à traiter", n(s.openReports), "", s.openReports ? "warn" : "")}`}
       </div>
     </div>
-    <div class="grid g4 mt">
+    <div class="grid g4 mt">${s.extra ? s.extra.slice(4).map((x) => kpi(x.label, n(x.value), x.hint ?? "", x.warn ? "warn" : "")).join("") : `
       ${kpi("Applis PC appairées", n(s.devices))}
       ${kpi("Vidéos importées", n(s.recordings))}
-      ${kpi("Inscriptions sur 30 jours", n(s.users.new30d))}
+      ${kpi("Inscriptions sur 30 jours", n(s.users.new30d))}`}
     </div>
     <p class="mute mt">Mis à jour ${esc(dateTime(s.generatedAt))}</p>`;
   }
@@ -212,21 +212,22 @@
     const qs = new URLSearchParams({ q: list.q, filter: list.filter, page: String(list.page) });
     const d = await api(`/api/apps/${app.id}/users?` + qs);
     if (!d) return;
-    const filters = [["all", "Tous"], ["connected", "Connectés"], ["admins", "Admins"], ["premium", "Premium"], ["suspended", "Suspendus"]];
+    const roles = d.features?.roles !== false;
+    const filters = [["all", "Tous"], ["connected", "Connectés"], ...(roles ? [["admins", "Admins"], ["premium", "Premium"]] : []), ["suspended", "Suspendus"]];
     $("#view").innerHTML = `<div class="toolbar"><input id="q" type="search" placeholder="Rechercher par email ou pseudo" value="${esc(list.q)}" aria-label="Rechercher">
       <select id="f" aria-label="Filtre">${filters.map(([v, t]) => `<option value="${v}" ${list.filter === v ? "selected" : ""}>${t}</option>`).join("")}</select><span class="mute">${n(d.count)} compte${d.count > 1 ? "s" : ""}</span></div>
-    ${d.users.length ? `<div class="tbl"><table class="stack"><thead><tr><th>Compte</th><th>Rôle</th><th>Inscrit</th><th>Dernière connexion</th><th>Sessions</th><th>Statut</th><th></th></tr></thead><tbody>
+    ${d.users.length ? `<div class="tbl"><table class="stack"><thead><tr><th>Compte</th>${roles ? "<th>Rôle</th>" : ""}<th>Inscrit</th><th>Dernière connexion</th><th>Sessions</th><th>Statut</th><th></th></tr></thead><tbody>
     ${d.users.map((u) => `<tr>
       <td data-l="Compte" class="who"><b>${esc(u.displayName)}</b><span class="mute">${esc(u.email)}${u.riotIds?.length ? " · " + u.riotIds.map(esc).join(", ") : ""}</span></td>
-      <td data-l="Rôle">${u.role === "ADMIN" ? '<span class="pill warn">Admin</span>' : '<span class="mute">Membre</span>'}${u.plan && u.plan !== "FREE" ? ' <span class="pill">Premium</span>' : ""}</td>
+      ${roles ? `<td data-l="Rôle">${u.role === "ADMIN" ? '<span class="pill warn">Admin</span>' : '<span class="mute">Membre</span>'}${u.plan && u.plan !== "FREE" ? ' <span class="pill">Premium</span>' : ""}</td>` : ""}
       <td data-l="Inscrit">${esc(date(u.createdAt))}</td>
       <td data-l="Connexion">${esc(dateTime(u.lastLoginAt))}</td>
-      <td data-l="Sessions">${n(u.activeSessions)}${u.devices ? ` <span class="mute">+ ${n(u.devices)} PC</span>` : ""}</td>
+      <td data-l="Sessions">${u.activeSessions == null ? "—" : n(u.activeSessions)}${u.devices ? ` <span class="mute">+ ${n(u.devices)} PC</span>` : ""}</td>
       <td data-l="Statut">${u.suspendedAt ? '<span class="pill bad">Suspendu</span>' : '<span class="pill ok">Actif</span>'}</td>
       <td><div class="acts">
-        <button class="sm" data-act="revokeSessions" data-id="${esc(u.id)}" data-name="${esc(u.email)}" ${u.activeSessions ? "" : "disabled"}>Déconnecter</button>
+        <button class="sm" data-act="revokeSessions" data-id="${esc(u.id)}" data-name="${esc(u.email)}" ${u.activeSessions === 0 ? "disabled" : ""}>Déconnecter</button>
         <button class="sm ${u.suspendedAt ? "" : "danger"}" data-act="${u.suspendedAt ? "unsuspend" : "suspend"}" data-id="${esc(u.id)}" data-name="${esc(u.email)}">${u.suspendedAt ? "Réactiver" : "Suspendre"}</button>
-        <button class="sm" data-act="${u.role === "ADMIN" ? "demote" : "promote"}" data-id="${esc(u.id)}" data-name="${esc(u.email)}">${u.role === "ADMIN" ? "Retirer admin" : "Passer admin"}</button>
+        ${roles ? `<button class="sm" data-act="${u.role === "ADMIN" ? "demote" : "promote"}" data-id="${esc(u.id)}" data-name="${esc(u.email)}">${u.role === "ADMIN" ? "Retirer admin" : "Passer admin"}</button>` : ""}
       </div></td></tr>`).join("")}
     </tbody></table></div>` : '<div class="card empty">Aucun compte trouvé.</div>'}
     <div class="pager"><button class="sm" id="prev" ${list.page <= 1 ? "disabled" : ""}>Précédent</button><span class="mute">Page ${n(d.page)} sur ${n(d.pages)}</span><button class="sm" id="next" ${list.page >= d.pages ? "disabled" : ""}>Suivant</button></div>`;
@@ -248,7 +249,7 @@
 
   const ACTIONS = {
     revokeSessions: { title: "Déconnecter partout", text: "Toutes les sessions de ce compte seront fermées.", body: { action: "revokeSessions" } },
-    suspend: { title: "Suspendre le compte", text: "Connexion refusée, sessions fermées et applis PC révoquées. Les données sont gardées.", body: { action: "suspend" }, danger: true },
+    suspend: { title: "Suspendre le compte", text: "Connexion refusée et sessions fermées. Les données sont gardées.", body: { action: "suspend" }, danger: true },
     unsuspend: { title: "Réactiver le compte", text: "Ce compte pourra de nouveau se connecter.", body: { action: "unsuspend" } },
     promote: { title: "Passer administrateur", text: "Accès complet à l'administration de l'application.", body: { action: "setRole", role: "ADMIN" } },
     demote: { title: "Retirer les droits d'administrateur", text: "Le compte redevient un compte membre.", body: { action: "setRole", role: "USER" } },
@@ -295,8 +296,8 @@
         <div class="list">${s.suspended.length ? s.suspended.map((u) => `<div class="it"><div><b>${esc(u.displayName)}</b> <span class="mute">${esc(u.email)}</span></div><span class="mute">${esc(date(u.suspendedAt))}</span></div>`).join("") : '<p class="mute">Aucun.</p>'}</div></div>
     </div>
     <div class="grid g2 mt">
-      <div class="card"><h2>Administrateurs</h2><div class="list mt">${s.admins.map((a) => `<div class="it"><span class="dot ${a.suspendedAt ? "bad" : "ok"}"></span><div><b>${esc(a.displayName)}</b> <span class="mute">${esc(a.email)}</span><br><span class="mute">${n(a.activeSessions)} session(s) · dernière connexion ${esc(dateTime(a.lastLoginAt))}</span></div></div>`).join("") || '<p class="bad">Aucun administrateur.</p>'}</div></div>
-      <div class="card"><h2>Journal</h2><p class="mute">${esc(s.note)}</p><div class="list log mt">${s.events.length ? s.events.map((ev) => { const [c, t] = EVENTS[ev.type] ?? ["", ev.type]; return `<div class="it"><span class="dot ${c}"></span><div><b>${esc(t)}</b>${ev.detail ? ` <span class="mute">· ${esc(ev.detail)}</span>` : ""}<br><span class="mute">${esc(dateTime(ev.at))} · <span class="mono">${esc(ev.ip)}</span></span></div></div>`; }).join("") : '<p class="mute">Rien depuis le dernier démarrage.</p>'}</div></div>
+      ${s.features?.roles === false ? "" : `<div class="card"><h2>Administrateurs</h2><div class="list mt">${s.admins.map((a) => `<div class="it"><span class="dot ${a.suspendedAt ? "bad" : "ok"}"></span><div><b>${esc(a.displayName)}</b> <span class="mute">${esc(a.email)}</span><br><span class="mute">${n(a.activeSessions)} session(s) · dernière connexion ${esc(dateTime(a.lastLoginAt))}</span></div></div>`).join("") || '<p class="bad">Aucun administrateur.</p>'}</div></div>`}
+      <div class="card ${s.features?.roles === false ? "span2" : ""}"><h2>Journal</h2><p class="mute">${esc(s.note)}</p><div class="list log mt">${s.events.length ? s.events.map((ev) => { const [c, t] = EVENTS[ev.type] ?? ["", ev.type]; return `<div class="it"><span class="dot ${c}"></span><div><b>${esc(t)}</b>${ev.detail ? ` <span class="mute">· ${esc(ev.detail)}</span>` : ""}<br><span class="mute">${esc(dateTime(ev.at))} · <span class="mono">${esc(ev.ip)}</span></span></div></div>`; }).join("") : '<p class="mute">Rien depuis le dernier démarrage.</p>'}</div></div>
     </div>`;
   }
 

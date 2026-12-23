@@ -119,3 +119,4 @@ dialog::backdrop{background:#000a}
 .s-num{fill:var(--ink);font-size:24px;font-weight:600;font-family:Inter,sans-serif}
 .s-dot{fill:var(--acc)}
 @media(max-width:700px){.kpi .val{font-size:26px}.card{padding:16px}}
+.span2{grid-column:1/-1}
