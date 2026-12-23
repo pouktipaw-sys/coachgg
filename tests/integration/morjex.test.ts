@@ -5,6 +5,7 @@ import { login, register } from "@/server/auth/service";
 import { userFromToken } from "@/server/auth/session";
 import { checkMorjexKey, morjexSecurity, morjexStats, morjexUpdateUser, morjexUsers } from "@/server/morjex";
 import { maskEmail, recordSecurityEvent, resetSecurityEvents } from "@/server/securityLog";
+import { normalizePath, recordVisit, visitStats } from "@/server/visits";
 import { GET as statsRoute } from "@/app/api/morjex/stats/route";
 
 const KEY = "k".repeat(40);
@@ -98,5 +99,20 @@ describe("console Morjex", () => {
     const sec = await morjexSecurity();
     expect(sec.suspiciousIps).toEqual([{ ip: "203.0.113.9", failures: 5 }]);
     expect(JSON.stringify(sec.events)).not.toContain("x@y.fr");
+  });
+
+  it("compte les visites et les visiteurs uniques, sans robots ni API", async () => {
+    const ua = "Mozilla/5.0 Firefox/140";
+    expect(normalizePath("/app/matches/clz8k2j3m0000abcdefghijk?x=1")).toBe("/app/matches/:id");
+    expect(normalizePath("/api/visit")).toBeNull();
+    await recordVisit("/", "1.1.1.1", ua);
+    await recordVisit("/app", "1.1.1.1", ua);
+    await recordVisit("/", "2.2.2.2", ua);
+    expect(await recordVisit("/", "3.3.3.3", "Googlebot/2.1")).toBe(false);
+    const v = await visitStats();
+    expect(v.today).toEqual({ views: 3, visitors: 2 });
+    expect(v.daily).toHaveLength(30);
+    expect(v.topPages[0]).toEqual({ path: "/", views: 2 });
+    expect(JSON.stringify(await prisma.visitorDay.findMany())).not.toContain("1.1.1.1");
   });
 });

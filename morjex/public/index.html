@@ -3,16 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Morjex — gestion de CoachGG</title>
+<title>Morjex</title>
 <link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<header><div class="wrap">
-  <div class="top"><div class="logo">MORJ<b>EX</b></div><p>Gestion de CoachGG : personnes, comptes et sécurité</p><span id="src" class="mute"></span><button id="logout" class="ghost" hidden>Se déconnecter</button></div>
-  <nav id="nav" hidden><a href="#tableau">Tableau de bord</a><a href="#comptes">Comptes</a><a href="#securite">Sécurité</a></nav>
-</div></header>
-<main class="wrap" id="app"><p class="mute">Chargement…</p></main>
+<div class="shell">
+  <aside id="side">
+    <div class="brand"><img src="/icon.svg" alt=""><span>Morjex</span></div>
+    <nav id="apps" aria-label="Applications"></nav>
+    <div class="side-foot"><button id="logout" class="ghost" hidden>Se déconnecter</button></div>
+  </aside>
+  <main id="app"><p class="mute pad">Chargement…</p></main>
+</div>
 <dialog id="dlg"><form id="frm"></form></dialog>
 <div id="toast" role="status"></div>
 <script src="/app.js"></script>

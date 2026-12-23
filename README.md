@@ -122,7 +122,7 @@ createdb coachgg_test && createdb coachgg_e2e
 
 ## Documentation
 
-- [morjex/README.md](morjex/README.md) — **Morjex**, la console de gestion séparée : personnes, comptes, suspensions, sécurité.
+- [morjex/README.md](morjex/README.md) — **Morjex**, la console de gestion de tes applications (CoachGG, Crossloader…) : visites, comptes, suspensions, sécurité.
 - [docs/EXPLORER.md](docs/EXPLORER.md) — recherche de joueur, partie en cours, champions, stats avancées (API Riot + Data Dragon).
 - [docs/DEPLOY.md](docs/DEPLOY.md) — **mise en ligne** (VPS OVH conseillé, ou Oracle Cloud gratuit) : Docker, HTTPS automatique, mises à jour automatiques depuis GitHub.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — découpage, modèle de données, pipeline, sécurité.

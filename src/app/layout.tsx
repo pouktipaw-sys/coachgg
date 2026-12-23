@@ -6,6 +6,7 @@ import "@fontsource/chakra-petch/700.css";
 import "./globals.css";
 import { PwaRegister } from "@/components/PwaRegister";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";
+import { VisitBeacon } from "@/components/VisitBeacon";
 
 export const metadata: Metadata = {
   title: { default: "CoachGG", template: "%s · CoachGG" },
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <PwaRegister />
         <ClientErrorReporter />
+        <VisitBeacon />
       </body>
     </html>
   );

@@ -1336,3 +1336,25 @@ model ErrorEvent {
 
   @@index([lastSeen])
 }
+
+// ─────────────────────────── Visites (console Morjex) ───────────────────────────
+// Compteurs agrégés par jour, sans cookie ni adresse IP stockée.
+// path "*" = tout le site (visiteurs uniques). Les empreintes de VisitorDay
+// (sha256 jour + IP + navigateur) servent seulement à compter les visiteurs uniques
+// et sont effacées après 2 jours.
+
+model VisitDay {
+  day      String // AAAA-MM-JJ (UTC)
+  path     String
+  views    Int    @default(0)
+  visitors Int    @default(0)
+
+  @@id([day, path])
+}
+
+model VisitorDay {
+  day  String
+  hash String
+
+  @@id([day, hash])
+}
