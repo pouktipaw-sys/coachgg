@@ -71,6 +71,36 @@ describe("statistiques méta", () => {
     expect(await prisma.metaMatch.count()).toBe(5);
   });
 
+  it("sans worker (Vercel) : la page méta vide démarre sa collecte même si un import attend, puis laisse la priorité aux joueurs", async () => {
+    const { runMetaCrawlInline } = await import("@/server/meta");
+    const { requestRiotSync } = await import("@/server/riot/import");
+    const { makeUser } = await import("./helpers");
+    const u = await makeUser("Mia");
+    await prisma.gameIdentity.create({ data: { userId: u.id, gameName: "Mia", tagLine: "EUW", platform: "EUW1", puuid: "PUUID-MIA" } });
+    await requestRiotSync(u.id, "full");
+    const games = Array.from({ length: 6 }, (_, i) => fakeRanked(`EUW1_${700 + i}`, true));
+    const realFetch = globalThis.fetch;
+    const prev = { v: process.env.VERCEL, k: process.env.RIOT_API_KEY, p: process.env.META_CRAWL_PLATFORMS };
+    Object.assign(process.env, { VERCEL: "1", RIOT_API_KEY: "inline-test", META_CRAWL_PLATFORMS: "" });
+    globalThis.fetch = (async (input: string | URL) => {
+      const url = String(input);
+      const j = (x: unknown) => new Response(JSON.stringify(x), { status: 200 });
+      if (url.includes("leagues/")) return j({ entries: [{ puuid: "A" }] });
+      if (url.includes("/league-exp/")) return j([{ puuid: "A" }]);
+      if (url.includes("/ids?")) return j(games.map((g) => g.metadata.matchId));
+      return j(games.find((g) => url.endsWith(g.metadata.matchId)));
+    }) as typeof fetch;
+    try {
+      expect(await runMetaCrawlInline(20_000)).toBeNull(); // un joueur attend
+      expect((await runMetaCrawlInline(20_000, { bootstrap: true }))?.added).toBe(6);
+      expect(await runMetaCrawlInline(20_000, { bootstrap: true })).toBeNull(); // pause entre deux collectes
+      expect((await prisma.metaPatch.findUniqueOrThrow({ where: { patch: "15.20" } })).games).toBe(6);
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const [k, v] of [["VERCEL", prev.v], ["RIOT_API_KEY", prev.k], ["META_CRAWL_PLATFORMS", prev.p]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+
   it("planification : EUW1 par défaut dès qu'une clé existe, « OFF » pour couper, une collecte par créneau et par serveur", async () => {
     const before = process.env.META_CRAWL_PLATFORMS;
     const key = process.env.RIOT_API_KEY;

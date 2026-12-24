@@ -3,9 +3,10 @@
 import { runMetaCrawlInline } from "./meta";
 import { runRiotSyncInline } from "./riot/import";
 
-export async function runInlineJobs() {
+export async function runInlineJobs(opts: { metaPage?: boolean } = {}) {
   if (!process.env.VERCEL) return;
   try {
+    if (opts.metaPage && (await runMetaCrawlInline(undefined, { bootstrap: true }))) return;
     if (!(await runRiotSyncInline())) await runMetaCrawlInline();
   } catch (e) {
     console.error("[inline]", e instanceof Error ? e.message : e);

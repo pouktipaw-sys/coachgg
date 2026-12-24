@@ -231,11 +231,14 @@ const INLINE_PAUSE_MS = 2 * 60_000;
  * Hébergement sans worker (Vercel) : la collecte avance pendant les visites, une seule à la fois, et laisse la place
  * dès qu'un joueur attend l'import de ses parties (même quota Riot).
  */
-export async function runMetaCrawlInline(budgetMs = 230_000) {
+export async function runMetaCrawlInline(budgetMs = 230_000, opts: { bootstrap?: boolean } = {}) {
   const cfg = metaConfig();
   if (!process.env.VERCEL || !env.riotApiKey || !cfg.platforms.length) return null;
   const syncWaiting = async () => (await prisma.analysisJob.count({ where: { type: "RIOT_SYNC", status: { in: ["PENDING", "RUNNING"] } } })) > 0;
-  if (await syncWaiting()) return null;
+  // Premières statistiques (page méta encore vide) : on partage le quota avec les imports au lieu de les laisser passer,
+  // sinon un long historique bloquerait la page pour tout le monde.
+  const starting = !!opts.bootstrap && ((await prisma.metaPatch.aggregate({ _max: { games: true } }))._max.games ?? 0) < 200;
+  if (!starting && (await syncWaiting())) return null;
   const now = Date.now();
   const lock = () =>
     prisma.analysisJob.updateMany({
@@ -257,10 +260,12 @@ export async function runMetaCrawlInline(budgetMs = 230_000) {
     const client = riotClient(undefined, { maxRetries: 3, maxWaitSec: 125, deadline });
     const platform = shuffle(cfg.platforms)[0]!;
     // Sans timeline (une requête de moins par partie) ; rangs dans un ordre au hasard, la collecte pouvant s'arrêter avant la fin.
-    const r = await crawlMeta(platform, cfg.perRun, client, { modes: cfg.modes, tiers: shuffle(cfg.tiers), timelines: false, deadline, shouldStop: syncWaiting });
+    const r = await crawlMeta(platform, cfg.perRun, client, { modes: cfg.modes, tiers: shuffle(cfg.tiers), timelines: false, deadline, shouldStop: starting ? undefined : syncWaiting });
+    console.log(`[meta] ${r.added} partie(s) ajoutée(s), ${r.skipped} écartée(s), ${r.requests} requête(s)`);
     await end({ status: "SUCCEEDED", result: r, progress: 100 });
     return r;
   } catch (e) {
+    console.error("[meta] collecte échouée :", e instanceof Error ? e.message : e);
     await end({ status: "FAILED", error: (e instanceof Error ? e.message : String(e)).slice(0, 500) });
     return null;
   }

@@ -312,6 +312,7 @@ export async function runRiotSyncInline(budgetMs = 230_000): Promise<boolean> {
   const deadline = Date.now() + budgetMs;
   try {
     const r = await runRiotSync(job, riotClient(undefined, { maxRetries: 6, maxWaitSec: 125, deadline }), { deadline });
+    console.log(`[riot] import : ${r.imported} ajoutée(s), ${r.scanned}/${r.total ?? "?"} vues${"partial" in r ? ", à suivre" : ""}`);
     if ("partial" in r) {
       const { retryInMs, ...result } = r;
       await prisma.analysisJob.update({
@@ -320,6 +321,7 @@ export async function runRiotSyncInline(budgetMs = 230_000): Promise<boolean> {
       });
     } else await completeJob(job, r);
   } catch (e) {
+    console.error("[riot] import interrompu :", e instanceof Error ? e.message : e);
     await failJob(job, e).catch(() => {});
   }
   return true;

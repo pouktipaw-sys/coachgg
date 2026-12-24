@@ -17,7 +17,7 @@ const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 
 export default async function DraftPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requirePageUser();
-  after(() => runInlineJobs());
+  after(() => runInlineJobs({ metaPage: true }));
   const sp = await searchParams;
   const profile = await prisma.playerProfile.findUnique({ where: { userId: user.id }, select: { primaryRole: true } });
   const role = ROLES.includes(sp.role as (typeof ROLES)[number]) ? sp.role! : profile?.primaryRole ?? "MIDDLE";

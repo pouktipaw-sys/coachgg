@@ -19,7 +19,7 @@ const TIER_STYLE: Record<string, string> = { "S+": "border-magenta text-magenta 
 
 export default async function TierListPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePageUser();
-  after(() => runInlineJobs());
+  after(() => runInlineJobs({ metaPage: true }));
   const sp = await searchParams;
   const mode = (["RANKED", "ARAM", "ARENA"] as const).find((m) => m === sp.mode) ?? "RANKED";
   const tier = META_TIERS.includes(sp.tier as (typeof META_TIERS)[number]) ? sp.tier! : "ALL";
