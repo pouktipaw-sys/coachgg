@@ -10,6 +10,7 @@ import { importRecentMatches } from "@/server/riot/import";
 import { requestAnalysis } from "@/server/analysis/job";
 import { analyzerAvailable } from "@/server/analysis/runner";
 import { drain } from "@/worker/index";
+import { COMPACT_VERSION } from "@/lib/riot/timelineFacts";
 import { fixture, makeUser, uploadFile } from "./helpers";
 
 const available = (await analyzerAvailable()).ok;
@@ -148,7 +149,7 @@ describe.skipIf(!available)("analyse avec la timeline Riot", () => {
     });
     await importRecentMatches(u.id, 1, client);
     const mt = await prisma.match.findFirstOrThrow({ where: { riotMatchId: "EUW1_555" } });
-    expect((mt.timelineFacts as { v: number }).v).toBe(2);
+    expect((mt.timelineFacts as { v: number }).v).toBe(COMPACT_VERSION);
     const id = await uploadFile(u.id, "five-min.mp4", { process: false });
     await drain();
     await prisma.recording.update({ where: { id }, data: { matchId: mt.id, gameStartOffsetMs: 2000, minimapRegion: { x: 0.78, y: 0.66, w: 0.19, h: 0.33 } } });
