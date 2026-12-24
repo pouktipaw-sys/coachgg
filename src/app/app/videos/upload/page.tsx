@@ -1,13 +1,21 @@
 import { Uploader } from "@/components/video/Uploader";
-import { PageHeader } from "@/components/ui";
+import { EmptyState, PageHeader } from "@/components/ui";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
 import { userMatchOptions } from "@/server/matches/queries";
+import { VIDEO_UNAVAILABLE, videoUploadAvailable } from "@/server/video/uploads";
 
 export const metadata = { title: "Importer une vidéo" };
 
 export default async function UploadPage({ searchParams }: { searchParams: Promise<{ resume?: string }> }) {
   const user = await requirePageUser();
+  if (!videoUploadAvailable())
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageHeader title="Importer une vidéo" />
+        <EmptyState title="Bientôt disponible" text={VIDEO_UNAVAILABLE} action={{ href: "/app/matches", label: "Voir mes parties" }} />
+      </div>
+    );
   const { resume } = await searchParams;
   const resumeRec = resume
     ? await prisma.recording.findFirst({ where: { id: resume, ownerId: user.id, status: "UPLOADING" } })

@@ -28,14 +28,17 @@ export const createUploadSchema = z.object({
   clientUploadId: z.string().trim().regex(/^[\w-]{8,64}$/).optional(),
 });
 
+/** L'envoi de vidéos demande un disque et le worker vidéo : absents sur Vercel. */
+export const videoUploadAvailable = () => !process.env.VERCEL;
+export const VIDEO_UNAVAILABLE = "L'analyse vidéo arrive bientôt. En attendant, associe ton Riot ID : tes parties sont importées et analysées sans vidéo.";
+
 const MAX_ACTIVE_UPLOADS = 3;
 const MAX_UPLOADS_PER_DAY = 30;
 
 export async function createUpload(userId: string, raw: unknown, device: { id: string } | null = null) {
   // Hébergement « serverless » (Vercel) : pas de disque partagé ni de worker vidéo. Message clair plutôt qu'un envoi
   // qui échoue à mi-chemin. Les vidéos s'envoient sur le serveur (VPS, docker compose).
-  if (process.env.VERCEL)
-    throw new HttpError(503, "video_unavailable", "L'envoi de vidéos ne marche pas sur cette version de test du site. Il marche sur ton serveur (le vrai site).");
+  if (!videoUploadAvailable()) throw new HttpError(503, "video_unavailable", VIDEO_UNAVAILABLE);
   const input = createUploadSchema.parse(raw);
   // Reprise idempotente côté appareil : même clé → même enregistrement.
   if (device && input.clientUploadId) {
