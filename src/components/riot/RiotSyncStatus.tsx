@@ -91,7 +91,7 @@ export function RiotSyncStatus({ initial }: { initial: SyncAccount[] }) {
         })}
       </ul>
       {active && <p className="text-xs text-accent-2">Riot limite la vitesse : compte environ 45 parties par minute. Garde cette page ouverte ; sinon l&apos;import reprend à ta prochaine visite.</p>}
-      <p className="text-xs text-muted">Les parties que Riot garde (environ 2 ans, pas toute la vie du compte) sont importées automatiquement, puis mises à jour à chaque visite (au plus toutes les 15 min).</p>
+      <p className="text-xs text-muted">Riot ne donne que les parties les plus récentes (environ 1 000 par compte) : si tu as joué plus, le total ici est plus bas que dans ton client LoL. Elles sont importées automatiquement, puis mises à jour à chaque visite (au plus toutes les 15 min).</p>
       {msg && <p className="text-xs text-loss">{msg}</p>}
     </div>
   );
