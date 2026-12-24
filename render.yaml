@@ -15,8 +15,8 @@ services:
     plan: free
     branch: claude/exciting-brahmagupta-snpwg2
     dockerfilePath: ./Dockerfile
-    # Migrations, worker (analyses, imports) en arrière-plan, puis le site sur le port fourni par Render.
-    dockerCommand: sh -c "npx prisma migrate deploy && (npm run worker &) && npx next start -p $PORT"
+    # Migrations et worker (analyses, imports) en arrière-plan, et le site sur le port fourni par Render.
+    dockerCommand: sh deploy/render-start.sh
     healthCheckPath: /
     envVars:
       - key: DATABASE_URL
