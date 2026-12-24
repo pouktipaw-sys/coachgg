@@ -48,7 +48,7 @@ export function accountParticipantWhere(account: { puuid: string | null; gameNam
     : { riotGameName: { equals: account.gameName, mode: "insensitive" }, riotTagLine: { equals: account.tagLine, mode: "insensitive" } };
 }
 
-export async function listUserMatches(userId: string, f: MatchFilters, take = 100, skip = 0) {
+async function userMatchWhere(userId: string, f: MatchFilters) {
   const days = { "7d": 7, "30d": 30, "90d": 90, all: null }[f.period];
   const since = days ? new Date(Date.now() - days * 86400_000) : null;
   const account = f.account ? await prisma.gameIdentity.findFirst({ where: { id: f.account, userId }, select: { puuid: true, gameName: true, tagLine: true } }) : null;
@@ -74,6 +74,19 @@ export async function listUserMatches(userId: string, f: MatchFilters, take = 10
     ...(f.with === "friends" || f.team ? { AND: [{ participants: { some: { userId: { in: friendIds } } } }] } : {}),
     ...(f.with === "solo" ? { NOT: { participants: { some: { userId: { in: friendIds } } } } } : {}),
   };
+  return { where, mine, friendIds };
+}
+
+/** Bilan de TOUTES les parties réelles qui correspondent aux filtres (pas seulement la page affichée). */
+export async function userMatchTotals(userId: string, f: MatchFilters) {
+  const { where, mine } = await userMatchWhere(userId, f);
+  const g = await prisma.matchParticipant.groupBy({ by: ["win"], where: { AND: [mine, { match: { AND: [where, { isDemo: false }] } }] }, _count: { _all: true } });
+  const n = (win: boolean) => g.find((x) => x.win === win)?._count._all ?? 0;
+  return { games: n(true) + n(false), wins: n(true), losses: n(false) };
+}
+
+export async function listUserMatches(userId: string, f: MatchFilters, take = 100, skip = 0) {
+  const { where, friendIds } = await userMatchWhere(userId, f);
   const matches = await prisma.match.findMany({
     where,
     orderBy: [{ gameStartAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],

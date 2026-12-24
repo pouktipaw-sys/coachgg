@@ -189,11 +189,11 @@ describe("intégration Riot (simulée)", () => {
     expect((await prisma.gameIdentity.findFirstOrThrow({ where: { userId: u.id } })).historySyncedAt).toBeInstanceOf(Date);
     expect(await prisma.notification.count({ where: { userId: u.id, type: "riot_sync" } })).toBe(1);
 
-    // Incrémental : une nouvelle partie, arrêt à la première déjà connue
+    // Incrémental : une nouvelle partie ; les parties connues ne coûtent aucun appel
     ids = ["EUW1_4", "EUW1_3", "EUW1_2", "EUW1_1"];
     calls.length = 0;
     const r2 = await runRiotSync({ ...job, payload: { userId: u.id, mode: "incremental" } }, client());
-    expect(r2).toMatchObject({ imported: 1, already: 1, scanned: 2 });
+    expect(r2).toMatchObject({ imported: 1, already: 3, scanned: 4 });
     expect(calls.filter((c) => /matches\/EUW1_\d+$/.test(c))).toHaveLength(1);
 
     // Limite du nombre de parties
@@ -241,6 +241,38 @@ describe("intégration Riot (simulée)", () => {
       if (prevKey === undefined) delete process.env.RIOT_API_KEY;
       else process.env.RIOT_API_KEY = prevKey;
     }
+  });
+
+  it("quota Riot plein ou partie illisible : l'import reprend où il en est et n'oublie aucune partie", async () => {
+    const u = await makeUser("Quo");
+    await prisma.gameIdentity.create({ data: { userId: u.id, gameName: "Quo", tagLine: "EUW", platform: "EUW1", puuid: "PUUID-QUO" } });
+    const ids = Array.from({ length: 130 }, (_, i) => `EUW1_${5000 - i}`);
+    let left = 60; // appels permis avant un 429
+    const client = (deadline?: number) =>
+      new RiotClient("quota-test", async (url: string) => {
+        if (left-- <= 0) return new Response("{}", { status: 429, headers: { "retry-after": "90" } });
+        if (url.includes("/ids?")) {
+          const start = Number(new URL(url).searchParams.get("start"));
+          return new Response(JSON.stringify(ids.slice(start, start + 100)), { status: 200 });
+        }
+        const m = /matches\/(EUW1_\d+)$/.exec(url);
+        if (m && m[1] !== "EUW1_4950") return new Response(JSON.stringify(fakeMatch(m[1]!, ["PUUID-QUO"])), { status: 200 });
+        if (url.includes("/league/")) return new Response("[]", { status: 200 });
+        return new Response("{}", { status: 404 });
+      }, 6, 125, deadline);
+    const job = await requestRiotSync(u.id, "full");
+    const deadline = () => Date.now() + 30_000;
+    const r1 = await runRiotSync(job, client(deadline()), { deadline: deadline() });
+    expect(r1).toMatchObject({ partial: true, retryInMs: 90_000, total: 130 });
+    const first = await prisma.matchParticipant.count({ where: { userId: u.id } });
+    expect(first).toBeGreaterThan(20);
+    expect(first).toBeLessThan(60);
+    left = 1000;
+    const r2 = await runRiotSync(job, client(deadline()), { deadline: deadline() });
+    expect(r2).toMatchObject({ already: first, imported: 129 - first, skipped: 1, scanned: 130, total: 130 });
+    const { userMatchTotals, parseMatchFilters } = await import("@/server/matches/queries");
+    expect((await userMatchTotals(u.id, parseMatchFilters({}))).games).toBe(129); // plus que les 50 d'une page
+    expect(await prisma.matchStatistics.count({ where: { participant: { userId: u.id } } })).toBe(129);
   });
 
   it("sans clé Riot configurée, aucune synchronisation automatique", async () => {

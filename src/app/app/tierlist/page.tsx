@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { runInlineJobs } from "@/server/inline";
 import { PageHeader } from "@/components/ui";
 import { ChampIcon, ROLE_FR } from "@/components/explore/Bits";
 import { MetaEmpty } from "@/components/explore/MetaEmpty";
@@ -11,11 +13,13 @@ import { tierLabel } from "@/components/explore/Bits";
 
 export const metadata = { title: "Tier list" };
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 const TIER_STYLE: Record<string, string> = { "S+": "border-magenta text-magenta bg-magenta/15", S: "border-accent text-accent-2 bg-accent/15", A: "border-cyan/70 text-cyan bg-cyan/10", B: "border-win/60 text-win bg-win/10", C: "border-line text-muted", D: "border-line text-muted/70" };
 
 export default async function TierListPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePageUser();
+  after(() => runInlineJobs());
   const sp = await searchParams;
   const mode = (["RANKED", "ARAM", "ARENA"] as const).find((m) => m === sp.mode) ?? "RANKED";
   const tier = META_TIERS.includes(sp.tier as (typeof META_TIERS)[number]) ? sp.tier! : "ALL";
@@ -55,7 +59,7 @@ export default async function TierListPage({ searchParams }: { searchParams: Pro
         ))}
       </nav>
       {!ov || !tl ? (
-        <MetaEmpty />
+        <MetaEmpty mode={mode} />
       ) : (
         <>
           <nav aria-label="Rôle" className="flex flex-wrap gap-1.5">

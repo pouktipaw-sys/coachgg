@@ -2,6 +2,7 @@
 // • Import ponctuel (bouton) : quelques parties récentes.
 // • Synchronisation de l'historique (tâche de fond RIOT_SYNC) : complète à l'ajout du Riot ID,
 //   puis incrémentale (s'arrête à la première partie déjà connue).
+import { randomUUID } from "node:crypto";
 import type { AnalysisJob, GameIdentity, Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { badRequest, notFound } from "../errors";
@@ -46,7 +47,9 @@ async function importOne(userId: string, puuid: string, riotMatchId: string, cli
   // Comptes CoachGG liés par PUUID (renseigné uniquement après résolution Riot).
   const puuids = m.participants.map((p) => p.puuid);
   const known = await prisma.gameIdentity.findMany({ where: { puuid: { in: puuids } }, select: { puuid: true, userId: true } });
-  const created = await prisma.match.create({
+  // Insertions groupées (3 requêtes au lieu d'une vingtaine) : un historique complet compte des centaines de parties.
+  const withIds = m.participants.map((p) => ({ id: randomUUID(), p }));
+  const [created] = await prisma.$transaction([prisma.match.create({
     data: {
       source: "RIOT_API",
       riotMatchId: m.riotMatchId,
@@ -59,20 +62,22 @@ async function importOne(userId: string, puuid: string, riotMatchId: string, cli
       createdById: userId,
       teamStats: m.teamStats as Prisma.InputJsonValue,
       participants: {
-        create: m.participants.map((p) => ({
-          puuid: p.puuid,
-          userId: p.puuid === puuid ? userId : known.find((k) => k.puuid === p.puuid)?.userId ?? null,
-          riotGameName: p.riotGameName,
-          riotTagLine: p.riotTagLine,
-          championName: p.championName,
-          role: p.role,
-          teamSide: p.teamSide,
-          win: p.win,
-          statistics: { create: p.stats },
-        })),
+        createMany: {
+          data: withIds.map(({ id, p }) => ({
+            id,
+            puuid: p.puuid,
+            userId: p.puuid === puuid ? userId : known.find((k) => k.puuid === p.puuid)?.userId ?? null,
+            riotGameName: p.riotGameName,
+            riotTagLine: p.riotTagLine,
+            championName: p.championName,
+            role: p.role,
+            teamSide: p.teamSide,
+            win: p.win,
+          })),
+        },
       },
     },
-  });
+  }), prisma.matchStatistics.createMany({ data: withIds.map(({ id, p }) => ({ participantId: id, ...p.stats })) })]);
   // Évolution minute par minute (or, CS, achats) : facultative, l'import reste valide sans elle.
   if (withTimeline) {
     try {
@@ -180,9 +185,10 @@ export async function syncStatuses(userId: string) {
     where: { idempotencyKey: { in: identities.map((i) => syncKey(i.id)) } },
     select: { idempotencyKey: true, status: true, progress: true, error: true, result: true },
   });
-  return identities.map((i) => {
+  const games = await Promise.all(identities.map((i) => (i.puuid ? prisma.matchParticipant.count({ where: { userId, puuid: i.puuid } }) : 0)));
+  return identities.map((i, n) => {
     const j = jobs.find((x) => x.idempotencyKey === syncKey(i.id));
-    return { identityId: i.id, riotId: `${i.gameName}#${i.tagLine}`, primary: i.isPrimary, job: j ? { status: j.status, progress: j.progress, error: j.error, result: j.result } : null };
+    return { identityId: i.id, riotId: `${i.gameName}#${i.tagLine}`, primary: i.isPrimary, games: games[n]!, job: j ? { status: j.status, progress: j.progress, error: j.error, result: j.result } : null };
   });
 }
 
@@ -206,24 +212,52 @@ async function syncHistory(job: AnalysisJob, client?: RiotClient, deadline?: num
   const puuid = await ensurePuuid(identity, c);
   // Rang tout de suite (un seul appel) : sans attendre la fin d'un long import d'historique.
   await refreshRank(userId, identity.id, c).catch(() => null);
-  const counts = { imported: 0, linked: 0, already: 0 };
+  const counts = { imported: 0, linked: 0, already: 0, skipped: 0 };
+  const state = (seen: number, total: number | null) => ({ mode, ...counts, scanned: seen, total, max });
   let seen = 0;
-  outer: for (let start = 0; seen < max; start += PAGE) {
-    const ids = await c.matchIds(puuid, identity.platform, Math.min(PAGE, max - seen), start);
-    if (!ids.length) break;
-    for (const id of ids) {
-      if (seen >= max) break outer;
-      // Hébergement sans worker (Vercel) : on rend la main avant la limite de durée, la suite reprend au prochain passage
-      // (les parties déjà importées sont sautées sans appel à Riot).
-      if (deadline && Date.now() > deadline) return { mode, ...counts, scanned: seen, max, partial: true as const };
-      const status = await importOne(userId, puuid, id, c, seen < TIMELINE_RECENT);
-      counts[status]++;
-      seen++;
-      await setJobProgress(job.id, (seen / max) * 100);
-      // Incrémental : l'historique est à jour dès qu'on retrouve une partie déjà importée pour ce compte.
-      if (mode === "incremental" && status === "already") break outer;
+  let total: number | null = null;
+  try {
+    // 1. Liste des parties : tout l'historique (complet), ou jusqu'à retrouver une page déjà connue (incrémental).
+    const ids: string[] = [];
+    const known = new Map<string, boolean>(); // partie en base → déjà reliée à un compte CoachGG
+    for (let start = 0; start < max; start += PAGE) {
+      const page = (await c.matchIds(puuid, identity.platform, Math.min(PAGE, max - start), start)).slice(0, max - start);
+      ids.push(...page);
+      const rows = page.length
+        ? await prisma.matchParticipant.findMany({ where: { puuid, match: { riotMatchId: { in: page } } }, select: { userId: true, match: { select: { riotMatchId: true } } } })
+        : [];
+      for (const r of rows) known.set(r.match.riotMatchId!, !!r.userId);
+      if (page.length < PAGE || (mode === "incremental" && known.has(page[page.length - 1]!))) break;
     }
-    if (ids.length < PAGE) break;
+    total = ids.length;
+    await prisma.analysisJob.update({ where: { id: job.id }, data: { result: state(0, total) } }); // avancement affiché : « x sur total »
+
+    // 2. Import des parties manquantes, de la plus récente à la plus ancienne.
+    for (const [i, id] of ids.entries()) {
+      if (known.get(id)) {
+        counts.already++;
+        seen++;
+        continue; // déjà importée : ni appel à Riot ni requête à la base
+      }
+      // Hébergement sans worker (Vercel) : on rend la main avant la limite de durée, la suite reprend au prochain passage.
+      if (deadline && Date.now() > deadline) return { ...state(seen, total), partial: true as const, retryInMs: 0 };
+      try {
+        counts[await importOne(userId, puuid, id, c, i < TIMELINE_RECENT)]++;
+      } catch (e) {
+        // Une seule partie illisible (supprimée chez Riot, format inattendu) ne doit pas arrêter tout l'historique.
+        // Clé refusée, quota ou panne de Riot : on s'arrête (reprise plus tard), sauf dernière tentative d'une panne.
+        const status = e instanceof RiotApiError ? e.status : 0;
+        if ([401, 403, 429].includes(status) || (status >= 500 && job.attempts < job.maxAttempts)) throw e;
+        counts.skipped++;
+        console.error(`[riot] partie ${id} ignorée :`, e instanceof Error ? e.message : e);
+      }
+      seen++;
+      await setJobProgress(job.id, (seen / total) * 100);
+    }
+  } catch (e) {
+    // Quota Riot plein et pas le temps d'attendre : ce n'est pas un échec, l'import reprend où il en est.
+    if (deadline && e instanceof RiotApiError && e.status === 429) return { ...state(seen, total), partial: true as const, retryInMs: e.retryAfterMs ?? 60_000 };
+    throw e;
   }
   await prisma.gameIdentity.update({ where: { id: identity.id }, data: { historySyncedAt: new Date() } });
   const added = counts.imported + counts.linked;
@@ -234,7 +268,7 @@ async function syncHistory(job: AnalysisJob, client?: RiotClient, deadline?: num
       body: `${identity.gameName}#${identity.tagLine} : ${added} partie(s) ajoutée(s) à votre historique.`,
       link: "/app/matches",
     });
-  return { mode, ...counts, scanned: seen, max };
+  return state(seen, total);
 }
 
 /** Met à jour le rang (LEAGUE-V4) de l'identité Riot de l'utilisateur. */
@@ -258,20 +292,35 @@ export async function refreshRank(userId: string, identityId: string, client: Ri
   return prisma.gameIdentity.update({ where: { id: identity.id }, data: { puuid, rank, rankFetchedAt: new Date() } });
 }
 
+/** Durée de vie maximale d'une fonction Vercel (maxDuration des pages) : au-delà, une tâche « en cours » est morte. */
+const INLINE_MAX_MS = 5 * 60_000;
+
 /**
  * Hébergement sans worker (Vercel) : la synchronisation avance par tranches pendant les visites (after()),
  * dans la limite de durée d'une requête. Sur le serveur (docker compose), c'est le worker qui s'en charge.
+ * Renvoie false s'il n'y avait rien à faire.
  */
-export async function runRiotSyncInline(budgetMs = 45_000) {
-  if (!process.env.VERCEL || !env.riotApiKey) return;
+export async function runRiotSyncInline(budgetMs = 230_000): Promise<boolean> {
+  if (!process.env.VERCEL || !env.riotApiKey) return false;
+  // Fonction coupée en plein import : on libère la tâche sans attendre le délai général (15 min).
+  await prisma.analysisJob.updateMany({
+    where: { type: "RIOT_SYNC", status: "RUNNING", lockedBy: { startsWith: "inline:" }, lockedAt: { lt: new Date(Date.now() - INLINE_MAX_MS) } },
+    data: { status: "PENDING", lockedAt: null, lockedBy: null, runAfter: new Date(), attempts: 0 },
+  });
   const job = await claimNextJob(`inline:${process.pid}`, { only: ["RIOT_SYNC"] });
-  if (!job) return;
+  if (!job) return false;
+  const deadline = Date.now() + budgetMs;
   try {
-    const r = await runRiotSync(job, riotClient(undefined, { maxRetries: 3, maxWaitSec: 15 }), { deadline: Date.now() + budgetMs });
-    if ("partial" in r && r.partial)
-      await prisma.analysisJob.update({ where: { id: job.id }, data: { status: "PENDING", lockedAt: null, lockedBy: null, runAfter: new Date(), attempts: { decrement: 1 } } });
-    else await completeJob(job, r);
+    const r = await runRiotSync(job, riotClient(undefined, { maxRetries: 6, maxWaitSec: 125, deadline }), { deadline });
+    if ("partial" in r) {
+      const { retryInMs, ...result } = r;
+      await prisma.analysisJob.update({
+        where: { id: job.id },
+        data: { status: "PENDING", result, lockedAt: null, lockedBy: null, runAfter: new Date(Date.now() + retryInMs), attempts: { decrement: 1 } },
+      });
+    } else await completeJob(job, r);
   } catch (e) {
     await failJob(job, e).catch(() => {});
   }
+  return true;
 }

@@ -9,7 +9,7 @@ import type { AnalysisJob } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { enqueueJob, setJobProgress } from "./jobs";
-import { type RiotClient, type RiotMatch, riotClient } from "./riot/client";
+import { RiotApiError, type RiotClient, type RiotMatch, riotClient } from "./riot/client";
 import { META_MODES, META_TIERS, type MetaMode, bucketKeys, metaPatchKey, metaRows, parseMetaKey, patchOfKey, laneRows, tierList, timelineChoices, type MetaRows } from "@/lib/riot/meta";
 import { ddItems, isFinishedItem } from "./riot/ddragon";
 
@@ -34,70 +34,82 @@ export function metaConfig() {
   };
 }
 
-/** Ajoute les lignes d'une partie aux agrégats (une requête par table, additions atomiques). */
-export async function applyMetaRows(riotMatchId: string, platform: string, r: MetaRows, tier: string | null = null) {
-  const v = <T,>(rows: T[], f: (x: T) => Prisma.Sql) => Prisma.join(rows.map(f));
-  await prisma.$transaction(async (tx) => {
-    // Idempotent : une partie déjà comptée ne l'est pas deux fois.
-    const inserted = await tx.$executeRaw`INSERT INTO "MetaMatch" ("riotMatchId","platform","patch") VALUES (${riotMatchId}, ${platform}, ${r.patch}) ON CONFLICT DO NOTHING`;
-    if (!inserted) return;
-    // Seaux : tous rangs et serveurs, ce serveur, ce rang, ce rang sur ce serveur.
-    for (const patch of bucketKeys(r.patch, tier, platform)) {
-      await tx.$executeRaw`INSERT INTO "MetaPatch" ("patch","games") VALUES (${patch}, 1) ON CONFLICT ("patch") DO UPDATE SET "games" = "MetaPatch"."games" + 1`;
-      await tx.$executeRaw`INSERT INTO "MetaChampionStat" ("patch","championId","role","games","wins") VALUES ${v(r.champs, (c) => Prisma.sql`(${patch}, ${c.championId}, ${c.role}, 1, ${c.win ? 1 : 0})`)}
-        ON CONFLICT ("patch","championId","role") DO UPDATE SET "games" = "MetaChampionStat"."games" + 1, "wins" = "MetaChampionStat"."wins" + EXCLUDED."wins"`;
-      if (r.bans.length)
-        await tx.$executeRaw`INSERT INTO "MetaBan" ("patch","championId","bans") VALUES ${v(r.bans, (b) => Prisma.sql`(${patch}, ${b}, 1)`)}
-          ON CONFLICT ("patch","championId") DO UPDATE SET "bans" = "MetaBan"."bans" + 1`;
-      if (r.items.length)
-        await tx.$executeRaw`INSERT INTO "MetaItemStat" ("patch","championId","role","itemId","games","wins") VALUES ${v(r.items, (i) => Prisma.sql`(${patch}, ${i.championId}, ${i.role}, ${i.itemId}, 1, ${i.win ? 1 : 0})`)}
-          ON CONFLICT ("patch","championId","role","itemId") DO UPDATE SET "games" = "MetaItemStat"."games" + 1, "wins" = "MetaItemStat"."wins" + EXCLUDED."wins"`;
-      if (r.runes.length)
-        await tx.$executeRaw`INSERT INTO "MetaRunePage" ("patch","championId","role","pageKey","games","wins") VALUES ${v(r.runes, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.pageKey}, 1, ${x.win ? 1 : 0})`)}
-          ON CONFLICT ("patch","championId","role","pageKey") DO UPDATE SET "games" = "MetaRunePage"."games" + 1, "wins" = "MetaRunePage"."wins" + EXCLUDED."wins"`;
-      if (r.choices.length)
-        await tx.$executeRaw`INSERT INTO "MetaChoice" ("patch","championId","role","kind","key","games","wins") VALUES ${v(r.choices, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.kind}, ${x.key}, 1, ${x.win ? 1 : 0})`)}
-          ON CONFLICT ("patch","championId","role","kind","key") DO UPDATE SET "games" = "MetaChoice"."games" + 1, "wins" = "MetaChoice"."wins" + EXCLUDED."wins"`;
-      if (r.matchups.length)
-        await tx.$executeRaw`INSERT INTO "MetaMatchup" ("patch","championId","role","opponentId","games","wins") VALUES ${v(r.matchups, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.opponentId}, 1, ${x.win ? 1 : 0})`)}
-          ON CONFLICT ("patch","championId","role","opponentId") DO UPDATE SET "games" = "MetaMatchup"."games" + 1, "wins" = "MetaMatchup"."wins" + EXCLUDED."wins"`;
-      if (r.lanes?.length)
-        await tx.$executeRaw`INSERT INTO "MetaLaneStat" ("patch","championId","role","minute","games","gold","cs","xp","goldDiff","csDiff","xpDiff") VALUES ${v(r.lanes, (x) => Prisma.sql`(${patch}, ${x.championId}, ${x.role}, ${x.minute}, 1, ${x.gold}, ${x.cs}, ${x.xp}, ${x.goldDiff}, ${x.csDiff}, ${x.xpDiff})`)}
-          ON CONFLICT ("patch","championId","role","minute") DO UPDATE SET "games" = "MetaLaneStat"."games" + 1, "gold" = "MetaLaneStat"."gold" + EXCLUDED."gold", "cs" = "MetaLaneStat"."cs" + EXCLUDED."cs", "xp" = "MetaLaneStat"."xp" + EXCLUDED."xp",
-            "goldDiff" = "MetaLaneStat"."goldDiff" + EXCLUDED."goldDiff", "csDiff" = "MetaLaneStat"."csDiff" + EXCLUDED."csDiff", "xpDiff" = "MetaLaneStat"."xpDiff" + EXCLUDED."xpDiff"`;
-    }
-    // Moyennes de performance : par champion, et tous champions du rôle (championId 0), dans chaque seau.
-    if (r.perf?.length)
-      for (const patch of bucketKeys(r.patch, tier, platform)) {
-        // Regroupées par (rôle, champion) avant l'insertion : deux joueurs du même rôle ne peuvent pas viser la même ligne
-        // dans une seule requête « ON CONFLICT ».
-        const agg = new Map<string, { role: string; championId: number; n: number; s: Record<string, number> }>();
-        for (const x of r.perf)
-          for (const championId of [x.championId, 0]) {
-            const k = `${x.role}|${championId}`;
-            const a = agg.get(k) ?? { role: x.role, championId, n: 0, s: {} };
-            a.n++;
-            for (const st of ["cs", "gold", "dmg", "vision", "kp", "deaths"] as const) {
-              a.s[`${st}Sum`] = (a.s[`${st}Sum`] ?? 0) + x[st];
-              a.s[`${st}Sq`] = (a.s[`${st}Sq`] ?? 0) + x[st] * x[st];
-            }
-            agg.set(k, a);
-          }
-        const rows = [...agg.values()];
-        await tx.$executeRaw`INSERT INTO "MetaBenchmark" ("patch","role","championId","games","csSum","csSq","goldSum","goldSq","dmgSum","dmgSq","visionSum","visionSq","kpSum","kpSq","deathsSum","deathsSq")
-          VALUES ${v(rows, (x) => Prisma.sql`(${patch}, ${x.role}, ${x.championId}, ${x.n}, ${x.s.csSum}, ${x.s.csSq}, ${x.s.goldSum}, ${x.s.goldSq}, ${x.s.dmgSum}, ${x.s.dmgSq}, ${x.s.visionSum}, ${x.s.visionSq}, ${x.s.kpSum}, ${x.s.kpSq}, ${x.s.deathsSum}, ${x.s.deathsSq})`)}
-          ON CONFLICT ("patch","role","championId") DO UPDATE SET "games" = "MetaBenchmark"."games" + EXCLUDED."games",
-            "csSum" = "MetaBenchmark"."csSum" + EXCLUDED."csSum", "csSq" = "MetaBenchmark"."csSq" + EXCLUDED."csSq",
-            "goldSum" = "MetaBenchmark"."goldSum" + EXCLUDED."goldSum", "goldSq" = "MetaBenchmark"."goldSq" + EXCLUDED."goldSq",
-            "dmgSum" = "MetaBenchmark"."dmgSum" + EXCLUDED."dmgSum", "dmgSq" = "MetaBenchmark"."dmgSq" + EXCLUDED."dmgSq",
-            "visionSum" = "MetaBenchmark"."visionSum" + EXCLUDED."visionSum", "visionSq" = "MetaBenchmark"."visionSq" + EXCLUDED."visionSq",
-            "kpSum" = "MetaBenchmark"."kpSum" + EXCLUDED."kpSum", "kpSq" = "MetaBenchmark"."kpSq" + EXCLUDED."kpSq",
-            "deathsSum" = "MetaBenchmark"."deathsSum" + EXCLUDED."deathsSum", "deathsSq" = "MetaBenchmark"."deathsSq" + EXCLUDED."deathsSq"`;
-      }
-    if (r.players.length)
-      await tx.$executeRaw`INSERT INTO "MetaPlayerChampion" ("puuid","championId","platform","riotId","games","wins","lastPlayed") VALUES ${v(r.players, (x) => Prisma.sql`(${x.puuid}, ${x.championId}, ${platform}, ${x.riotId}, 1, ${x.win ? 1 : 0}, now())`)}
-        ON CONFLICT ("puuid","championId") DO UPDATE SET "games" = "MetaPlayerChampion"."games" + 1, "wins" = "MetaPlayerChampion"."wins" + EXCLUDED."wins", "riotId" = COALESCE(EXCLUDED."riotId", "MetaPlayerChampion"."riotId"), "lastPlayed" = now()`;
-  });
+export type MetaEntry = { id: string; rows: MetaRows; tier: string | null };
+
+/** Ajoute les lignes d'une partie aux agrégats. */
+export const applyMetaRows = (riotMatchId: string, platform: string, r: MetaRows, tier: string | null = null) => applyMetaBatch([{ id: riotMatchId, rows: r, tier }], platform);
+
+/**
+ * Ajoute plusieurs parties aux agrégats : une requête par table pour tout le lot (la base regroupe et additionne),
+ * quel que soit le nombre de parties. Idempotent : une partie déjà comptée ne l'est pas deux fois.
+ */
+export async function applyMetaBatch(entries: MetaEntry[], platform: string) {
+  if (!entries.length) return;
+  const PERF = ["cs", "gold", "dmg", "vision", "kp", "deaths"] as const;
+  await prisma.$transaction(
+    async (tx) => {
+      const ids = JSON.stringify(entries.map((e) => ({ id: e.id, patch: e.rows.patch })));
+      const inserted = new Set(
+        (
+          await tx.$queryRaw<{ id: string }[]>`INSERT INTO "MetaMatch" ("riotMatchId","platform","patch")
+            SELECT x.id, ${platform}, x.patch FROM jsonb_to_recordset(${ids}::jsonb) AS x(id text, patch text) ORDER BY x.id
+            ON CONFLICT DO NOTHING RETURNING "riotMatchId" AS id`
+        ).map((x) => x.id),
+      );
+      const news = [...new Map(entries.filter((e) => inserted.has(e.id)).map((e) => [e.id, e])).values()];
+      if (!news.length) return;
+      // Seaux : tous rangs et serveurs, ce serveur, ce rang, ce rang sur ce serveur.
+      const spread = <T extends object>(f: (r: MetaRows) => T[]) => news.flatMap((e) => bucketKeys(e.rows.patch, e.tier, platform).flatMap((patch) => f(e.rows).map((x) => ({ ...x, patch }))));
+      /** Additionne `sums` par clé. Noms de tables et de colonnes fixes (jamais une donnée reçue) ; valeurs en paramètre. */
+      const add = async (table: string, keys: [string, string][], sums: [string, string][], rows: object[]) => {
+        if (!rows.length) return;
+        const q = (c: string) => `"${c}"`;
+        const k = keys.map(([c]) => q(c)).join(",");
+        await tx.$executeRawUnsafe(
+          `INSERT INTO "${table}" (${k},${sums.map(([c]) => q(c)).join(",")})
+           SELECT ${k},${sums.map(([c]) => `SUM(${q(c)})`).join(",")} FROM jsonb_to_recordset($1::jsonb) AS x(${[...keys, ...sums].map(([c, t]) => `${q(c)} ${t}`).join(",")})
+           GROUP BY ${k} ORDER BY ${k}
+           ON CONFLICT (${k}) DO UPDATE SET ${sums.map(([c]) => `${q(c)} = "${table}".${q(c)} + EXCLUDED.${q(c)}`).join(", ")}`,
+          JSON.stringify(rows),
+        );
+      };
+      const PATCH: [string, string] = ["patch", "text"];
+      const CHAMP: [string, string][] = [PATCH, ["championId", "int"], ["role", "text"]];
+      const GW: [string, string][] = [["games", "int"], ["wins", "int"]];
+      const gw = <T extends { win: boolean }>(x: T) => ({ ...x, games: 1, wins: x.win ? 1 : 0 });
+      await add("MetaPatch", [PATCH], [["games", "int"]], spread(() => [{ games: 1 }]));
+      await add("MetaChampionStat", CHAMP, GW, spread((r) => r.champs.map(gw)));
+      await add("MetaBan", [PATCH, ["championId", "int"]], [["bans", "int"]], spread((r) => r.bans.map((championId) => ({ championId, bans: 1 }))));
+      await add("MetaItemStat", [...CHAMP, ["itemId", "int"]], GW, spread((r) => r.items.map(gw)));
+      await add("MetaRunePage", [...CHAMP, ["pageKey", "text"]], GW, spread((r) => r.runes.map(gw)));
+      await add("MetaChoice", [...CHAMP, ["kind", "text"], ["key", "text"]], GW, spread((r) => r.choices.map(gw)));
+      await add("MetaMatchup", [...CHAMP, ["opponentId", "int"]], GW, spread((r) => r.matchups.map(gw)));
+      await add(
+        "MetaLaneStat",
+        [...CHAMP, ["minute", "int"]],
+        (["games", "gold", "cs", "xp", "goldDiff", "csDiff", "xpDiff"] as const).map((c) => [c, "int"]),
+        spread((r) => (r.lanes ?? []).map((x) => ({ ...x, games: 1 }))),
+      );
+      // Moyennes de performance : par champion, et tous champions du rôle (championId 0), dans chaque seau.
+      await add(
+        "MetaBenchmark",
+        [PATCH, ["role", "text"], ["championId", "int"]],
+        [["games", "int"], ...PERF.flatMap((c): [string, string][] => [[`${c}Sum`, "float8"], [`${c}Sq`, "float8"]])],
+        spread((r) =>
+          (r.perf ?? []).flatMap((x) =>
+            [x.championId, 0].map((championId) => ({ role: x.role, championId, games: 1, ...Object.fromEntries(PERF.flatMap((c) => [[`${c}Sum`, x[c]], [`${c}Sq`, x[c] * x[c]]])) })),
+          ),
+        ),
+      );
+      const players = JSON.stringify(news.flatMap((e) => e.rows.players.map(gw)));
+      await tx.$executeRaw`INSERT INTO "MetaPlayerChampion" ("puuid","championId","platform","riotId","games","wins","lastPlayed")
+        SELECT x.puuid, x."championId", ${platform}, MAX(x."riotId"), SUM(x.games), SUM(x.wins), now()
+        FROM jsonb_to_recordset(${players}::jsonb) AS x(puuid text, "championId" int, "riotId" text, games int, wins int)
+        GROUP BY x.puuid, x."championId" ORDER BY x.puuid, x."championId"
+        ON CONFLICT ("puuid","championId") DO UPDATE SET "games" = "MetaPlayerChampion"."games" + EXCLUDED."games", "wins" = "MetaPlayerChampion"."wins" + EXCLUDED."wins", "riotId" = COALESCE(EXCLUDED."riotId", "MetaPlayerChampion"."riotId"), "lastPlayed" = now()`;
+    },
+    { timeout: 30_000, maxWait: 10_000 },
+  );
 }
 
 const shuffle = <T,>(a: T[]) => {
@@ -110,14 +122,14 @@ const shuffle = <T,>(a: T[]) => {
 };
 
 /** Joueurs d'un rang : ligues Challenger/Grand maître/Maître, sinon une division et une page au hasard. */
-async function seedsFor(client: RiotClient, platform: string, tier: string): Promise<string[]> {
+async function seedsFor(client: RiotClient, platform: string, tier: string, onError: (e: unknown) => void = () => {}): Promise<string[]> {
   if (tier === "CHALLENGER" || tier === "GRANDMASTER" || tier === "MASTER") {
-    const l = await client.apexLeague(tier.toLowerCase() as "challenger", "RANKED_SOLO_5x5", platform).catch(() => ({ entries: [] }));
+    const l = await client.apexLeague(tier.toLowerCase() as "challenger", "RANKED_SOLO_5x5", platform).catch((e) => (onError(e), { entries: [] }));
     return l.entries.map((e) => e.puuid);
   }
   const div = ["I", "II", "III", "IV"][Math.floor(Math.random() * 4)]!;
   const page = 1 + Math.floor(Math.random() * 3);
-  return (await client.leagueExp(tier, div, page, platform).catch(() => [])).map((e) => e.puuid);
+  return (await client.leagueExp(tier, div, page, platform).catch((e) => (onError(e), []))).map((e) => e.puuid);
 }
 
 /**
@@ -126,7 +138,7 @@ async function seedsFor(client: RiotClient, platform: string, tier: string): Pro
  * du joueur par lequel on l'a trouvée (approximation habituelle des sites de statistiques). Parties déjà comptées
  * ignorées sans requête. Avec `timelines`, une requête de plus par partie (ordre des sorts et des objets).
  */
-export async function crawlMeta(platform: string, max: number, client: RiotClient, opts: { modes?: MetaMode[]; timelines?: boolean; tiers?: string[]; onProgress?: (added: number) => Promise<void> } = {}) {
+export async function crawlMeta(platform: string, max: number, client: RiotClient, opts: { modes?: MetaMode[]; timelines?: boolean; tiers?: string[]; onProgress?: (added: number) => Promise<void>; deadline?: number; shouldStop?: () => Promise<boolean> } = {}) {
   const modes = opts.modes?.length ? opts.modes : (["RANKED"] as MetaMode[]);
   const tiers = opts.tiers?.length ? opts.tiers : ["CHALLENGER", "GRANDMASTER"];
   const items = opts.timelines ? await ddItems().catch(() => null) : null;
@@ -138,26 +150,40 @@ export async function crawlMeta(platform: string, max: number, client: RiotClien
   const per = Math.max(1, Math.ceil(max / (modes.length * tiers.length)));
   const byMode: Record<string, number> = {};
   const byTier: Record<string, number> = {};
+  // Durée limitée (Vercel) : arrêt à l'échéance, ou dès que Riot refuse (quota plein, clé expirée), au lieu d'insister.
+  let stopped = false;
+  const onError = (e: unknown) => {
+    if (opts.deadline && e instanceof RiotApiError && [401, 403, 429].includes(e.status)) stopped = true;
+  };
+  const over = () => (stopped ||= !!opts.deadline && Date.now() > opts.deadline);
+  const seen = new Set<string>();
+  const buffer: MetaEntry[] = [];
+  const flush = async () => {
+    await applyMetaBatch(buffer.splice(0), platform);
+    if (await opts.shouldStop?.()) stopped = true;
+  };
   for (const tier of tiers) {
-    const seeds = shuffle(await seedsFor(client, platform, tier));
+    const seeds = over() ? [] : shuffle(await seedsFor(client, platform, tier, onError));
     requests++;
     seedCount += seeds.length;
     for (const mode of modes) {
       let n = 0;
       for (const puuid of seeds) {
-        if (n >= per || added >= max) break;
-        const ids = await client.matchIds(puuid, platform, 20, 0, { queue: META_MODES[mode] }).catch(() => [] as string[]);
+        if (n >= per || added >= max || over()) break;
+        const ids = await client.matchIds(puuid, platform, 20, 0, { queue: META_MODES[mode] }).catch((e) => (onError(e), [] as string[]));
         requests++;
         if (!ids.length) continue;
         const known = new Set((await prisma.metaMatch.findMany({ where: { riotMatchId: { in: ids } }, select: { riotMatchId: true } })).map((m) => m.riotMatchId));
         for (const id of ids) {
-          if (n >= per || added >= max) break;
-          if (known.has(id)) continue;
+          if (n >= per || added >= max || over()) break;
+          if (known.has(id) || seen.has(id)) continue;
+          seen.add(id);
           let m: RiotMatch;
           try {
             m = await client.match(id);
             requests++;
-          } catch {
+          } catch (e) {
+            onError(e);
             continue;
           }
           const rows = m.info.queueId === META_MODES[mode] ? metaRows(m, mode) : null;
@@ -173,7 +199,8 @@ export async function crawlMeta(platform: string, max: number, client: RiotClien
               if (mode === "RANKED") rows.lanes = laneRows(tl, m);
             }
           }
-          await applyMetaRows(id, platform, rows, tier);
+          buffer.push({ id, rows, tier });
+          if (buffer.length >= 20) await flush();
           added++;
           if (opts.onProgress && added % 20 === 0) await opts.onProgress(added); // garde le verrou de la tâche
           n++;
@@ -183,6 +210,7 @@ export async function crawlMeta(platform: string, max: number, client: RiotClien
       }
     }
   }
+  await flush();
   return { platform, added, skipped, seeds: seedCount, requests, byMode, byTier };
 }
 
@@ -194,6 +222,48 @@ export async function runMetaCrawl(job: AnalysisJob) {
   const c = riotClient(undefined, { maxRetries: 6, maxWaitSec: 120 });
   const max = p.max ?? cfg.perRun;
   return crawlMeta(p.platform ?? "EUW1", max, c, { modes: cfg.modes, timelines: cfg.timelines, tiers: cfg.tiers, onProgress: (n) => setJobProgress(job.id, (n / max) * 100) });
+}
+
+const INLINE_KEY = "meta:inline";
+const INLINE_PAUSE_MS = 2 * 60_000;
+
+/**
+ * Hébergement sans worker (Vercel) : la collecte avance pendant les visites, une seule à la fois, et laisse la place
+ * dès qu'un joueur attend l'import de ses parties (même quota Riot).
+ */
+export async function runMetaCrawlInline(budgetMs = 230_000) {
+  const cfg = metaConfig();
+  if (!process.env.VERCEL || !env.riotApiKey || !cfg.platforms.length) return null;
+  const syncWaiting = async () => (await prisma.analysisJob.count({ where: { type: "RIOT_SYNC", status: { in: ["PENDING", "RUNNING"] } } })) > 0;
+  if (await syncWaiting()) return null;
+  const now = Date.now();
+  const lock = () =>
+    prisma.analysisJob.updateMany({
+      where: {
+        idempotencyKey: INLINE_KEY,
+        OR: [{ status: "RUNNING", lockedAt: { lt: new Date(now - 5 * 60_000) } }, { status: { not: "RUNNING" }, OR: [{ finishedAt: null }, { finishedAt: { lt: new Date(now - INLINE_PAUSE_MS) } }] }],
+      },
+      data: { status: "RUNNING", lockedAt: new Date(), lockedBy: "inline", startedAt: new Date(), error: null },
+    });
+  if (!(await lock()).count) {
+    if (await prisma.analysisJob.findUnique({ where: { idempotencyKey: INLINE_KEY }, select: { id: true } })) return null; // en cours, ou trop récente
+    await enqueueJob({ type: "META_CRAWL", idempotencyKey: INLINE_KEY, payload: { platform: cfg.platforms[0]!, max: cfg.perRun }, maxAttempts: 1 });
+    if (!(await lock()).count) return null;
+  }
+  const deadline = Date.now() + budgetMs;
+  const end = (data: Prisma.AnalysisJobUpdateManyMutationInput) =>
+    prisma.analysisJob.updateMany({ where: { idempotencyKey: INLINE_KEY }, data: { ...data, finishedAt: new Date(), lockedAt: null, lockedBy: null } });
+  try {
+    const client = riotClient(undefined, { maxRetries: 3, maxWaitSec: 125, deadline });
+    const platform = shuffle(cfg.platforms)[0]!;
+    // Sans timeline (une requête de moins par partie) ; rangs dans un ordre au hasard, la collecte pouvant s'arrêter avant la fin.
+    const r = await crawlMeta(platform, cfg.perRun, client, { modes: cfg.modes, tiers: shuffle(cfg.tiers), timelines: false, deadline, shouldStop: syncWaiting });
+    await end({ status: "SUCCEEDED", result: r, progress: 100 });
+    return r;
+  } catch (e) {
+    await end({ status: "FAILED", error: (e instanceof Error ? e.message : String(e)).slice(0, 500) });
+    return null;
+  }
 }
 
 /**

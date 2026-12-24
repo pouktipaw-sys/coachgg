@@ -55,6 +55,22 @@ describe("statistiques méta", () => {
     expect(d.bans.map((x) => x.championId)).not.toContain(8);
   });
 
+  it("collecte limitée dans le temps (Vercel) : s'arrête au premier refus de Riot en gardant ce qui est lu", async () => {
+    const games = Array.from({ length: 10 }, (_, i) => fakeRanked(`EUW1_${900 + i}`, true));
+    let calls = 0;
+    const client = new RiotClient("meta-quota", async (url: string) => {
+      const j = (x: unknown) => new Response(JSON.stringify(x), { status: 200 });
+      if (++calls > 7) return new Response("{}", { status: 429, headers: { "retry-after": "100" } });
+      if (url.includes("leagues/")) return j({ entries: [{ puuid: "A" }, { puuid: "B" }, { puuid: "C" }] });
+      if (url.includes("/ids?")) return j(games.map((g) => g.metadata.matchId));
+      return j(games.find((g) => url.endsWith(g.metadata.matchId)));
+    }, 3, 125, Date.now() + 20_000);
+    const r = await crawlMeta("EUW1", 1000, client, { deadline: Date.now() + 20_000 });
+    expect(r.added).toBe(5); // ligue + liste + 5 parties, puis refus
+    expect(calls).toBe(8); // aucune insistance
+    expect(await prisma.metaMatch.count()).toBe(5);
+  });
+
   it("planification : EUW1 par défaut dès qu'une clé existe, « OFF » pour couper, une collecte par créneau et par serveur", async () => {
     const before = process.env.META_CRAWL_PLATFORMS;
     const key = process.env.RIOT_API_KEY;

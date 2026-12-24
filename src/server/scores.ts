@@ -19,9 +19,10 @@ export async function computeAndStoreScores(matchId: string, cfg: ScoreConfig = 
   await ensureScoreVersion(cfg);
   const match = await prisma.match.findUniqueOrThrow({
     where: { id: matchId },
-    include: { participants: { include: { statistics: true } } },
+    include: { participants: { include: { statistics: true, scores: { where: { scoreVersionId: cfg.version }, select: { id: true } } } } },
   });
   const teamStats = (match.teamStats ?? {}) as TeamStats;
+  const fresh: Prisma.PerformanceScoreCreateManyInput[] = []; // premières notes : une seule insertion pour toute la partie
   for (const p of match.participants) {
     if (!p.statistics) continue;
     const s = p.statistics;
@@ -43,12 +44,17 @@ export async function computeAndStoreScores(matchId: string, cfg: ScoreConfig = 
       reliability: r.reliability,
       computedAt: new Date(),
     };
+    if (!p.scores.length) {
+      fresh.push({ participantId: p.id, scoreVersionId: cfg.version, ...data });
+      continue;
+    }
     await prisma.performanceScore.upsert({
       where: { participantId_scoreVersionId: { participantId: p.id, scoreVersionId: cfg.version } },
       update: data,
       create: { participantId: p.id, scoreVersionId: cfg.version, ...data },
     });
   }
+  if (fresh.length) await prisma.performanceScore.createMany({ data: fresh, skipDuplicates: true });
 }
 
 /** Historique de notes d'un joueur avant une date (même version ; même rôle si assez de parties). */

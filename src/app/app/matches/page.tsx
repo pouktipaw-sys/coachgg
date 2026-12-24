@@ -2,16 +2,17 @@ import Link from "next/link";
 import { Badge, EmptyState, PageHeader, StatTile } from "@/components/ui";
 import { MODE_LABELS, ROLE_LABELS, ScorePill, fmtDuration } from "@/components/stats";
 import { requirePageUser } from "@/server/auth/page";
-import { listUserMatches, parseMatchFilters } from "@/server/matches/queries";
+import { listUserMatches, userMatchTotals, parseMatchFilters } from "@/server/matches/queries";
 import { prisma } from "@/server/db";
 import { after } from "next/server";
-import { runRiotSyncInline, autoSyncIfDue, syncStatuses } from "@/server/riot/import";
+import { autoSyncIfDue, syncStatuses } from "@/server/riot/import";
+import { runInlineJobs } from "@/server/inline";
 import { RiotSyncStatus } from "@/components/riot/RiotSyncStatus";
 import { ChampionInput } from "@/components/ChampionInput";
 import { ChampIcon } from "@/components/explore/Bits";
 import { championIcons } from "@/server/riot/ddragon";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 export const metadata = { title: "Matchs & statistiques" };
 
 export default async function MatchesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -20,15 +21,16 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   const f = parseMatchFilters(sp);
   // Riot ID associé + clé configurée : import complet la première fois, puis mise à jour incrémentale.
   await autoSyncIfDue(user.id).catch(() => null);
-  after(() => runRiotSyncInline());
+  after(() => runInlineJobs());
   const [syncAccounts, accounts] = await Promise.all([
     syncStatuses(user.id),
     prisma.gameIdentity.findMany({ where: { userId: user.id }, select: { id: true, gameName: true, tagLine: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }),
   ]);
   const PER_PAGE = 50;
   const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-  const [fetched, teams, icons] = await Promise.all([
+  const [fetched, totals, teams, icons] = await Promise.all([
     listUserMatches(user.id, f, PER_PAGE + 1, (page - 1) * PER_PAGE),
+    userMatchTotals(user.id, f),
     prisma.team.findMany({ where: { memberships: { some: { userId: user.id } } }, select: { id: true, name: true } }),
     championIcons(),
   ]);
@@ -95,9 +97,8 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
       )}
 
       {rows.length > 0 && (() => {
-        // Indicateurs de la page affichée (parties réelles uniquement, filtres appliqués).
+        // Victoires : toutes les parties (filtres appliqués). Moyennes : parties de la page affichée. Réelles uniquement.
         const real = rows.filter((r) => !r.isDemo);
-        const w = real.filter((r) => r.me.win).length;
         const k = real.filter((r) => r.me.kills != null && r.me.deaths != null && r.me.assists != null);
         const c = real.filter((r) => r.me.creepScore != null && r.durationSec > 0);
         const sc = real.filter((r) => r.me.score != null);
@@ -107,9 +108,9 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
         const note = avg(sc.map((r) => r.me.score!));
         return (
           <section aria-label="Résumé des parties affichées" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile icon="trophy" label="Victoires" value={real.length ? `${Math.round((w / real.length) * 100)} %` : "—"} tone={real.length && w / real.length >= 0.5 ? "win" : "loss"} hint={`${w}V / ${real.length - w}D · ${real.length} partie(s)`} />
-            <StatTile icon="sword" label="KDA moyen" value={kda == null ? "—" : kda.toFixed(2).replace(".", ",")} tone="accent" hint={`${k.length} partie(s)`} />
-            <StatTile icon="coin" label="Sbires / min" value={cs == null ? "—" : cs.toFixed(1).replace(".", ",")} hint={`${c.length} partie(s)`} />
+            <StatTile icon="trophy" label="Victoires" value={totals.games ? `${Math.round((totals.wins / totals.games) * 100)} %` : "—"} tone={totals.games && totals.wins / totals.games >= 0.5 ? "win" : "loss"} hint={`${totals.wins}V / ${totals.losses}D · ${totals.games.toLocaleString("fr-FR")} partie(s) au total`} />
+            <StatTile icon="sword" label="KDA moyen" value={kda == null ? "—" : kda.toFixed(2).replace(".", ",")} tone="accent" hint={`sur les ${k.length} parties affichées`} />
+            <StatTile icon="coin" label="Sbires / min" value={cs == null ? "—" : cs.toFixed(1).replace(".", ",")} hint={`sur les ${c.length} parties affichées`} />
             <StatTile icon="flame" label="Note moyenne" value={note == null ? "—" : note.toFixed(1).replace(".", ",")} tone="accent" hint="expérimentale" />
           </section>
         );

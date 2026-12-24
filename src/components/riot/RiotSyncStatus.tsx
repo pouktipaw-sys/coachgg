@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/client";
 
 type Job = { status: string; progress: number; error: string | null; result: unknown } | null;
-export type SyncAccount = { identityId: string; riotId: string; primary: boolean; job: Job };
+export type SyncAccount = { identityId: string; riotId: string; primary: boolean; games: number; job: Job };
 
 const added = (j: Job) => {
   const r = (j?.result ?? null) as { imported?: number; linked?: number } | null;
   return (r?.imported ?? 0) + (r?.linked ?? 0);
 };
+
+const totalOf = (j: Job) => (j?.result as { total?: number | null } | null)?.total ?? null;
 
 export function RiotSyncStatus({ initial }: { initial: SyncAccount[] }) {
   const router = useRouter();
@@ -21,21 +23,31 @@ export function RiotSyncStatus({ initial }: { initial: SyncAccount[] }) {
   useEffect(() => {
     if (!active) return;
     let stop = false;
+    let shown = initial.reduce((n, a) => n + a.games, 0);
+    let refreshedAt = Date.now();
     const tick = async () => {
       try {
         const r = await api<{ accounts: SyncAccount[] }>("/api/riot/sync");
         if (stop) return;
         setAccounts(r.accounts);
-        router.refresh(); // les parties apparaissent au fur et à mesure
-        if (!r.accounts.some((a) => a.job?.status === "PENDING" || a.job?.status === "RUNNING")) return;
+        const games = r.accounts.reduce((n, a) => n + a.games, 0);
+        const done = !r.accounts.some((a) => a.job?.status === "PENDING" || a.job?.status === "RUNNING");
+        // Les parties apparaissent au fur et à mesure, sans recharger toute la page à chaque interrogation.
+        if (done || (games !== shown && Date.now() - refreshedAt > 30_000)) {
+          shown = games;
+          refreshedAt = Date.now();
+          router.refresh();
+        }
+        if (done) return;
       } catch {}
-      if (!stop) setTimeout(tick, 4000);
+      if (!stop) setTimeout(tick, 8000);
     };
     const t = setTimeout(tick, 2000);
     return () => {
       stop = true;
       clearTimeout(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, router]);
 
   async function resync(identityId?: string) {
@@ -65,11 +77,11 @@ export function RiotSyncStatus({ initial }: { initial: SyncAccount[] }) {
               {a.primary && <span className="badge text-xs">principal</span>}
               <span className="text-xs">
                 {running ? (
-                  <span className="text-accent-2">synchronisation… {j!.progress} %</span>
+                  <span className="text-accent-2">import en cours… {a.games.toLocaleString("fr-FR")}{totalOf(j) ? ` partie(s) sur ${Math.max(totalOf(j)!, a.games).toLocaleString("fr-FR")}` : " partie(s)"}</span>
                 ) : j?.status === "FAILED" ? (
                   <span className="text-loss">échec — {j.error}</span>
                 ) : j ? (
-                  <span className="text-win">à jour{added(j) ? ` (+${added(j)} partie(s))` : ""}</span>
+                  <span className="text-win">à jour · {a.games.toLocaleString("fr-FR")} partie(s){added(j) ? ` (+${added(j)} partie(s))` : ""}</span>
                 ) : (
                   <span className="text-muted">pas encore synchronisé</span>
                 )}
@@ -78,7 +90,8 @@ export function RiotSyncStatus({ initial }: { initial: SyncAccount[] }) {
           );
         })}
       </ul>
-      <p className="text-xs text-muted">Toutes les parties de chaque compte sont importées automatiquement, puis mises à jour à chaque visite (au plus toutes les 15 min).</p>
+      {active && <p className="text-xs text-accent-2">Riot limite la vitesse : compte environ 45 parties par minute. Garde cette page ouverte ; sinon l&apos;import reprend à ta prochaine visite.</p>}
+      <p className="text-xs text-muted">Les parties que Riot garde (environ 2 ans, pas toute la vie du compte) sont importées automatiquement, puis mises à jour à chaque visite (au plus toutes les 15 min).</p>
       {msg && <p className="text-xs text-loss">{msg}</p>}
     </div>
   );

@@ -4,9 +4,10 @@ import { Icon } from "@/components/icons";
 import { ScorePill, formatRank, type RankEntry } from "@/components/stats";
 import { requirePageUser } from "@/server/auth/page";
 import { after } from "next/server";
-import { runRiotSyncInline, autoSyncIfDue } from "@/server/riot/import";
+import { autoSyncIfDue } from "@/server/riot/import";
+import { runInlineJobs } from "@/server/inline";
 import { prisma } from "@/server/db";
-import { accountParticipantWhere, listUserMatches, parseMatchFilters } from "@/server/matches/queries";
+import { accountParticipantWhere, listUserMatches, userMatchTotals, parseMatchFilters } from "@/server/matches/queries";
 import { COMPONENT_LABELS, CURRENT_SCORE_CONFIG, type ComponentKey } from "@/lib/scoring/config";
 import { competitiveSummary, dashboardModeOf, gettingStarted } from "@/server/dashboard";
 import { latestPostGame, POSTGAME_WINDOW_MS } from "@/server/postgame";
@@ -19,23 +20,24 @@ import { activeChallenge, suggestChallenge } from "@/server/challenges";
 import { championIcons } from "@/server/riot/ddragon";
 import { ChampIcon } from "@/components/explore/Bits";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 export const metadata = { title: "Tableau de bord" };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requirePageUser();
   const sp = await searchParams;
   await autoSyncIfDue(user.id).catch(() => null);
-  after(() => runRiotSyncInline());
+  after(() => runInlineJobs());
   // Plusieurs comptes Riot : le tableau de bord suit le compte choisi (principal par défaut), ou tous réunis.
   const accounts = await prisma.gameIdentity.findMany({ where: { userId: user.id }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] });
   const allAccounts = sp.account === "all" && accounts.length > 1;
   const identity = allAccounts ? null : accounts.find((a) => a.id === sp.account) ?? accounts[0] ?? null;
   const accountFilter = accounts.length > 1 && identity ? accountParticipantWhere(identity) : {};
   const iconsP = championIcons();
-  const [profile, matches, jobs, scores] = await Promise.all([
+  const [profile, matches, totals, jobs, scores] = await Promise.all([
     prisma.playerProfile.findUnique({ where: { userId: user.id } }),
     listUserMatches(user.id, parseMatchFilters({ account: accounts.length > 1 && identity ? identity.id : undefined }), 20),
+    userMatchTotals(user.id, parseMatchFilters({ account: accounts.length > 1 && identity ? identity.id : undefined })),
     prisma.analysisJob.groupBy({ by: ["status"], where: { recording: { ownerId: user.id }, status: { in: ["PENDING", "RUNNING", "FAILED"] } }, _count: { _all: true } }),
     prisma.performanceScore.findMany({
       where: { scoreVersionId: CURRENT_SCORE_CONFIG.version, overall: { not: null }, participant: { userId: user.id, ...accountFilter, match: { isDemo: false } } },
@@ -152,9 +154,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {competitive && <CompetitivePanel s={competitive} />}
 
       {/* ───────── Tes chiffres (parties réelles uniquement) ───────── */}
+      {totals.games > 0 && (
+        <p className="text-sm text-muted" data-testid="total-games">
+          <strong className="text-text">{totals.games.toLocaleString("fr-FR")}</strong> partie(s) importée(s) · {totals.wins}V / {totals.losses}D
+          {mainRank && <> · {mainRank.label} cette saison : <strong className="text-text">{(mainRank.wins + mainRank.losses).toLocaleString("fr-FR")}</strong></>}
+        </p>
+      )}
       {real.length > 0 && (
         <section aria-label="Indicateurs" className="grid grid-cols-3 gap-3">
-          <StatTile label="Victoires" value={winrate == null ? "—" : `${winrate} %`} tone={winrate == null ? "default" : winrate >= 50 ? "win" : "loss"} hint={`${real.length} dernières`} />
+          <StatTile label="Victoires" value={winrate == null ? "—" : `${winrate} %`} tone={winrate == null ? "default" : winrate >= 50 ? "win" : "loss"} hint={`sur tes ${real.length} dernières`} />
           <StatTile label="KDA" value={kda == null ? "—" : kda.toFixed(1).replace(".", ",")} tone="accent" />
           <StatTile label="Sbires/min" value={csMin == null ? "—" : csMin.toFixed(1).replace(".", ",")} />
         </section>

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { runInlineJobs } from "@/server/inline";
 import { PageHeader, SectionHeader } from "@/components/ui";
 import { ChampIcon, ROLE_FR, Winrate } from "@/components/explore/Bits";
 import { ChampionInput, ChampionMultiInput } from "@/components/ChampionInput";
@@ -10,10 +12,12 @@ import { draftAdvice } from "@/server/meta";
 
 export const metadata = { title: "Aide à la sélection" };
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 const ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 
 export default async function DraftPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requirePageUser();
+  after(() => runInlineJobs());
   const sp = await searchParams;
   const profile = await prisma.playerProfile.findUnique({ where: { userId: user.id }, select: { primaryRole: true } });
   const role = ROLES.includes(sp.role as (typeof ROLES)[number]) ? sp.role! : profile?.primaryRole ?? "MIDDLE";

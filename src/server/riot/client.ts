@@ -35,7 +35,8 @@ export function regionalRoute(platform: string): "europe" | "americas" | "asia" 
 const accountRoute = (platform: string) => (regionalRoute(platform) === "sea" ? "asia" : regionalRoute(platform));
 
 export class RiotApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** retryAfterMs : attente demandée quand le quota Riot est plein (429). */
+  constructor(public status: number, message: string, public retryAfterMs?: number) {
     super(message);
   }
 }
@@ -67,7 +68,12 @@ export function rateLimitPause(limits: string | null, counts: string | null): nu
 
 export class RiotClient {
   /** maxWaitSec : attente maximale respectée sur un 429 (tâches de fond : jusqu'à 2 min). */
-  constructor(private key: string, private fetcher: FetchLike = fetch, private maxRetries = 2, private maxWaitSec = 10) {}
+  constructor(private key: string, private fetcher: FetchLike = fetch, private maxRetries = 2, private maxWaitSec = 10, private deadline?: number) {}
+
+  /** Hébergement à durée limitée (Vercel) : plutôt que d'être coupé pendant l'attente du quota, on rend la main (429). */
+  private assertCanWait(ms: number) {
+    if (this.deadline && Date.now() + ms > this.deadline) throw new RiotApiError(429, "Limite de requêtes Riot atteinte, réessayez plus tard.", ms);
+  }
 
   /**
    * Durée de cache des réponses par type d'appel (production uniquement : un client de test, avec son propre accès
@@ -92,6 +98,7 @@ export class RiotClient {
   private async fetchJson<T>(url: string): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const wait = (pauseUntil.get(this.key) ?? 0) - Date.now();
+      if (wait > 0) this.assertCanWait(wait);
       if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, this.maxWaitSec * 1000)));
       let res: Response;
       try {
@@ -104,6 +111,7 @@ export class RiotClient {
       if (res.ok) return (await res.json()) as T;
       if (res.status === 429 && attempt < this.maxRetries) {
         const wait = Math.min(this.maxWaitSec, Number(res.headers.get("retry-after") ?? 1));
+        this.assertCanWait(wait * 1000);
         await new Promise((r) => setTimeout(r, wait * 1000));
         continue;
       }
@@ -238,10 +246,10 @@ export function participantTimeline(t: RiotTimeline, puuid: string) {
 
 export const RANKED_QUEUES: Record<string, string> = { RANKED_SOLO_5x5: "Classée solo/duo", RANKED_FLEX_SR: "Classée flexible" };
 
-export function riotClient(fetcher?: FetchLike, opts: { maxRetries?: number; maxWaitSec?: number } = {}): RiotClient {
+export function riotClient(fetcher?: FetchLike, opts: { maxRetries?: number; maxWaitSec?: number; deadline?: number } = {}): RiotClient {
   const key = env.riotApiKey;
   if (!key) throw new RiotNotConfiguredError();
-  return new RiotClient(key, fetcher, opts.maxRetries ?? 2, opts.maxWaitSec ?? 10);
+  return new RiotClient(key, fetcher, opts.maxRetries ?? 2, opts.maxWaitSec ?? 10, opts.deadline);
 }
 
 // ───────────── Types (sous-ensemble utilisé) et conversion ─────────────
