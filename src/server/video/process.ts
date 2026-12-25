@@ -4,10 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import type { AnalysisJob } from "@prisma/client";
 import { prisma } from "../db";
-import { storage, recordingPrefix } from "../storage";
+import { blobStore, storage, recordingPrefix } from "../storage";
 import { env } from "@/lib/env";
 import { JobCancelledError, PermanentJobError, setJobProgress } from "../jobs";
-import { MediaError, makePlayback, makeThumbnail, probe } from "./ffmpeg";
+import { MediaError, isBrowserReady, makePlayback, makeThumbnail, probe } from "./ffmpeg";
 import { notify } from "../notifications";
 
 export async function processRecording(job: AnalysisJob) {
@@ -37,7 +37,9 @@ export async function processRecording(job: AnalysisJob) {
     let lastReport = 0;
     let pending: Promise<void> | null = null;
     let cancelled = false;
-    const { remuxed } = await makePlayback(input, out, meta, {
+    // Vercel Blob : une vidéo déjà lisible par les navigateurs est gardée telle quelle (ni copie ni second envoi).
+    const asIs = blobStore() !== null && isBrowserReady(meta);
+    const { remuxed } = asIs ? { remuxed: false } : await makePlayback(input, out, meta, {
       signal: abort.signal,
       onProgress: (pct) => {
         if (Date.now() - lastReport < 2000 || pending) return;
@@ -60,7 +62,7 @@ export async function processRecording(job: AnalysisJob) {
     const thumb = path.join(tmp, "thumb.jpg");
     let thumbOk = true;
     try {
-      await makeThumbnail(out, thumb, meta.durationMs);
+      await makeThumbnail(asIs ? input : out, thumb, meta.durationMs);
     } catch {
       thumbOk = false; // miniature facultative : ne bloque pas la lecture
     }
@@ -70,19 +72,21 @@ export async function processRecording(job: AnalysisJob) {
     if (!still) throw new JobCancelledError("Vidéo supprimée pendant le traitement.");
 
     const prefix = recordingPrefix(rec.ownerId, rec.id);
-    await st.importFile(`${prefix}playback.mp4`, out);
+    const playbackKey = asIs ? rec.originalKey : `${prefix}playback.mp4`;
+    if (!asIs) await st.importFile(playbackKey, out);
     if (thumbOk) await st.importFile(`${prefix}thumb.jpg`, thumb);
-    // L'original n'est conservé que s'il diffère réellement du fichier de lecture.
-    if (remuxed) await st.delete(rec.originalKey);
-    else await st.persist(rec.originalKey); // copie dans le stockage externe s'il est configuré
+    // L'original n'est conservé que s'il diffère réellement du fichier de lecture (jamais sur Vercel Blob : place limitée).
+    const dropOriginal = !asIs && (remuxed || blobStore() !== null);
+    if (dropOriginal) await st.delete(rec.originalKey);
+    else if (!asIs) await st.persist(rec.originalKey); // copie dans le stockage externe s'il est configuré
 
     await prisma.recording.update({
       where: { id: rec.id },
       data: {
         status: "READY",
-        playbackKey: `${prefix}playback.mp4`,
+        playbackKey,
         thumbnailKey: thumbOk ? `${prefix}thumb.jpg` : null,
-        originalKey: remuxed ? `${prefix}playback.mp4` : rec.originalKey,
+        originalKey: dropOriginal ? playbackKey : rec.originalKey,
         durationMs: meta.durationMs,
         width: meta.width,
         height: meta.height,

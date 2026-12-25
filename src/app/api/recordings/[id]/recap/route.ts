@@ -1,4 +1,6 @@
 // Vidéo récap d'une partie : réservée au propriétaire (elle contient des propositions non validées).
+import { after } from "next/server";
+import { kickVideoWorker } from "@/server/video/remote";
 import { authed, json } from "@/server/http";
 import { prisma } from "@/server/db";
 import { HttpError, notFound } from "@/server/errors";
@@ -7,6 +9,7 @@ import { requireRecordingOwner } from "@/server/permissions";
 import { requestRecap } from "@/server/recap";
 import { serveVideo } from "@/server/storage/serve";
 
+export const maxDuration = 120;
 type P = { id: string };
 
 export const GET = authed<P>(async (req, user, { id }) => {
@@ -24,5 +27,6 @@ export const POST = authed<P>(async (_req, user, { id }) => {
   const n = await prisma.recommendation.count({ where: { recordingId: id, status: { not: "REJECTED" } } });
   if (!n) throw new HttpError(400, "no_moments", "Aucun moment à monter : lance d'abord l'analyse ou ajoute un moment.");
   await requestRecap(id);
+  after(() => kickVideoWorker());
   return json({ ok: true }, 202);
 });

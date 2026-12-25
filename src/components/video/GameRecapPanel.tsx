@@ -34,13 +34,13 @@ export function GameRecapPanel({
     if (!active) return;
     const t = setInterval(async () => {
       try {
-        const r = await api<{ recording: { recapStatus: string | null } }>(`/api/recordings/${recordingId}`);
+        const r = await api<{ recording: { recapStatus: string | null } }>(`/api/recordings/${recordingId}/status`);
         if (r.recording.recapStatus !== status) {
           setStatus(r.recording.recapStatus);
           router.refresh();
         }
       } catch {}
-    }, 3000);
+    }, 5000);
     return () => clearInterval(t);
   }, [active, recordingId, router, status]);
 

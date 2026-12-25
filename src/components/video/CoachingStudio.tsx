@@ -80,6 +80,10 @@ export function CoachingStudio({
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [videoError, setVideoError] = useState<string | null>(null);
+  // Vidéo retirée du stockage (place limitée) : l'analyse reste, la lecture se fait depuis le fichier du PC.
+  const [localUrl, setLocalUrl] = useState<string | null>(null);
+  useEffect(() => () => void (localUrl && URL.revokeObjectURL(localUrl)), [localUrl]);
+  const gone = !recording.playbackKey && !localUrl;
   const [clipMsg, setClipMsg] = useState<string | null>(null);
 
   async function createClipHere() {
@@ -430,7 +434,7 @@ export function CoachingStudio({
         >
           <video
             ref={videoRef}
-            src={`/api/recordings/${recording.id}/stream`}
+            src={gone ? undefined : localUrl ?? `/api/recordings/${recording.id}/stream`}
             className="absolute inset-0 h-full w-full object-contain"
             preload="metadata"
             playsInline
@@ -442,6 +446,25 @@ export function CoachingStudio({
             onClick={editing ? undefined : togglePlay}
             data-testid="video"
           />
+          {gone && (
+            <label className="absolute inset-0 z-10 flex cursor-pointer flex-col items-center justify-center gap-2 bg-black/80 p-6 text-center text-white" data-testid="open-local">
+              <span className="font-display text-lg">Rouvre la vidéo depuis ton PC</span>
+              <span className="max-w-md text-sm text-white/70">Elle n&apos;est plus en ligne (place limitée), mais ton analyse est intacte. Choisis le fichier d&apos;origine : il n&apos;est pas renvoyé.</span>
+              <span className="btn-primary mt-2">Choisir le fichier</span>
+              <input
+                type="file"
+                accept="video/*,.mkv"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    setVideoError(null);
+                    setLocalUrl(URL.createObjectURL(f));
+                  }
+                }}
+              />
+            </label>
+          )}
           {showAnn && (
             <AnnotationOverlay
               annotations={annotations}

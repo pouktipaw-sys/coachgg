@@ -1,11 +1,18 @@
+import { after } from "next/server";
+import { kickVideoWorker } from "@/server/video/remote";
 import { authed, json } from "@/server/http";
 import { clipExportFile, requestClipExport } from "@/server/clips";
 import { storage } from "@/server/storage";
 
+export const maxDuration = 120;
 type P = { id: string };
 
 /** Lance le rendu de la vidéo annotée. */
-export const POST = authed<P>(async (_req, user, { id }) => json({ clip: await requestClipExport(user.id, id) }, 202));
+export const POST = authed<P>(async (_req, user, { id }) => {
+  const clip = await requestClipExport(user.id, id);
+  after(() => kickVideoWorker());
+  return json({ clip }, 202);
+});
 
 /** Téléchargement du MP4 annoté (accès vérifié à chaque requête). */
 export const GET = authed<P>(async (_req, user, { id }) => {

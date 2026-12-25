@@ -58,7 +58,7 @@ export function AnalysisPanel({
     let stop = false;
     const tick = async () => {
       try {
-        const r = await api<{ analysisJob: AnalysisJobDTO }>(`/api/recordings/${recordingId}`);
+        const r = await api<{ analysisJob: AnalysisJobDTO }>(`/api/recordings/${recordingId}/status`);
         if (stop) return;
         setJob(r.analysisJob);
         if (r.analysisJob && !["PENDING", "RUNNING"].includes(r.analysisJob.status)) {
@@ -66,7 +66,7 @@ export function AnalysisPanel({
           return;
         }
       } catch {}
-      if (!stop) setTimeout(tick, 2000);
+      if (!stop) setTimeout(tick, 5000);
     };
     const t = setTimeout(tick, 1000);
     return () => {

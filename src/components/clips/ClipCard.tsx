@@ -34,7 +34,7 @@ export function ClipCard({ clip, me }: { clip: ClipDTO; me: string }) {
       const r = await api<{ clips: ClipDTO[] }>(`/api/clips?recordingId=${c.recording.id}`).catch(() => null);
       const u = r?.clips.find((x) => x.id === c.id);
       if (u && u.exportStatus !== c.exportStatus) setC((s) => ({ ...s, exportStatus: u.exportStatus, exportError: u.exportError }));
-    }, 2000);
+    }, 5000);
     return () => clearInterval(t);
   }, [c.exportStatus, c.id, c.recording.id]);
 

@@ -114,6 +114,18 @@ export const env = {
     if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) return null;
     return { endpoint, bucket, accessKeyId, secretAccessKey, region: process.env.STORAGE_S3_REGION?.trim() || "auto" };
   },
+  /** Stockage Vercel Blob (site hébergé sur Vercel, sans disque) : jeton créé avec le magasin. */
+  get blobToken() {
+    return process.env.BLOB_READ_WRITE_TOKEN?.trim() || null;
+  },
+  /** Vercel Blob gratuit : 1 Go en moyenne sur le mois. Au-delà de cette limite, les plus anciennes vidéos sont retirées. */
+  get blobKeepBytes() {
+    return int("BLOB_KEEP_BYTES", 900 * 1024 ** 2);
+  },
+  /** Taille maximale d'une vidéo envoyée directement dans Vercel Blob (après réduction dans le navigateur). */
+  get blobMaxUploadBytes() {
+    return int("BLOB_MAX_UPLOAD_BYTES", 1024 ** 3);
+  },
   /** Jours pendant lesquels une vidéo déjà copiée dans le stockage externe reste aussi sur le disque (cache). */
   get storageCacheDays() {
     return int("STORAGE_CACHE_DAYS", 2);

@@ -96,6 +96,11 @@ export async function probe(file: string): Promise<ProbeResult> {
   };
 }
 
+/** Lisible directement par les navigateurs : H.264 + AAC (ou Opus, ou sans son) dans un MP4, 1080p au plus. */
+export function isBrowserReady(p: ProbeResult) {
+  return /mp4|mov/.test(p.formatName) && p.videoCodec === "h264" && (p.audioCodec === null || p.audioCodec === "aac" || p.audioCodec === "opus") && p.height <= 1200;
+}
+
 /**
  * Produit un MP4 lisible par tous les navigateurs :
  *  • H.264 déjà présent dans un conteneur MP4/MOV → remux sans réencodage (+faststart)

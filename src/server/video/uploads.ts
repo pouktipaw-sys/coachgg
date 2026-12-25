@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { prisma } from "../db";
 import { HttpError, badRequest, notFound } from "../errors";
-import { storage, recordingPrefix } from "../storage";
+import { blobStore, storage, recordingPrefix } from "../storage";
 import { userLimits } from "../plans";
 import { env } from "@/lib/env";
 import { enqueueJob } from "../jobs";
@@ -28,17 +28,22 @@ export const createUploadSchema = z.object({
   clientUploadId: z.string().trim().regex(/^[\w-]{8,64}$/).optional(),
 });
 
-/** L'envoi de vidéos demande un disque et le worker vidéo : absents sur Vercel. */
-export const videoUploadAvailable = () => !process.env.VERCEL;
-export const VIDEO_UNAVAILABLE = "L'analyse vidéo arrive bientôt. En attendant, associe ton Riot ID : tes parties sont importées et analysées sans vidéo.";
+/**
+ * Site hébergé sur Vercel : pas de disque ni de worker permanent. Le navigateur envoie la vidéo directement dans
+ * Vercel Blob, puis une machine temporaire la traite et l'analyse (voir remote.ts).
+ */
+export const directUpload = () => Boolean(process.env.VERCEL) && blobStore() !== null;
+/** Sur Vercel sans stockage Blob, aucun envoi n'est possible. */
+export const videoUploadAvailable = () => !process.env.VERCEL || directUpload();
+export const VIDEO_UNAVAILABLE = "Le stockage des vidéos n'est pas configuré sur ce serveur (BLOB_READ_WRITE_TOKEN absent).";
 
 const MAX_ACTIVE_UPLOADS = 3;
 const MAX_UPLOADS_PER_DAY = 30;
 
 export async function createUpload(userId: string, raw: unknown, device: { id: string } | null = null) {
-  // Hébergement « serverless » (Vercel) : pas de disque partagé ni de worker vidéo. Message clair plutôt qu'un envoi
-  // qui échoue à mi-chemin. Les vidéos s'envoient sur le serveur (VPS, docker compose).
   if (!videoUploadAvailable()) throw new HttpError(503, "video_unavailable", VIDEO_UNAVAILABLE);
+  const direct = directUpload();
+  if (direct && device) throw new HttpError(503, "video_unavailable", "Envoi depuis l'application PC pas encore possible sur ce serveur : envoie la vidéo depuis le site.");
   const input = createUploadSchema.parse(raw);
   // Reprise idempotente côté appareil : même clé → même enregistrement.
   if (device && input.clientUploadId) {
@@ -48,8 +53,8 @@ export async function createUpload(userId: string, raw: unknown, device: { id: s
   const ext = extensionOf(input.filename);
   if (!ext) throw badRequest("Format non pris en charge. Formats acceptés : MP4, MOV, M4V, WEBM, MKV.");
   if (!mimeAcceptable(input.mimeType)) throw badRequest(`Type de fichier refusé (${input.mimeType}).`);
-  if (input.sizeBytes > env.maxUploadBytes)
-    throw badRequest(`Fichier trop volumineux (max ${(env.maxUploadBytes / 1024 ** 3).toFixed(1)} Go).`);
+  const maxBytes = direct ? env.blobMaxUploadBytes : env.maxUploadBytes;
+  if (input.sizeBytes > maxBytes) throw badRequest(`Fichier trop volumineux (max ${(maxBytes / 1024 ** 3).toFixed(1)} Go).`);
   if (input.sizeBytes < 1024) throw badRequest("Fichier trop petit pour être une vidéo.");
 
   if (input.matchId) {
@@ -57,6 +62,9 @@ export async function createUpload(userId: string, raw: unknown, device: { id: s
     const created = await prisma.match.count({ where: { id: input.matchId, createdById: userId } });
     if (!ok && !created) throw notFound("Match");
   }
+
+  // Envoi direct : un envoi abandonné (onglet fermé) ne doit pas bloquer les suivants.
+  if (direct) await prisma.recording.deleteMany({ where: { ownerId: userId, status: "UPLOADING", createdAt: { lt: new Date(Date.now() - 6 * 3600_000) } } });
 
   // Quotas : uploads simultanés, uploads par jour, espace total.
   const [active, today, used] = await Promise.all([
@@ -90,8 +98,42 @@ export async function createUpload(userId: string, raw: unknown, device: { id: s
   });
   const originalKey = `${recordingPrefix(userId, rec.id)}original.${ext}`;
   await prisma.recording.update({ where: { id: rec.id }, data: { originalKey } });
+  if (direct) return { id: rec.id, chunkSize: 0, receivedBytes: 0, status: "UPLOADING" as const, direct: await directTarget(originalKey) };
   await storage().truncate(originalKey, 0);
   return { id: rec.id, chunkSize: env.chunkBytes, receivedBytes: 0, status: "UPLOADING" as const };
+}
+
+async function directTarget(key: string) {
+  return { pathname: key, token: await blobStore()!.uploadToken(key, env.blobMaxUploadBytes) };
+}
+
+/** Envoi direct : nouveau jeton pour un envoi interrompu (le fichier est renvoyé en entier). */
+export async function directUploadTarget(userId: string, recordingId: string) {
+  const rec = await prisma.recording.findUnique({ where: { id: recordingId } });
+  if (!rec || rec.ownerId !== userId) throw notFound("Vidéo");
+  if (!directUpload()) throw badRequest("Envoi direct indisponible sur ce serveur.");
+  if (rec.status !== "UPLOADING") throw new HttpError(409, "not_uploading", "Cet envoi est déjà terminé.");
+  return directTarget(rec.originalKey);
+}
+
+/** Envoi direct terminé : vérifie le fichier reçu (présence, taille, signature) puis lance le traitement. */
+export async function completeDirectUpload(userId: string, recordingId: string) {
+  const rec = await prisma.recording.findUnique({ where: { id: recordingId } });
+  if (!rec || rec.ownerId !== userId) throw notFound("Vidéo");
+  const store = blobStore();
+  if (!directUpload() || !store) throw badRequest("Envoi direct indisponible sur ce serveur.");
+  if (rec.status !== "UPLOADING") return { status: rec.status }; // appel répété après une coupure
+  const size = await store.head(rec.originalKey);
+  if (size == null) throw new HttpError(409, "incomplete", "Le fichier n'est pas arrivé en entier : relance l'envoi.");
+  const first = new Uint8Array(await (await store.get(rec.originalKey, { start: 0, end: 15 })).arrayBuffer());
+  if (sniffContainer(first.subarray(0, 16)) !== expectedContainer(rec.originalKey.split(".").pop() as Parameters<typeof expectedContainer>[0])) {
+    await failUpload(rec.id, "Le contenu du fichier ne correspond pas à une vidéo valide de ce format.");
+    await store.delete(rec.originalKey);
+    throw badRequest("Le contenu du fichier ne correspond pas à une vidéo valide de ce format.");
+  }
+  await prisma.recording.update({ where: { id: rec.id }, data: { status: "UPLOADED", sizeBytes: BigInt(size), receivedBytes: BigInt(size) } });
+  await enqueueJob({ type: "PROCESS_RECORDING", idempotencyKey: `process:${rec.id}`, recordingId: rec.id });
+  return { status: "UPLOADED" as const };
 }
 
 // Verrou en mémoire par enregistrement : sérialise les écritures concurrentes

@@ -17,7 +17,7 @@ export function RecordingStatusPanel({ id, status, errorMessage: err, isOwner }:
     let stop = false;
     const tick = async () => {
       try {
-        const r = await api<{ recording: { status: string }; processingJob: Job }>(`/api/recordings/${id}`);
+        const r = await api<{ recording: { status: string }; processingJob: Job }>(`/api/recordings/${id}/status`);
         if (stop) return;
         setJob(r.processingJob);
         if (r.recording.status !== cur) {
@@ -25,7 +25,7 @@ export function RecordingStatusPanel({ id, status, errorMessage: err, isOwner }:
           if (r.recording.status === "READY" || r.recording.status === "FAILED") router.refresh();
         }
       } catch {}
-      if (!stop) setTimeout(tick, 2000);
+      if (!stop) setTimeout(tick, 5000);
     };
     void tick();
     return () => {
@@ -55,14 +55,14 @@ export function RecordingStatusPanel({ id, status, errorMessage: err, isOwner }:
       {(cur === "UPLOADED" || cur === "PROCESSING") && (
         <>
           <p>
-            {cur === "UPLOADED" ? "En attente du worker de traitement…" : "Traitement en cours (vérification, conversion, miniature)…"}{" "}
+            {cur === "UPLOADED" ? "En attente : la machine d'analyse démarre (environ 1 minute)…" : "Traitement en cours (vérification, conversion, miniature)…"}{" "}
             {job ? `${job.progress} %` : ""}
           </p>
           <div className="h-2 overflow-hidden rounded bg-panel-2">
             <div className="anim-pulse h-full bg-accent" style={{ width: `${Math.max(5, job?.progress ?? 0)}%` }} />
           </div>
           {job && job.attempts > 1 && <p className="text-xs text-warn">Tentative {job.attempts}/{job.maxAttempts}{job.error ? ` — ${job.error}` : ""}</p>}
-          <p className="text-xs text-muted">Si rien ne bouge, vérifiez que le worker est lancé : <code>npm run worker</code>.</p>
+          {job?.status === "PENDING" && job.attempts <= 1 && job.error && <p className="text-sm text-warn">{job.error}</p>}
           {isOwner && <button className="btn-ghost" onClick={() => act("cancel")}>Annuler le traitement</button>}
         </>
       )}

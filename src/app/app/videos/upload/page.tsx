@@ -3,7 +3,7 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { requirePageUser } from "@/server/auth/page";
 import { prisma } from "@/server/db";
 import { userMatchOptions } from "@/server/matches/queries";
-import { VIDEO_UNAVAILABLE, videoUploadAvailable } from "@/server/video/uploads";
+import { VIDEO_UNAVAILABLE, directUpload, videoUploadAvailable } from "@/server/video/uploads";
 
 export const metadata = { title: "Importer une vidéo" };
 
@@ -13,7 +13,7 @@ export default async function UploadPage({ searchParams }: { searchParams: Promi
     return (
       <div className="mx-auto max-w-3xl">
         <PageHeader title="Importer une vidéo" />
-        <EmptyState title="Bientôt disponible" text={VIDEO_UNAVAILABLE} action={{ href: "/app/matches", label: "Voir mes parties" }} />
+        <EmptyState title="Envoi de vidéos non configuré" text={VIDEO_UNAVAILABLE} action={{ href: "/app/matches", label: "Voir mes parties" }} />
       </div>
     );
   const { resume } = await searchParams;
@@ -28,6 +28,7 @@ export default async function UploadPage({ searchParams }: { searchParams: Promi
         subtitle="Enregistrement d'une partie (OBS, outil Windows, export de replay…). L'envoi reprend automatiquement après une coupure."
       />
       <Uploader
+        direct={directUpload()}
         matches={matches}
         resume={resumeRec ? { id: resumeRec.id, filename: resumeRec.originalFilename, sizeBytes: Number(resumeRec.sizeBytes) } : null}
       />

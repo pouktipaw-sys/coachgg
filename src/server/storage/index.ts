@@ -12,6 +12,7 @@ import { pipeline } from "node:stream/promises";
 import { createWriteStream } from "node:fs";
 import { env } from "@/lib/env";
 import { S3Client, type S3Config } from "./s3";
+import { BlobClient } from "./blob";
 
 const KEY_RE = /^[a-zA-Z0-9_\-./]+$/;
 
@@ -34,6 +35,16 @@ export interface StorageDriver {
   persist(key: string): Promise<void>;
   /** Efface les copies locales plus anciennes que `maxAgeMs` déjà présentes dans le stockage externe. */
   trimCache(maxAgeMs: number): Promise<{ files: number; bytes: number }>;
+}
+
+/** Stockage externe : S3 compatible (s3.ts) ou Vercel Blob (blob.ts). */
+export interface ObjectStore {
+  putFile(key: string, file: string, contentType?: string): Promise<void>;
+  head(key: string): Promise<number | null>;
+  get(key: string, range?: { start: number; end: number }): Promise<Response>;
+  delete(key: string): Promise<void>;
+  list(prefix: string): Promise<{ key: string; size: number }[]>;
+  signedUrl(key: string, expires?: number, opts?: { contentType?: string; disposition?: string }): string | Promise<string>;
 }
 
 function assertKey(key: string) {
@@ -196,7 +207,7 @@ const CONTENT_TYPES: Record<string, string> = { ".mp4": "video/mp4", ".webm": "v
 
 export class TieredStorage implements StorageDriver {
   private local: LocalDiskStorage;
-  constructor(private root: string, private s3: S3Client) {
+  constructor(private root: string, private s3: ObjectStore) {
     this.local = new LocalDiskStorage(root);
   }
 
@@ -326,11 +337,19 @@ export class TieredStorage implements StorageDriver {
   }
 }
 
+/** Client Vercel Blob si le site utilise ce stockage (jeton présent et pas de stockage S3 configuré), sinon null. */
+let blob: BlobClient | null = null;
+export function blobStore(): BlobClient | null {
+  if (env.s3 || !env.blobToken) return null;
+  return (blob ??= new BlobClient(env.blobToken));
+}
+
 let driver: StorageDriver | null = null;
 export function storage(): StorageDriver {
   if (!driver) {
     const s3 = env.s3;
-    driver = s3 ? new TieredStorage(path.resolve(env.storageDir), new S3Client(s3)) : new LocalDiskStorage(path.resolve(env.storageDir));
+    const store = s3 ? new S3Client(s3) : blobStore();
+    driver = store ? new TieredStorage(path.resolve(env.storageDir), store) : new LocalDiskStorage(path.resolve(env.storageDir));
   }
   return driver;
 }

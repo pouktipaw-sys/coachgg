@@ -12,6 +12,8 @@ export type RecordingDTO = {
   fps: number | null;
   gameStartOffsetMs: number | null;
   minimapRegion: Rect | null;
+  /** Absent : vidéo retirée du stockage, analyse conservée. */
+  playbackKey: string | null;
   matchId: string | null;
   errorMessage: string | null;
   isDemo: boolean;
