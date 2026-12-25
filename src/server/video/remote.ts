@@ -40,7 +40,6 @@ export async function kickVideoWorker() {
       name: `coachgg-video-${Date.now()}`,
       persistent: false,
       region: "cdg1",
-      failoverRegions: ["fra1", "dub1"],
       resources: { vcpus: 4 },
       timeout: 45 * 60_000,
       tags: TAG,
