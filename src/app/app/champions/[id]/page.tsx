@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { EmptyState, PageHeader, ProgressBar, SectionHeader, StatTile } from "@/components/ui";
+import { EmptyState, ProgressBar, SectionHeader, StatTile } from "@/components/ui";
 import { ChampIcon, ItemIcon, ROLE_FR, Winrate } from "@/components/explore/Bits";
 import { championLeaders, metaBuild, metaSynergies, metaVersus } from "@/server/meta";
 import { META_TIERS } from "@/lib/riot/meta";
@@ -14,6 +14,7 @@ import { ddChampionDetail, ddChampions, ddItems, ddRunes, ddSummonerSpells, ddTe
 import { friendIds, userGames } from "@/server/riot/explorer";
 import { buildStats, byOpponent, sampleNote, summarize } from "@/lib/riot/insights";
 
+const CLASS_FR: Record<string, string> = { Fighter: "Combattant", Tank: "Tank", Mage: "Mage", Assassin: "Assassin", Marksman: "Tireur", Support: "Soutien" };
 const n1 = (x: number | null) => (x == null ? "—" : String(x).replace(".", ","));
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -53,12 +54,14 @@ export default async function ChampionPage({ params, searchParams }: { params: P
 
   return (
     <div className="space-y-6">
-      <Link href="/app/champions" className="text-sm text-accent-2 hover:underline">← Tous les champions</Link>
-      <section className="card-glow flex flex-wrap items-center gap-5">
-        <ChampIcon version={v} file={c.image.full} name={c.name} size={88} />
-        <div className="min-w-0 flex-1">
-          <PageHeader eyebrow={c.tags.join(" · ")} title={c.name} subtitle={c.title} />
-          <div className="-mt-4 grid max-w-md grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-muted">
+      <section className="art-stage flex min-h-[400px] flex-col justify-end pb-8 pt-6 md:min-h-[460px]" style={{ "--art": `url("${img.centered(c.id)}")` } as React.CSSProperties}>
+        <div aria-hidden className="art-img" />
+        <Link href="/app/champions" className="mb-auto text-sm text-white/85 hover:underline">← Tous les champions</Link>
+        <div className="art-up min-w-0">
+          <p className="eyebrow">{c.tags.map((t) => CLASS_FR[t] ?? t).join(" · ")}</p>
+          <h1 className="font-poster text-6xl uppercase leading-[1.1] tracking-wide md:text-8xl">{c.name}</h1>
+          <p className="text-lg text-text/85">{c.title}</p>
+          <div className="mt-5 grid max-w-md grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-muted">
             {([["Attaque", c.info.attack], ["Défense", c.info.defense], ["Magie", c.info.magic], ["Difficulté", c.info.difficulty]] as const).map(([l, x]) => (
               <div key={l}><span>{l}</span><ProgressBar value={x * 10} label={`${l} ${x} sur 10`} /></div>
             ))}

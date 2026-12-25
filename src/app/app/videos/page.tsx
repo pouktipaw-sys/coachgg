@@ -56,12 +56,12 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
             const st = RECORDING_STATUS[r.status]!;
             const mine = r.ownerId === user.id;
             return (
-              <li key={r.id} className="card flex flex-col gap-3 p-0">
+              <li key={r.id} className="card card-hover group flex flex-col gap-3 overflow-hidden p-0">
                 <Link href={r.status === "UPLOADING" && mine ? `/app/videos/upload?resume=${r.id}` : `/app/videos/${r.id}`} className="block">
                   <div className="relative aspect-video overflow-hidden rounded-t-xl bg-panel-2">
                     {r.thumbnailKey ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={`/api/recordings/${r.id}/thumbnail`} alt="" className="h-full w-full object-cover" />
+                      <img src={`/api/recordings/${r.id}/thumbnail`} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-sm text-muted">{st.label}</div>
                     )}

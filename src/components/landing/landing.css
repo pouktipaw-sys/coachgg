@@ -117,3 +117,7 @@
 .lx-end .lx-ctas { align-items: center; margin-top: 32px; }
 .lx-safe { margin: 22px auto 0; opacity: .8; max-width: 44ch; }
 
+
+/* Final : Yone revient derrière le dernier appel */
+.lx-end { position: relative; isolation: isolate; overflow: hidden; }
+.lx-end::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #080812 2%, transparent 45%, #080812 99%), linear-gradient(90deg, rgb(8 8 18 / .85), rgb(8 8 18 / .25)), url("/landing/yone.webp") 60% 12% / cover; }

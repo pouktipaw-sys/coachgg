@@ -21,8 +21,7 @@ export default async function ChampionsPage() {
         <EmptyState icon="rank" title="Données du jeu indisponibles" text="Impossible de joindre le serveur de données de Riot pour l'instant. Réessaie dans un moment." />
       ) : (
         <ChampionGrid
-          version={v}
-          champions={champs.map((c) => ({ id: c.id, name: c.name, title: c.title, tags: c.tags, image: c.image.full, mine: count.get(normChamp(c.id)) ?? count.get(normChamp(c.name)) ?? 0 }))}
+          champions={champs.map((c) => ({ id: c.id, name: c.name, title: c.title, tags: c.tags, mine: count.get(normChamp(c.id)) ?? count.get(normChamp(c.name)) ?? 0 }))}
         />
       )}
     </div>

@@ -5,15 +5,16 @@ import type { PostGame } from "@/server/postgame";
 
 const n1 = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
 
-export function PostGameCard({ b, compact = false }: { b: PostGame; compact?: boolean }) {
+export function PostGameCard({ b, compact = false, art }: { b: PostGame; compact?: boolean; art?: string | null }) {
   return (
-    <section id="bilan" className="card-glow space-y-3" data-testid="postgame">
+    <section id="bilan" className="card-glow relative isolate space-y-3 overflow-hidden" data-testid="postgame">
+      {art && <div aria-hidden className="absolute inset-y-0 right-0 !m-0 -z-10 w-2/3 bg-cover bg-[50%_20%] opacity-35 [mask-image:linear-gradient(90deg,transparent,#000)]" style={{ backgroundImage: `url("${art}")` }} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">Bilan d&apos;après-partie</p>
-          <h2 className="font-display text-xl font-bold">
+          <h2 className="font-poster text-2xl uppercase tracking-wide md:text-3xl">
             {b.champion} · <span className={b.win ? "text-win" : "text-loss"}>{b.win ? "Victoire" : "Défaite"}</span>
-            {b.kda && <span className="text-base font-normal text-muted"> · {b.kda} · {b.durationMin} min</span>}
+            {b.kda && <span className="font-sans text-base font-normal normal-case tracking-normal text-text/75"> · {b.kda} · {b.durationMin} min</span>}
           </h2>
         </div>
         {b.score != null && (

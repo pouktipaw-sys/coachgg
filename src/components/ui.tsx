@@ -4,11 +4,11 @@ import { Icon, type IconName } from "./icons";
 
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode; eyebrow?: string }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
+    <div className="mb-6 flex min-h-32 flex-wrap items-end justify-between gap-3 pb-2 md:min-h-40">
+      <div className="art-up min-w-0">
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="h1">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="font-poster text-4xl uppercase leading-[1.05] tracking-wide md:text-5xl">{title}</h1>
+        {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-text/80">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -39,12 +39,12 @@ export function SectionHeader({ icon, title, action, sub }: { icon?: IconName; t
 export function StatTile({ label, value, hint, tone = "default", icon }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "default" | "win" | "loss" | "warn" | "accent"; icon?: IconName }) {
   const color = { default: "text-text", win: "text-win", loss: "text-loss", warn: "text-warn", accent: "text-accent-2" }[tone];
   return (
-    <div className="rounded-xl border border-line/70 bg-bg/40 p-3.5">
+    <div className="lit rounded-2xl border border-white/10 bg-panel/70 p-4 backdrop-blur-md">
       <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
         {icon && <Icon name={icon} size={13} />}
         {label}
       </p>
-      <p className={`stat-num mt-2 ${color}`}>{value}</p>
+      <p className={`mt-2 whitespace-nowrap font-poster text-3xl leading-none sm:text-4xl tabular-nums md:text-5xl ${color}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );

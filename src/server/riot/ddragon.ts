@@ -147,6 +147,8 @@ export const img = {
   passive: (v: string, file: string) => `${CDN}/cdn/${v}/img/passive/${file}`,
   spell: (v: string, file: string) => `${CDN}/cdn/${v}/img/spell/${file}`,
   splash: (id: string, num = 0) => `${CDN}/cdn/img/champion/splash/${id}_${num}.jpg`,
+  /** Même illustration, cadrée sur le champion (1280×720). */
+  centered: (id: string, num = 0) => `${CDN}/cdn/img/champion/centered/${id}_${num}.jpg`,
   loading: (id: string, num = 0) => `${CDN}/cdn/img/champion/loading/${id}_${num}.jpg`,
   item: (v: string, id: string | number) => `${CDN}/cdn/${v}/img/item/${id}.png`,
   rune: (icon: string) => `${CDN}/cdn/img/${icon}`,

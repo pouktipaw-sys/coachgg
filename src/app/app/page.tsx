@@ -18,7 +18,7 @@ import { CompetitivePanel } from "@/components/dashboard/CompetitivePanel";
 import { ChallengeCard } from "@/components/dashboard/ChallengeCard";
 import { activeChallenge, suggestChallenge } from "@/server/challenges";
 import { championIcons } from "@/server/riot/ddragon";
-import { ChampIcon } from "@/components/explore/Bits";
+import { splashOf } from "@/server/art";
 
 export const maxDuration = 300;
 export const metadata = { title: "Tableau de bord" };
@@ -92,13 +92,65 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ranks = Array.isArray(identity?.rank) ? (identity!.rank as RankEntry[]) : [];
   const mainRank = ranks.find((r) => r.queue === "RANKED_SOLO_5x5") ?? ranks[0];
 
+  const heroChamp = real[0] ? icons.find(real[0].me.championName) : null;
+  const heroArt = splashOf(heroChamp?.file);
+  const form = real.slice(0, 8);
+
   // Wrapped : en décembre pour l'année en cours, en janvier pour l'année qui vient de finir.
   const now = new Date();
   const wrappedYear = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;
   const showWrapped = wrappedYear != null && real.some((m) => new Date(m.date).getFullYear() === wrappedYear);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
+      {/* ───────── Scène d'accueil : ton dernier champion, ton nom, ton rang, une action ───────── */}
+      <section className="art-stage flex min-h-[440px] flex-col justify-end pb-24 pt-20 md:min-h-[520px]" style={heroArt ? ({ "--art": `url("${heroArt}")` } as React.CSSProperties) : undefined}>
+        <div aria-hidden className="art-img" />
+        {heroChamp && <span aria-hidden className="art-word text-[clamp(90px,17vw,250px)]">{heroChamp.name}</span>}
+        <div className="art-up mx-auto w-full max-w-5xl">
+          <h1 className="font-poster text-5xl uppercase leading-[1.15] tracking-wide drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] md:text-7xl">
+            <span className="mb-3 block text-2xl leading-none text-text/80 md:text-3xl">Salut</span> {user.displayName}
+          </h1>
+          {!allAccounts && mainRank ? (
+            <div className="mt-4 w-full max-w-xs">
+              <p className="flex items-baseline justify-between gap-2">
+                <span className="font-display text-xl font-bold">{formatRank(mainRank).split(" : ")[1]?.split(" · ")[0]}</span>
+                <Link href="/app/skills" className="text-xs text-accent-2 hover:underline">{mainRank.lp}/100 PL →</Link>
+              </p>
+              <div className="mt-1.5"><ProgressBar value={Math.min(100, mainRank.lp)} label="Points de ligue vers la division suivante" /></div>
+            </div>
+          ) : !identity && !allAccounts ? (
+            <p className="mt-3 text-text/85"><Link className="text-accent-2 underline" href="/app/settings#identite">Associe ton Riot ID</Link> pour voir ton rang et tes parties.</p>
+          ) : null}
+          {form.length > 1 && (
+            <p className="mt-4 flex items-center gap-1.5" aria-label={`Tes ${form.length} dernières parties : ${form.filter((m) => m.me.win).length} victoire(s)`}>
+              {form.map((m) => (
+                <span key={m.id} aria-hidden className={`grid h-7 w-7 place-items-center rounded-md font-display text-xs font-bold ${m.me.win ? "bg-win text-black" : "bg-loss/25 text-loss"}`}>{m.me.win ? "V" : "D"}</span>
+              ))}
+            </p>
+          )}
+          <div className="mt-6">
+            <Link href="/app/videos/upload" className="btn-cta !px-7 !py-3.5 text-base">
+              <Icon name="bolt" size={20} /> Analyser ma partie
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <div className="relative mx-auto max-w-5xl space-y-5">
+      {real.length > 0 && (
+        <section aria-label="Indicateurs" className="-mt-20 grid grid-cols-3 gap-3">
+          <StatTile label="Victoires" value={winrate == null ? "—" : `${winrate} %`} tone={winrate == null ? "default" : winrate >= 50 ? "win" : "loss"} hint={`sur tes ${real.length} dernières`} />
+          <StatTile label="KDA" value={kda == null ? "—" : kda.toFixed(1).replace(".", ",")} tone="accent" />
+          <StatTile label="Sbires/min" value={csMin == null ? "—" : csMin.toFixed(1).replace(".", ",")} />
+        </section>
+      )}
+      {totals.games > 0 && (
+        <p className="text-sm text-muted" data-testid="total-games">
+          <strong className="text-text">{totals.games.toLocaleString("fr-FR")}</strong> partie(s) importée(s) · {totals.wins}V / {totals.losses}D
+          {mainRank && <> · {mainRank.label} cette saison : <strong className="text-text">{(mainRank.wins + mainRank.losses).toLocaleString("fr-FR")}</strong></>}
+        </p>
+      )}
       {showWrapped && (
         <Link href={`/app/wrapped?year=${wrappedYear}`} className="card-glow group relative flex items-center justify-between gap-3 overflow-hidden px-5 py-3.5" data-testid="wrapped-banner">
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-accent/40 via-magenta/25 to-transparent" />
@@ -106,32 +158,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <span className="relative font-display text-xl transition group-hover:translate-x-1">→</span>
         </Link>
       )}
-
-      {/* ───────── Accueil : qui, quel rang, une action ───────── */}
-      <section className="card-glow relative overflow-hidden p-5 md:p-7">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-magenta/20 blur-3xl" />
-        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-3xl font-bold leading-tight md:text-4xl">
-              Salut <span className="text-gradient">{user.displayName}</span>
-            </h1>
-            {!allAccounts && mainRank ? (
-              <div className="mt-3 w-full max-w-xs">
-                <p className="flex items-baseline justify-between gap-2">
-                  <span className="font-display text-xl font-bold">{formatRank(mainRank).split(" : ")[1]?.split(" · ")[0]}</span>
-                  <Link href="/app/skills" className="text-xs text-accent-2 hover:underline">{mainRank.lp}/100 PL →</Link>
-                </p>
-                <div className="mt-1.5"><ProgressBar value={Math.min(100, mainRank.lp)} label="Points de ligue vers la division suivante" /></div>
-              </div>
-            ) : !identity && !allAccounts ? (
-              <p className="mt-2 text-sm text-muted"><Link className="text-accent-2 underline" href="/app/settings#identite">Associe ton Riot ID</Link> pour voir ton rang et tes parties.</p>
-            ) : null}
-          </div>
-          <Link href="/app/videos/upload" className="btn-primary justify-center px-5 py-3 text-[15px]">
-            <Icon name="bolt" size={18} /> Analyser ma partie
-          </Link>
-        </div>
-      </section>
 
       {accounts.length > 1 && (
         <nav aria-label="Compte Riot affiché" className="flex flex-wrap items-center gap-2 text-sm">
@@ -149,28 +175,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
 
       {/* ───────── Ce qu'il faut faire maintenant ───────── */}
-      {postgame && <PostGameCard b={postgame} compact />}
+      {postgame && <PostGameCard b={postgame} compact art={splashOf(icons.find(postgame.champion)?.file)} />}
       {(mode === "PROGRESS" || activeDefi) && <ChallengeCard active={activeDefi} suggestion={suggestedDefi} last={lastDefi} />}
       {competitive && <CompetitivePanel s={competitive} />}
 
-      {/* ───────── Tes chiffres (parties réelles uniquement) ───────── */}
-      {totals.games > 0 && (
-        <p className="text-sm text-muted" data-testid="total-games">
-          <strong className="text-text">{totals.games.toLocaleString("fr-FR")}</strong> partie(s) importée(s) · {totals.wins}V / {totals.losses}D
-          {mainRank && <> · {mainRank.label} cette saison : <strong className="text-text">{(mainRank.wins + mainRank.losses).toLocaleString("fr-FR")}</strong></>}
-        </p>
-      )}
-      {real.length > 0 && (
-        <section aria-label="Indicateurs" className="grid grid-cols-3 gap-3">
-          <StatTile label="Victoires" value={winrate == null ? "—" : `${winrate} %`} tone={winrate == null ? "default" : winrate >= 50 ? "win" : "loss"} hint={`sur tes ${real.length} dernières`} />
-          <StatTile label="KDA" value={kda == null ? "—" : kda.toFixed(1).replace(".", ",")} tone="accent" />
-          <StatTile label="Sbires/min" value={csMin == null ? "—" : csMin.toFixed(1).replace(".", ",")} />
-        </section>
-      )}
-
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         {/* À travailler */}
-        <section className="card">
+        <section className="card lit">
           <SectionHeader icon="target" title="À travailler" />
           {priorities.length ? (
             <ol className="space-y-3">
@@ -190,17 +201,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
 
         {/* Dernières parties */}
-        <section className="card">
+        <section className="card lit">
           <SectionHeader icon="stats" title="Dernières parties" action={<Link className="text-sm text-accent-2 hover:underline" href={identity && accounts.length > 1 ? `/app/matches?account=${identity.id}` : "/app/matches"}>Tout voir</Link>} />
           {matches.length === 0 ? <EmptyState title="Aucune partie" action={{ href: "/app/matches/new", label: "Ajouter un match" }} /> : (
-            <ul className="space-y-1.5 text-sm">
-              {matches.slice(0, 5).map((m) => (
+            <ul className="space-y-2 text-sm">
+              {matches.slice(0, 3).map((m) => (
                 <li key={m.id}>
-                  <Link href={`/app/matches/${m.id}`} className={`flex items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-white/[0.05] ${m.me.win ? "bg-win/[0.05]" : "bg-loss/[0.05]"}`}>
-                    <span aria-hidden className={`h-7 w-1 rounded-full ${m.me.win ? "bg-win" : "bg-loss"}`} />
-                    <ChampIcon version={icons.version} file={icons.find(m.me.championName)?.file} name={icons.find(m.me.championName)?.name ?? m.me.championName} size={28} />
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-medium">{icons.find(m.me.championName)?.name ?? m.me.championName}</span> <span className="tabular-nums text-muted">{m.me.kills}/{m.me.deaths}/{m.me.assists}</span>
+                  <Link href={`/app/matches/${m.id}`} className="match-strip flex items-center gap-3 px-4 py-3" data-win={m.me.win} style={{ "--strip": `url("${splashOf(icons.find(m.me.championName)?.file) ?? ""}")` } as React.CSSProperties}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-poster text-xl uppercase leading-tight tracking-wide">{icons.find(m.me.championName)?.name ?? m.me.championName}</span>
+                      <span className="text-sm"><span className={`font-semibold ${m.me.win ? "text-win" : "text-loss"}`}>{m.me.win ? "Victoire" : "Défaite"}</span> <span className="tabular-nums text-text/80">{m.me.kills}/{m.me.deaths}/{m.me.assists}</span></span>
                     </span>
                     <ScorePill score={m.me.score} reliability={m.me.reliability} />
                   </Link>
@@ -223,6 +233,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <GettingStarted steps={start.steps} done={start.done} />
 
       <div className="flex justify-center pt-2"><ModeSwitch mode={mode} /></div>
+      </div>
     </div>
   );
 }

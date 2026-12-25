@@ -240,3 +240,49 @@ body {
   .reveal { opacity: 1; transform: none; filter: none; transition: none; }
 }
 /* Scènes illustrées de l'accueil (versions allégées sur téléphone) */
+
+/* ═══════════════ Ambiance : le champion du joueur habille l'application ═══════════════ */
+/* Bandeau illustré pleine largeur (compense les marges du gabarit) */
+@utility art-stage {
+  @apply relative isolate -mx-4 -mt-6 overflow-hidden px-4 md:-mx-8 md:px-8;
+}
+.art-img { position: absolute; inset: 0; z-index: -2; background-image: var(--art, url("/landing/yone.webp")); background-size: cover; background-position: 50% var(--art-y, 20%); animation: art-in 1.1s ease-out both, art-drift 26s ease-in-out 1.1s infinite alternate; }
+.art-stage::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(0deg, var(--color-bg) 1%, rgb(8 8 18 / 0.72) 26%, transparent 62%),
+    linear-gradient(90deg, rgb(8 8 18 / 0.92) 0%, rgb(8 8 18 / 0.55) 36%, transparent 68%),
+    radial-gradient(60% 90% at 100% 100%, rgb(146 46 255 / 0.32), transparent 70%); }
+/* Même illustration, plus douce, derrière l'en-tête de toutes les pages */
+.art-top { position: absolute; inset: 0 0 auto 0; height: 340px; z-index: -1; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent); mask-image: linear-gradient(180deg, #000 45%, transparent); }
+.art-top .art-img { opacity: .6; z-index: 0; }
+.art-top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 8 18 / .9), rgb(8 8 18 / .45) 45%, rgb(8 8 18 / .1)), linear-gradient(0deg, rgb(8 8 18 / .8), transparent 70%); }
+@media (max-width: 767px) { .art-stage::after { background: linear-gradient(0deg, var(--color-bg) 3%, rgb(8 8 18 / .82) 45%, transparent 88%); } }
+.art-word { position: absolute; z-index: -1; right: -.02em; bottom: .34em; font-family: var(--font-poster); text-transform: uppercase; line-height: 1; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px rgb(245 242 255 / .34); pointer-events: none; animation: art-word 1.4s cubic-bezier(.16,1,.3,1) both; }
+@keyframes art-in { from { opacity: 0; filter: brightness(2) saturate(0); } }
+@keyframes art-drift { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1.2%, 1%); } }
+@keyframes art-word { from { opacity: 0; transform: translateX(90px); } }
+@keyframes art-up { from { opacity: 0; transform: translateY(26px); } }
+.art-up > * { animation: art-up .7s cubic-bezier(.16,1,.3,1) both; }
+.art-up > :nth-child(2) { animation-delay: .07s; } .art-up > :nth-child(3) { animation-delay: .14s; }
+.art-up > :nth-child(4) { animation-delay: .21s; } .art-up > :nth-child(n+5) { animation-delay: .28s; }
+
+/* Ligne de partie : le champion joué en fond, teinté selon le résultat */
+.match-strip { position: relative; isolation: isolate; overflow: hidden; border-radius: 16px; border: 1px solid rgb(255 255 255 / .07); background: #100e20; transition: transform .25s cubic-bezier(.16,1,.3,1), border-color .25s, box-shadow .25s; }
+.match-strip::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--strip) 50% 24% / cover no-repeat; left: 25%; opacity: .7; transition: transform .7s cubic-bezier(.16,1,.3,1), opacity .3s; }
+.match-strip::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--res), transparent 40%), linear-gradient(90deg, #100e20 26%, rgb(16 14 32 / .72) 55%, rgb(16 14 32 / .25)); }
+.match-strip[data-win="true"] { --res: rgb(52 211 153 / .28); box-shadow: inset 4px 0 0 var(--color-win); }
+.match-strip[data-win="false"] { --res: rgb(248 113 113 / .28); box-shadow: inset 4px 0 0 var(--color-loss); }
+.match-strip:hover { transform: translateX(6px); border-color: rgb(255 255 255 / .22); }
+.match-strip:hover::before { transform: scale(1.07); opacity: 1; }
+
+/* Vignette champion verticale, en relief sous la souris */
+.tilt { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .18s ease-out, box-shadow .25s; }
+.tilt:hover { box-shadow: 0 24px 44px -18px rgb(146 46 255 / .8), 0 0 0 1px rgb(196 139 255 / .6); z-index: 1; }
+/* Lumière qui suit la souris */
+.lit { position: relative; }
+.lit::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgb(196 139 255 / .16), transparent 65%); }
+.lit:hover::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .art-img, .art-word, .art-up > * { animation: none; }
+  .match-strip, .match-strip::before, .tilt { transition: none; }
+}

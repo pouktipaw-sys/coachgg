@@ -10,6 +10,7 @@ import { runInlineJobs } from "@/server/inline";
 import { RiotSyncStatus } from "@/components/riot/RiotSyncStatus";
 import { ChampionInput } from "@/components/ChampionInput";
 import { ChampIcon } from "@/components/explore/Bits";
+import { splashOf } from "@/server/art";
 import { championIcons } from "@/server/riot/ddragon";
 
 export const maxDuration = 300;
@@ -129,7 +130,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
             const c = champ(r.me.championName);
             return (
               <li key={r.id}>
-                <Link href={`/app/matches/${r.id}`} className={`flex items-center gap-3 rounded-2xl border border-line/80 bg-panel/60 p-3 transition-colors active:bg-accent/[0.08] ${r.me.win ? "shadow-[inset_3px_0_0_#34d399]" : "shadow-[inset_3px_0_0_#f87171]"}`}>
+                <Link href={`/app/matches/${r.id}`} className="match-strip flex items-center gap-3 p-3" data-win={r.me.win} style={{ "--strip": `url("${splashOf(c.file) ?? ""}")` } as React.CSSProperties}>
                   <ChampIcon version={icons.version} file={c.file} name={c.name} size={44} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
@@ -151,52 +152,34 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
             );
           })}
         </ul>
-        <div className="hidden overflow-x-auto rounded-2xl border border-line/80 bg-panel/60 backdrop-blur-sm sm:block">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-panel-2/80 text-left text-[11px] uppercase tracking-[0.12em] text-muted">
-              <tr>
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Résultat</th>
-                <th className="px-3 py-2">Champion</th>
-                <th className="px-3 py-2">Rôle</th>
-                <th className="px-3 py-2">K/D/A</th>
-                <th className="px-3 py-2">CS</th>
-                <th className="px-3 py-2">Durée</th>
-                <th className="px-3 py-2" title="Note CoachGG (expérimentale)">Note</th>
-                <th className="px-3 py-2">Amis</th>
-                <th className="px-3 py-2">Source</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/60">
-              {rows.map((r) => (
-                <tr key={r.id} className={`transition-colors hover:bg-accent/[0.06] ${r.me.win ? "shadow-[inset_3px_0_0_#34d399]" : "shadow-[inset_3px_0_0_#f87171]"}`}>
-                  <td className="px-3 py-2">
-                    <Link className="hover:underline" href={`/app/matches/${r.id}`}>{new Date(r.date).toLocaleDateString("fr-FR")}</Link>
-                  </td>
-                  <td className="px-3 py-2">
-                    <span className={`font-display font-semibold ${r.me.win ? "text-win" : "text-loss"}`}>{r.me.win ? "Victoire" : "Défaite"}</span>
-                  </td>
-                  <td className="px-3 py-2 font-medium">
-                    {(() => {
-                      const c = champ(r.me.championName);
-                      return <span className="flex items-center gap-2"><ChampIcon version={icons.version} file={c.file} name={c.name} size={28} />{c.name}</span>;
-                    })()}
-                  </td>
-                  <td className="px-3 py-2">{r.me.role ? ROLE_LABELS[r.me.role] : "—"}</td>
-                  <td className="px-3 py-2 font-mono">{r.me.kills}/{r.me.deaths}/{r.me.assists}</td>
-                  <td className="px-3 py-2 font-mono">{r.me.creepScore ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono">{fmtDuration(r.durationSec)}</td>
-                  <td className="px-3 py-2"><ScorePill score={r.me.score} reliability={r.me.reliability} /></td>
-                  <td className="px-3 py-2 text-xs text-muted">{r.friends.join(", ") || "—"}</td>
-                  <td className="px-3 py-2">
-                    {r.isDemo ? <Badge tone="warn">Démo</Badge> : <Badge>{r.source === "RIOT_API" ? "Riot" : "Saisie"}</Badge>}
-                    {r.recordings > 0 && <span className="ml-1" title="Vidéo associée">▶</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="hidden space-y-2 sm:block" data-testid="matches-list">
+          {rows.map((r) => {
+            const c = champ(r.me.championName);
+            return (
+              <li key={r.id} className="[contain-intrinsic-size:auto_84px] [content-visibility:auto]">
+                <Link href={`/app/matches/${r.id}`} className="match-strip grid min-h-[80px] grid-cols-[minmax(170px,1.5fr)_1fr_1fr_1fr_auto] items-center gap-4 px-6 py-3" data-win={r.me.win} style={{ "--strip": `url("${splashOf(c.file) ?? ""}")` } as React.CSSProperties}>
+                  <span className="min-w-0">
+                    <span className="block truncate font-poster text-2xl uppercase leading-tight tracking-wide">{c.name}</span>
+                    <span className="text-sm"><b className={r.me.win ? "text-win" : "text-loss"}>{r.me.win ? "Victoire" : "Défaite"}</b>{r.me.role && <span className="text-text/75"> · {ROLE_LABELS[r.me.role]}</span>}</span>
+                  </span>
+                  <span>
+                    <span className="block font-display text-xl font-bold tabular-nums">{r.me.kills}/{r.me.deaths}/{r.me.assists}</span>
+                    <span className="text-xs text-text/75">{r.me.creepScore ?? "—"} CS · {fmtDuration(r.durationSec)}</span>
+                  </span>
+                  <span className="text-sm text-text/85">
+                    <span className="block">{new Date(r.date).toLocaleDateString("fr-FR")}</span>
+                    {r.friends.length > 0 && <span className="block truncate text-xs text-text/70">avec {r.friends.join(", ")}</span>}
+                  </span>
+                  <span className="flex flex-wrap gap-1">
+                    {r.isDemo ? <Badge tone="warn">Démo</Badge> : r.source !== "RIOT_API" && <Badge>Saisie</Badge>}
+                    {r.recordings > 0 && <Badge tone="info">▶ Vidéo</Badge>}
+                  </span>
+                  <ScorePill score={r.me.score} reliability={r.me.reliability} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
         </>
       )}
       {(page > 1 || hasMore) && (
