@@ -66,6 +66,14 @@ export function Uploader({ matches, resume, direct = false }: { direct?: boolean
     if (!title) setTitle(f.name.replace(/\.[^.]+$/, ""));
   }
 
+  // Fichier choisi avant que la page soit active (connexion lente) : l'événement a été manqué.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const f = inputRef.current?.files?.[0];
+    if (f) pick(f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function sendFrom(id: string, f: File, startOffset: number, chunkSize: number) {
     let offset = startOffset;
     let failures = 0;
@@ -254,6 +262,7 @@ export function Uploader({ matches, resume, direct = false }: { direct?: boolean
           {file ? `${(file.size / 1024 ** 2).toFixed(1)} Mo` : "MP4, MOV, M4V, WEBM, MKV — la vidéo reste privée."}
         </span>
         <input
+          ref={inputRef}
           data-testid="file-input"
           type="file"
           accept={ACCEPT}

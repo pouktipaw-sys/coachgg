@@ -1,6 +1,7 @@
 // Traitement vidéo sans serveur permanent : une machine temporaire (Vercel Sandbox) démarre quand une vidéo attend,
 // installe FFmpeg et l'analyse, vide la file, puis s'éteint. Rien à payer : au-delà du quota gratuit du mois,
 // Vercel refuse le démarrage (pas de facture) et la vidéo reste en attente.
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { JobType } from "@prisma/client";
 import { prisma } from "../db";
 import { env } from "@/lib/env";
@@ -8,6 +9,7 @@ import { STALE_LOCK_MS } from "../jobs";
 import { directUpload } from "./uploads";
 
 export const VIDEO_JOBS: JobType[] = ["PROCESS_RECORDING", "ANALYZE_RECORDING", "EXPORT_CLIP", "RENDER_RECAP"];
+const PREFIX = "coachgg-video-";
 const TAG = { role: "coachgg-video" };
 const PASS = ["DATABASE_URL", "BLOB_READ_WRITE_TOKEN", "RIOT_API_KEY", "ANTHROPIC_API_KEY", "SMTP_URL", "MAIL_FROM", "BLOB_KEEP_BYTES"] as const;
 export const REMOTE_BUSY = "La machine d'analyse gratuite n'est pas disponible (limite du mois probablement atteinte). Ta vidéo reste en attente et repartira toute seule.";
@@ -26,6 +28,24 @@ export async function videoJobWaiting(recordingId?: string) {
   });
 }
 
+/** Preuve que la demande d'arrêt vient de la machine elle-même (secret partagé : le jeton de stockage). */
+export const machineSignature = (name: string) => createHmac("sha256", env.blobToken ?? "").update(`stop:${name}`).digest("hex");
+
+export async function stopVideoMachine(name: string, sig: string) {
+  const want = Buffer.from(machineSignature(name));
+  const got = Buffer.from(sig);
+  if (!env.blobToken || !name.startsWith(PREFIX) || got.length !== want.length || !timingSafeEqual(got, want)) return false;
+  const { Sandbox } = await import("@vercel/sandbox");
+  await (await Sandbox.get({ name, resume: false })).stop();
+  console.log(`[video] machine arrêtée : ${name}`);
+  await kickVideoWorker(); // tâche arrivée pendant l'arrêt
+  return true;
+}
+
+/** Une machine travaille-t-elle vraiment (tâche verrouillée récemment) ? */
+const machineBusy = () =>
+  prisma.analysisJob.count({ where: { type: { in: VIDEO_JOBS }, status: "RUNNING", lockedAt: { gte: new Date(Date.now() - STALE_LOCK_MS) } } }).then((n) => n > 0);
+
 let starting = 0;
 /** Démarre une machine si une tâche vidéo attend et qu'aucune ne tourne. À appeler dans after(). Sans effet ailleurs que sur Vercel. */
 export async function kickVideoWorker() {
@@ -35,9 +55,13 @@ export async function kickVideoWorker() {
     if (!(await videoJobWaiting())) return;
     const { Sandbox } = await import("@vercel/sandbox");
     const page = await Sandbox.list({ tags: TAG, limit: 10 });
-    if (page.sandboxes.some((s) => s.status === "running" || s.status === "pending")) return; // elle prendra la tâche
+    const alive = page.sandboxes.filter((s) => s.status === "running");
+    // Une machine récente ou occupée prendra la tâche ; une machine oisive depuis longtemps est bloquée : remplacée.
+    if (alive.some((s) => Date.now() - s.createdAt < 4 * 60_000) || (alive.length && (await machineBusy()))) return;
+    for (const s of alive) await (await Sandbox.get({ name: s.name, resume: false })).stop();
+    const name = `${PREFIX}${Date.now()}`;
     const box = await Sandbox.create({
-      name: `coachgg-video-${Date.now()}`,
+      name,
       persistent: false,
       region: "cdg1",
       resources: { vcpus: 4 },
@@ -57,6 +81,8 @@ export async function kickVideoWorker() {
       env: {
         ...Object.fromEntries(PASS.flatMap((k) => (process.env[k] ? [[k, process.env[k]!]] : []))),
         APP_URL: env.appUrl,
+        MACHINE_NAME: name,
+        MACHINE_SIG: machineSignature(name),
         STORAGE_DIR: "/tmp/coachgg-storage",
         FFMPEG_THREADS: "4",
       },
