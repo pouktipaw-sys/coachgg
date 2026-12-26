@@ -52,9 +52,10 @@ export default async function CapturePage() {
               <Icon name="upload" size={18} className="rotate-180" /> Télécharger pour Windows
             </a>
           ) : (
-            <p className="mt-6 inline-block rounded-xl border border-line px-4 py-3 text-sm text-muted" data-testid="desktop-download-missing">
-              Téléchargement bientôt disponible sur ce site.
-            </p>
+            <div className="mt-6" data-testid="desktop-download-missing">
+              <Link href="/app/videos/upload" className="btn-primary px-7 py-3.5 text-base"><Icon name="upload" size={18} /> Envoyer une vidéo</Link>
+              <p className="mt-3 text-sm text-muted">L&apos;application PC n&apos;est pas installable depuis ce serveur. Filme avec OBS ou Windows (Win + Alt + R), puis envoie le fichier ici.</p>
+            </div>
           )}
           <p className="mt-3 text-xs text-muted">
             Windows 10 ou 11 · gratuit{dl?.sizeBytes ? ` · ${Math.round(dl.sizeBytes / 1024 ** 2)} Mo · v${dl.version}` : ""} · sans son, sans micro, sans webcam
