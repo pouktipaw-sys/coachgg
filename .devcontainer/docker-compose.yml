@@ -1,7 +1,7 @@
 # Codespaces : l'appli + une base Postgres, sans PC (lien temporaire ouvert depuis le téléphone).
 services:
   app:
-    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
+    image: mcr.microsoft.com/devcontainers/javascript-node:22-trixie
     volumes:
       - ../..:/workspaces:cached
     command: sleep infinity
