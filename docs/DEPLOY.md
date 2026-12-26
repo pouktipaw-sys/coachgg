@@ -242,3 +242,15 @@ winget install Cloudflare.cloudflared
 ```bash
 cloudflared tunnel --url http://localhost:3000
 ```
+
+## GitHub Codespaces (site complet, sans autre hébergeur)
+
+1. GitHub → dépôt → **Code** → onglet **Codespaces** → **Create codespace**. Première fois : quelques minutes.
+2. Quand le terminal affiche « CoachGG est prêt » : onglet **Ports** → port 3000 → icône globe.
+3. Clés (`RIOT_API_KEY`…) : dans le fichier `.env` du Codespace (jamais envoyé sur Git), puis `bash scripts/codespace-start.sh`.
+
+- À chaque démarrage, le Codespace récupère la dernière version de la branche et recompile si besoin.
+- Il s'éteint après 30 min sans activité (réglable jusqu'à 4 h) ; la base et les vidéos restent.
+- Quota gratuit : 120 heures-cœur par mois, soit 60 h sur 2 cœurs, et 15 Go-mois de stockage.
+- Le port est privé (toi seul). Pour partager : clic droit sur le port → Visibilité → Public ; à refaire à chaque redémarrage.
+- Ce n'est pas un hébergement permanent : pour coachgg.fr ouvert à tous 24 h/24, voir le VPS plus haut.

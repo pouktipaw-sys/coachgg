@@ -668,6 +668,7 @@ def sample_video(video: str, width: int, height: int, fps: float, minimap, durat
 MM_FRAMES = 7          # images réparties dans la vidéo pour repérer la minimap
 MM_WIDTH = 960         # résolution de travail (précision ~0,1 % de la largeur)
 MM_MIN_CONF = 0.62     # persistance minimale du cadre (banc d'essai : vraies minimaps ≥ 0,65 ; mire de test 0,56)
+MM_SURE_CONF = 0.75     # cadre assez net pour se passer de l'affinage (vraies parties : 0,77 à 0,95)
 MM_SQUARE_TOL = 0.03   # une minimap est carrée en pixels (banc : ≤ 2 % d'écart ; faux positif : 4,5 %)
 
 
@@ -748,7 +749,9 @@ def detect_minimap(video: str, width: int, height: int, duration_s: float, ffmpe
     g = fine or coarse
     ratio = (g["w"] * w) / max(1e-6, g["h"] * h)
     if abs(ratio - 1) > MM_SQUARE_TOL:
-        return None  # pas carré : grille ou élément d'interface, pas une minimap
+        # Affinage accroché à un élément voisin (portraits, boutons). Cadre très net : on garde le premier cadrage, carré par
+        # construction. Sinon : grille ou élément d'interface, pas une minimap.
+        return coarse if coarse["confidence"] >= MM_SURE_CONF else None
     return g
 
 
