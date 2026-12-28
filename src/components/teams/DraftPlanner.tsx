@@ -83,9 +83,9 @@ export function DraftPlanner({ teamId, pools, drafts, champions, version }: { te
 
   // Fonction de rendu (pas un composant) : un composant défini ici serait recréé à chaque frappe et perdrait le focus.
   const banRow = (label: string, values: string[], set: (v: string[]) => void) => (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="label">{label}</legend>
-      <div className="grid grid-cols-5 gap-1.5">
+      <div className="grid grid-cols-5 gap-1.5 [&_input]:px-2">
         {values.map((v, i) => (
           <ChampionInput key={i} value={v} onChange={(x) => set(values.map((y, k) => (k === i ? x : y)))} placeholder={`${i + 1}`} aria-label={`${label} ${i + 1}`} />
         ))}
@@ -94,10 +94,10 @@ export function DraftPlanner({ teamId, pools, drafts, champions, version }: { te
   );
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[1fr_280px]">
-      <div className="space-y-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="min-w-0 space-y-4">
         <div className="card-glow flex flex-wrap items-end gap-3">
-          <label className="block flex-1">
+          <label className="block min-w-0 flex-1 basis-32">
             <span className="label">Nom de la draft</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
           </label>
@@ -110,7 +110,7 @@ export function DraftPlanner({ teamId, pools, drafts, champions, version }: { te
         </div>
         {msg && <p className="text-sm text-accent-2" role="status">{msg}</p>}
 
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
           {banRow("Nos bannissements", bans, setBans)}
           {banRow("Leurs bannissements", enemyBans, setEnemyBans)}
         </div>
@@ -122,7 +122,7 @@ export function DraftPlanner({ teamId, pools, drafts, champions, version }: { te
             const sugg = player ? [...player.perRole[role]!, ...player.favorites.filter((f) => !player.perRole[role]!.some((x) => x.id === f.id)).map((f) => ({ ...f, games: 0, winrate: null }))].slice(0, 8) : [];
             return (
               <li key={role} className={`card flex flex-wrap items-center gap-4 ${side === "BLUE" ? "border-l-4 border-l-[#60a5fa]" : "border-l-4 border-l-[#f87171]"}`}>
-                <div className="flex w-56 items-center gap-3">
+                <div className="flex w-full min-w-0 items-center gap-3 sm:w-56">
                   {pickId && img(pickId) ? <img src={img(pickId)!} alt="" width={52} height={52} className="rounded-xl border border-line/70" /> : <span className="grid h-[52px] w-[52px] place-items-center rounded-xl border border-dashed border-line text-xs text-muted">{ROLE_FR[role]}</span>}
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="text-[11px] uppercase tracking-wider text-muted">{ROLE_FR[role]}</p>
@@ -132,10 +132,10 @@ export function DraftPlanner({ teamId, pools, drafts, champions, version }: { te
                     </select>
                   </div>
                 </div>
-                <div className="w-44">
+                <div className="w-full sm:w-44">
                   <ChampionInput value={picks[i]!} onChange={(x) => setPicks((p) => p.map((y, k) => (k === i ? x : y)))} placeholder="Champion" aria-label={`Choix ${ROLE_FR[role]}`} />
                 </div>
-                <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:flex-1">
                   {sugg.length === 0 && <span className="text-xs text-muted">{player ? "Aucune partie enregistrée à ce poste." : "Attribue un joueur pour voir ses champions."}</span>}
                   {sugg.map((c) => {
                     const taken = used.has(c.id) && c.id !== pickId;

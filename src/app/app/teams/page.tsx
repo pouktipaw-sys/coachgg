@@ -16,12 +16,12 @@ export default async function TeamsPage() {
   return (
     <div>
       <PageHeader eyebrow="Social" title="CoachGG Team" subtitle="Comparez vos notes sur les parties jouées ensemble et progressez en groupe." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0">
           {memberships.length === 0 ? (
             <EmptyState title="Aucun groupe" text="Créez un groupe puis invitez vos amis par email (ceux qui n’ont pas encore de compte reçoivent un lien d’inscription)." />
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
               {memberships.map((m) => (
                 <li key={m.id}>
                   <Link href={`/app/teams/${m.teamId}`} className="card flex items-center gap-3 hover:border-accent/60">

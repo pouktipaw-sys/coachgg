@@ -153,14 +153,14 @@ export function WrappedStory({ w }: { w: WrappedView }) {
     >
       {sl.bg && <img key={sl.bg} src={sl.bg} alt="" className="wr-bg absolute inset-0 h-full w-full object-cover object-[60%_20%]" />}
       <div className={`absolute inset-0 bg-gradient-to-b ${sl.tint}`} />
-      <div className="absolute inset-x-3 top-3 z-10 flex gap-1" aria-hidden>
+      <div className="absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 flex gap-1" aria-hidden>
         {slides.map((x, k) => (
           <span key={x.key} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
             <span className={`block h-full bg-white ${k === i && !paused ? "wr-bar" : ""}`} style={{ width: k < i ? "100%" : k === i ? undefined : "0%", animationDuration: `${AUTO_MS}ms` }} />
           </span>
         ))}
       </div>
-      <Link href="/app" aria-label="Fermer" className="absolute right-4 top-7 z-20 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-xl" onPointerUp={(e) => e.stopPropagation()}>×</Link>
+      <Link href="/app" aria-label="Fermer" className="absolute right-4 top-[calc(1.75rem+env(safe-area-inset-top))] z-20 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-xl" onPointerUp={(e) => e.stopPropagation()}>×</Link>
       <section key={sl.key} className="wr-in absolute inset-x-0 bottom-0 z-10 mx-auto max-w-2xl px-6 pb-[12svh]" aria-live="polite">
         {sl.body}
       </section>

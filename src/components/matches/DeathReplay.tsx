@@ -49,7 +49,7 @@ export function DeathReplay({ replay, mapUrl, index }: { replay: Replay; mapUrl:
   return (
     <div className="grid gap-4 md:grid-cols-[auto,1fr]" data-testid="death-replay">
       <div className="space-y-2">
-        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="rounded-xl bg-black ring-1 ring-accent/30" role="img" aria-label={`Mort ${index + 1} rejouée sur la minimap`}>
+        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-auto w-full rounded-xl md:w-[280px] bg-black ring-1 ring-accent/30" role="img" aria-label={`Mort ${index + 1} rejouée sur la minimap`}>
           {mapUrl && <image href={mapUrl} width={SIZE} height={SIZE} opacity={0.75} />}
           {replay.tracks.filter((tr) => tr.side !== "me").map((tr, j) => (
             <g key={j}>

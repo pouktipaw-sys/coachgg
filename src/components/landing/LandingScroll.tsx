@@ -120,6 +120,9 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
       h1.style.opacity = String(1 - seg(p, 0.02, 0.16));
       h1.style.transform = `translateY(${seg(p, 0, 0.16) * 40}px)`;
       h1.style.pointerEvents = p > 0.1 ? "none" : "";
+      // Le bandeau s'efface avec l'accroche : sur téléphone il recouvrait la capture du rapport.
+      const promo = el.querySelector<HTMLElement>(".lx-top .lx-promo-fade");
+      if (promo) { promo.style.opacity = h1.style.opacity; promo.style.visibility = p > 0.15 ? "hidden" : ""; }
       proof.style.transform = `translateY(${(1 - out(seg(p, 0.7, 0.92))) * 60}px) scale(${0.9 + out(seg(p, 0.7, 0.92)) * 0.1})`;
       s2.style.opacity = String(seg(p, 0.74, 0.86));
       s2l.forEach((l, i) => (l.style.transform = `translateX(${(1 - out(seg(p, 0.74 + i * 0.05, 0.9 + i * 0.05))) * -60}vw)`));
@@ -193,7 +196,7 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
               <LogoMark uid="lx" />
               <span className="font-display text-lg font-bold tracking-wide">CoachGG</span>
             </Link>
-            <Promo loggedIn={loggedIn} />
+            <div className="lx-promo-fade"><Promo loggedIn={loggedIn} /></div>
             {loggedIn ? <Link className="btn-glass" href="/app">Ouvrir CoachGG</Link> : <Link className="btn-glass" href="/login">Connexion</Link>}
           </header>
           <div className="lx-h1">

@@ -24,7 +24,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="absolute inset-0 bg-bg/70 backdrop-blur-[2px]" />
       </div>
 
-      <section className="relative flex min-h-svh flex-col items-center px-5 pt-6 pb-4 md:px-10">
+      <section className="relative flex min-h-svh flex-col items-center px-5 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-10">
         <Link href="/" className="hero-in flex items-center gap-2.5 self-start" aria-label="CoachGG — accueil" style={{ animationDelay: ".2s" }}>
           <LogoMark uid="auth" />
           <span className="font-display text-lg font-bold tracking-wide">CoachGG</span>

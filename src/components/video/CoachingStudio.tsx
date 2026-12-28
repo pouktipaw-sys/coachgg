@@ -231,7 +231,12 @@ export function CoachingStudio({
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void shellRef.current?.requestFullscreen?.().catch(() => {});
+    else if (window.matchMedia("(max-width: 1023px)").matches) {
+      // Téléphone : la vidéo seule (l'iPhone n'accepte que ça ; ailleurs le panneau ne laisserait plus de place à l'image).
+      const v = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+      if (v?.requestFullscreen) void v.requestFullscreen().catch(() => {});
+      else v?.webkitEnterFullscreen?.();
+    } else void shellRef.current?.requestFullscreen?.().catch(() => {});
   }, []);
 
   const stepFrame = useCallback(
@@ -556,31 +561,33 @@ export function CoachingStudio({
 
         {/* Commandes */}
         <div className="flex flex-wrap items-center gap-2 text-sm" role="toolbar" aria-label="Commandes du lecteur">
-          <button className="btn-primary min-w-28 whitespace-nowrap" onClick={togglePlay} aria-label={playing ? "Pause" : "Lecture"} data-testid="play-toggle">
+          <button className="btn-primary flex-1 whitespace-nowrap sm:min-w-28 sm:flex-none" onClick={togglePlay} aria-label={playing ? "Pause" : "Lecture"} data-testid="play-toggle">
             {playing ? "❚❚ Pause" : "▶ Lecture"}
           </button>
           <button className="btn-ghost px-3" onClick={() => seek(tMs - 5000)} aria-label="Reculer de 5 secondes">↺ 5 s</button>
           <button className="btn-ghost px-3" onClick={() => goMoment(-1)} aria-label="Événement précédent">⏮</button>
           <button className="btn-ghost px-3" onClick={() => goMoment(1)} aria-label="Événement suivant">⏭</button>
-          <span className="rounded-lg border border-line/70 bg-bg/60 px-2.5 py-1.5 font-display tabular-nums" data-testid="time-display">
+          <span className="order-2 flex-1 rounded-lg border border-line/70 bg-bg/60 px-2.5 py-1.5 font-display tabular-nums sm:order-none sm:flex-none" data-testid="time-display">
             {formatMs(tMs)} <span className="text-muted">/ {formatMs(durationMs)}</span>
             {gt != null && <span className="ml-2 text-cyan">jeu {formatMs(gt)}</span>}
           </span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1 text-xs text-muted">
+          {/* Téléphone : ligne 1 lecture + plein écran, ligne 2 temps + vitesse, ligne 3 options */}
+          <div className="contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            <label className="order-2 flex items-center gap-1 text-xs text-muted sm:order-none">
               Vitesse
-              <select className="input w-20 py-1" value={userRate} onChange={(e) => setUserRate(Number(e.target.value))} aria-label="Vitesse de lecture">
+              <select className="input w-24 py-1 sm:w-20" value={userRate} onChange={(e) => setUserRate(Number(e.target.value))} aria-label="Vitesse de lecture">
                 {SPEEDS.map((s) => <option key={s} value={s}>×{s}</option>)}
               </select>
             </label>
-            <button className={`btn-ghost ${coachingOn ? "border-accent/70 bg-accent/15 text-white" : ""}`} aria-pressed={coachingOn} onClick={() => setCoachingOn((s) => !s)}>
-              Coaching {coachingOn ? "activé" : "désactivé"}
+            <button className={`btn-ghost order-4 flex-1 px-2 sm:order-none sm:flex-none sm:px-4 ${coachingOn ? "border-accent/70 bg-accent/15 text-white" : ""}`} aria-pressed={coachingOn} onClick={() => setCoachingOn((s) => !s)}>
+              <span>Coaching<span className="hidden sm:inline"> {coachingOn ? "activé" : "désactivé"}</span></span>
             </button>
-            <button className={`btn-ghost ${showAnn ? "border-accent/70 bg-accent/15 text-white" : ""}`} aria-pressed={showAnn} onClick={() => setShowAnn((s) => !s)} data-testid="toggle-annotations">
-              Annotations {showAnn ? "visibles" : "masquées"}
+            <button className={`btn-ghost order-4 flex-1 px-2 sm:order-none sm:flex-none sm:px-4 ${showAnn ? "border-accent/70 bg-accent/15 text-white" : ""}`} aria-pressed={showAnn} onClick={() => setShowAnn((s) => !s)} data-testid="toggle-annotations">
+              <span>Annotations<span className="hidden sm:inline"> {showAnn ? "visibles" : "masquées"}</span></span>
             </button>
-            <button className="btn-ghost" onClick={createClipHere} title="10 s avant et 5 s après la position actuelle" data-testid="create-clip">✂ Créer un clip</button>
-            <button className="btn-ghost" onClick={toggleFullscreen} aria-label="Plein écran">⛶</button>
+            <button className="btn-ghost order-4 flex-1 px-2 sm:order-none sm:flex-none sm:px-4" onClick={createClipHere} title="10 s avant et 5 s après la position actuelle" data-testid="create-clip"><span>✂ <span className="sm:hidden">Clip</span><span className="hidden sm:inline">Créer un clip</span></span></button>
+            <span aria-hidden className="order-3 h-0 basis-full sm:hidden" />
+            <button className="btn-ghost px-3 sm:px-4" onClick={toggleFullscreen} aria-label="Plein écran">⛶</button>
           </div>
         </div>
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted" aria-label="Légende des annotations">
@@ -590,7 +597,7 @@ export function CoachingStudio({
         </ul>
         <p className="text-[11px] text-muted">
           {clipMsg && <span className="mr-2 text-accent-2" role="status">{clipMsg} <a className="underline" href="/app/clips">Voir mes clips</a> ·</span>}
-          Raccourcis : Espace/K lecture · J/L ±5 s · ,/. image par image · [ ] événement · A annotations · C coaching · F plein écran
+          <span className="hidden lg:inline">Raccourcis : Espace/K lecture · J/L ±5 s · ,/. image par image · [ ] événement · A annotations · C coaching · F plein écran</span>
         </p>
       </div>
 

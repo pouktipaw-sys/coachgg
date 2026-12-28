@@ -104,6 +104,16 @@ body {
   @apply mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-muted;
 }
 
+/* iPhone zoome tout seul sur un champ dont le texte fait moins de 16 px, et la page reste décadrée ensuite. */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { font-size: 16px !important; }
+}
+/* Marges latérales du gabarit, élargies au besoin par l'encoche (téléphone à l'horizontale) */
+@utility safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
 /* ─────────── Typographie ─────────── */
 @utility badge {
   @apply inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-medium;
@@ -272,6 +282,8 @@ body {
 .match-strip::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--res), transparent 40%), linear-gradient(90deg, #100e20 26%, rgb(16 14 32 / .72) 55%, rgb(16 14 32 / .25)); }
 .match-strip[data-win="true"] { --res: rgb(52 211 153 / .28); box-shadow: inset 4px 0 0 var(--color-win); }
 .match-strip[data-win="false"] { --res: rgb(248 113 113 / .28); box-shadow: inset 4px 0 0 var(--color-loss); }
+/* Au doigt, le survol reste « collé » après un appui : pas de décalage, sinon la ligne sort du cadre. */
+@media (hover: none) { .match-strip:hover, .tilt:hover { transform: none !important; } }
 .match-strip:hover { transform: translateX(6px); border-color: rgb(255 255 255 / .22); }
 .match-strip:hover::before { transform: scale(1.07); opacity: 1; }
 

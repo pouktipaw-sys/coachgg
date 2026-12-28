@@ -161,7 +161,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
   return (
     <>
       {/* Mobile : barre du haut */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line/70 bg-bg/80 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line/70 bg-bg/80 safe-x pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-md lg:hidden">
         <Logo href="/app" uid="top" />
         <Link href="/app/notifications" className="relative rounded-xl p-2 text-muted hover:text-text" aria-label={`Notifications${unread ? ` (${unread} non lues)` : ""}`}>
           <Icon name="bell" size={20} />

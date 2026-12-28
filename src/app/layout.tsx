@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "CoachGG", statusBarStyle: "black-translucent" },
 };
 
-export const viewport: Viewport = { themeColor: "#080812", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#080812", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

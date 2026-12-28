@@ -39,8 +39,8 @@ export function ComponentBars({ components }: { components: ComponentResult[] })
         <li key={c.key}>
           <div className="flex items-baseline justify-between gap-2 text-sm">
             <span title={COMPONENT_DEFINITIONS[c.key as ComponentKey]}>{c.label}</span>
-            <span className="font-mono text-xs text-muted">
-              {c.available ? `${c.display} · ${c.score}/10 · poids ${Math.round(c.weight * 100)} %` : "non mesuré"}
+            <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted">
+              {c.available ? <>{c.display} · {c.score}/10<span className="hidden sm:inline"> · poids {Math.round(c.weight * 100)} %</span></> : "non mesuré"}
             </span>
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-bg/70" aria-hidden>
