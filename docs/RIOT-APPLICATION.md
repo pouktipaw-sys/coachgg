@@ -25,12 +25,12 @@ Si Riot donne un code à placer dans `riot.txt` : `~/coachgg/deploy/configure.sh
 > shared games together.
 >
 > APIs used: ACCOUNT-V1 (Riot ID to PUUID), LEAGUE-V4 (current rank), LEAGUE-EXP-V4 (ranked player samples for champion statistics), MATCH-V5 (matches and timelines),
-> SPECTATOR-V5 (current game page), CHAMPION-MASTERY-V4, and Data Dragon for static data. Aggregated, anonymous
+> CHAMPION-MASTERY-V4, and Data Dragon for static data. Aggregated, anonymous
 > champion statistics are computed from MATCH-V5.
 >
 > The product is free: no payment, no ads, no betting. The API key stays on our server, all traffic uses HTTPS, requests
 > respect the rate limits returned by the API and match data is cached. Users can export or delete all their data at any
-> time. CoachGG never asks for a Riot password. Custom games are never shown on public profiles, and no item or augment win
+> time. CoachGG never asks for a Riot password. Custom games are not imported or displayed. No live-game information about other players is provided, and no item or augment win
 > rates are shown for Arena. The Riot legal notice is displayed on every page.
 
 ## Compte de test à donner à Riot
@@ -38,10 +38,9 @@ Si Riot donne un code à placer dans `riot.txt` : `~/coachgg/deploy/configure.sh
 Crée un compte dédié sur le site, avec quelques parties importées et une vidéo déjà analysée, puis donne ses identifiants
 dans la demande (jamais ton compte personnel ni un mot de passe que tu utilises ailleurs).
 
-## Points que Riot peut discuter
+## Conformité
 
-- **Note de performance et classement entre amis** : Riot interdit les alternatives au classement officiel (MMR, Elo). La note
-  sert de retour personnel, elle ne prétend pas mesurer un niveau. S'ils la refusent, retirer le classement par note.
-- **Partie en cours / scouting** : Riot interdit d'identifier les joueurs masqués et de donner des informations inconnues du
-  joueur pendant une partie. Les joueurs masqués ne sont pas analysés ; s'ils refusent la page « Partie en cours », la retirer.
-- **Application PC** : à déclarer à part quand elle sera prête ; elle n'est pas nécessaire au site.
+Vérification règle par règle, avec le texte exact de Riot : [RIOT-REGLES.md](RIOT-REGLES.md).
+
+**Application PC** : elle lit le client du jeu, elle doit donc être **déclarée à Riot** avant d'être proposée au public. Le plus
+simple : demander la clé pour le site d'abord, puis ajouter l'application sur la page du produit.

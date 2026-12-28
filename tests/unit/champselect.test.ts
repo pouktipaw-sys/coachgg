@@ -69,7 +69,7 @@ describe("client LoL : sélection des champions", () => {
     const unpaired = new ChampSelectAssistant(configSchema.parse({}), api, lcuOf);
     await unpaired.tick();
     expect(unpaired.message).toMatch(/appaire ce PC/);
-    const a = new ChampSelectAssistant(configSchema.parse({ deviceToken: "t" }), api, lcuOf);
+    const a = new ChampSelectAssistant(configSchema.parse({ deviceToken: "t", champSelect: { importRunes: true, importItems: true } }), api, lcuOf);
     await a.tick();
     expect(a.snapshot()).toMatchObject({ status: "in_champ_select", advice: { counters: [{ name: "Annie" }] }, notes: [{ text: "Garder le E" }] });
     expect(notesAsked).toHaveLength(1); // carnet demandé une fois tant que la sélection ne change pas
@@ -96,17 +96,5 @@ describe("client LoL : sélection des champions", () => {
     setAutostart(false, "C:\\coachgg", dir);
     expect(existsSync(path.join(dir, AUTOSTART_FILE))).toBe(false);
     expect(() => setAutostart(true, "x", null)).toThrow(/Windows/);
-  });
-});
-
-describe("application PC : écran de chargement", () => {
-  it("au début de la partie, les joueurs sont récupérés et exposés à l'interface locale", async () => {
-    const { Agent } = await import("../../desktop/src/agent");
-    const home = mkdtempSync(path.join(os.tmpdir(), "agent-"));
-    const game = { mode: "CLASSIC", teams: [{ teamId: 100, bans: [], players: [{ riotId: "Moi#EUW", isMe: true, champion: "Ahri", spells: [], rank: null, winrate: null, mastery: null }] }] };
-    const api = { liveGame: async () => ({ account: { gameName: "Moi", tagLine: "EUW" }, game }) } as unknown as CoachApi;
-    const a = new Agent(configSchema.parse({ deviceToken: "t", capture: { backend: "none" } }), { home, api, lcu: () => null, log: () => {} });
-    await a.fetchLoadingScreen();
-    expect(a.status().loadingScreen).toEqual(game);
   });
 });

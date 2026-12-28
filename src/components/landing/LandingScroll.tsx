@@ -31,7 +31,7 @@ const GROUPS = [
   { tag: "Avec tes potes", items: ["Ta squad", "MVP de la game", "Coach de duo", "Communauté"] },
   { tag: "Pour t'entraîner", items: ["Exercices perso", "Objectifs suivis", "Comparaison pros", "Carnet de matchups"] },
   { tag: "Pour s'amuser", items: ["Quiz LoL", "Silhouette", "Champions mélangés", "Devine le sort"] },
-  { tag: "En équipe et en live", items: ["Scouting", "Scrims & draft", "Partie en cours", "Overlay stream"] },
+  { tag: "En équipe et en stream", items: ["Scouting", "Scrims & draft", "Overlay stream"] },
 ];
 
 // Bandeau éphémère : affiché jusqu'à cette date (exclue), et masqué pour de bon si on le ferme.

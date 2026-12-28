@@ -307,4 +307,17 @@ describe("plusieurs comptes Riot", () => {
     const { syncStatuses } = await import("@/server/riot/import");
     expect((await syncStatuses(u.id)).map((a) => [a.riotId, a.primary])).toEqual([["AnaMain#EUW", true], ["AnaSmurf#EUW", false]]);
   });
+
+  it("partie personnalisée : jamais importée, et pas redemandée à Riot à chaque passage", async () => {
+    const u = await makeUser("Perso");
+    await prisma.gameIdentity.create({ data: { userId: u.id, gameName: "Perso", tagLine: "EUW", platform: "EUW1", puuid: "PERSO", isPrimary: true } });
+    const custom = fakeMatch("EUW1_9901", ["PERSO"]);
+    custom.info.queueId = 0;
+    const calls: string[] = [];
+    const client = new RiotClient("k", fakeFetch({ "/ids?": ["EUW1_9901", "EUW1_9902"], "/matches/EUW1_9901": custom, "/matches/EUW1_9902": fakeMatch("EUW1_9902", ["PERSO"]), "/entries/by-puuid/": [] }, calls));
+    for (let i = 0; i < 2; i++) await runRiotSync({ ...(await requestRiotSync(u.id)), payload: { userId: u.id, mode: "full" } } as never, client);
+    expect(await prisma.match.count({ where: { riotMatchId: "EUW1_9901" } })).toBe(0);
+    expect(await prisma.match.count({ where: { riotMatchId: "EUW1_9902" } })).toBe(1);
+    expect(calls.filter((c) => c.endsWith("/matches/EUW1_9901"))).toHaveLength(1);
+  });
 });

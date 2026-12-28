@@ -74,7 +74,6 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                 {data.ranks.length ? data.ranks.map((r) => <span key={r.queue}><span className="text-xs text-muted">{r.label} :</span> <RankBadge r={r} /></span>) : <span className="text-muted">Non classé cette saison.</span>}
               </div>
             </div>
-            <Link className="btn-cyan" href={`/app/live?q=${encodeURIComponent(`${data.account.gameName}#${data.account.tagLine}`)}&platform=${data.account.platform}`}>Voir sa partie en cours</Link>
           </section>
 
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Résumé des dernières parties">

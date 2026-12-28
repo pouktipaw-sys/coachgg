@@ -12,9 +12,9 @@ import { afterMatchSaved } from "../matches/service";
 import { notifyPostGame } from "../postgame";
 import { env } from "@/lib/env";
 import { COMPACT_VERSION, compactTimeline, type CompactTimeline } from "@/lib/riot/timelineFacts";
-import { RANKED_QUEUES, RiotApiError, RiotNotConfiguredError, convertRiotMatch, participantTimeline, riotClient, type RiotClient } from "./client";
+import { CUSTOM_QUEUE, RANKED_QUEUES, RiotApiError, RiotNotConfiguredError, convertRiotMatch, participantTimeline, riotClient, type RiotClient } from "./client";
 
-export type ImportStatus = "imported" | "already" | "linked";
+export type ImportStatus = "imported" | "already" | "linked" | "skipped";
 
 async function primaryIdentity(userId: string) {
   const identity = await prisma.gameIdentity.findFirst({ where: { userId, provider: "riot", isPrimary: true } });
@@ -28,6 +28,9 @@ async function ensurePuuid(identity: GameIdentity, client: RiotClient) {
   await prisma.gameIdentity.update({ where: { id: identity.id }, data: { puuid: acc.puuid } });
   return acc.puuid;
 }
+
+/** Marque « partie personnalisée, à ne pas importer » (aucune donnée de la partie). */
+const customKey = (id: string) => `${id}#custom`;
 
 /** Importe (ou lie) une partie. `withTimeline` : évolution minute par minute (un appel de plus). */
 async function importOne(userId: string, puuid: string, riotMatchId: string, client: RiotClient, withTimeline = true): Promise<ImportStatus> {
@@ -43,7 +46,13 @@ async function importOne(userId: string, puuid: string, riotMatchId: string, cli
     }
     return "already";
   }
-  const m = convertRiotMatch(await client.match(riotMatchId));
+  const raw = await client.match(riotMatchId);
+  if (raw.info.queueId === CUSTOM_QUEUE) {
+    // Jamais importée (règle Riot, voir CUSTOM_QUEUE) ; seul l'identifiant est retenu, pour ne pas la redemander à chaque passage.
+    await prisma.riotMatchCache.upsert({ where: { riotMatchId: customKey(riotMatchId) }, update: {}, create: { riotMatchId: customKey(riotMatchId), data: {} } });
+    return "skipped";
+  }
+  const m = convertRiotMatch(raw);
   // Comptes CoachGG liés par PUUID (renseigné uniquement après résolution Riot).
   const puuids = m.participants.map((p) => p.puuid);
   const known = await prisma.gameIdentity.findMany({ where: { puuid: { in: puuids } }, select: { puuid: true, userId: true } });
@@ -227,6 +236,8 @@ async function syncHistory(job: AnalysisJob, client?: RiotClient, deadline?: num
         ? await prisma.matchParticipant.findMany({ where: { puuid, match: { riotMatchId: { in: page } } }, select: { userId: true, match: { select: { riotMatchId: true } } } })
         : [];
       for (const r of rows) known.set(r.match.riotMatchId!, !!r.userId);
+      const customs = page.length ? await prisma.riotMatchCache.findMany({ where: { riotMatchId: { in: page.map(customKey) } }, select: { riotMatchId: true } }) : [];
+      for (const r of customs) known.set(r.riotMatchId.replace("#custom", ""), true);
       if (page.length < PAGE || (mode === "incremental" && known.has(page[page.length - 1]!))) break;
     }
     total = ids.length;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISES, exerciseProgress, levelOf, matchFacts, pickExercises, tiltCheck, weekStart, weeklyImprovement, weeklyPlan, xpOf, type MatchFacts } from "@/lib/training";
 import { buildQuestion, buildQuiz, type QuizMoment } from "@/lib/videoQuiz";
-import { gamePlan, scoutPlayer, type ScoutRow } from "@/lib/scouting";
 import { CULTURE, sameName, titleQuestion } from "@/lib/fun/culture";
 import type { CompactTimeline } from "@/lib/riot/timelineFacts";
 
@@ -93,21 +92,6 @@ describe("quiz vidéo", () => {
     expect(q.pauseMs).toBe(20_000);
   });
   it("conseil trop court : pas de question", () => expect(buildQuiz([m("x", "VISION", "Ok")])).toEqual([]));
-});
-
-describe("adversaire de voie et plan de jeu", () => {
-  const row = (over: Partial<ScoutRow>, k: number): ScoutRow => ({ win: true, championName: "Zed", role: "MIDDLE", kills: 8, deaths: 8, assists: 3, cs: 180, durationSec: 1800, firstBlood: k % 2 === 0, soloKills: 3, at: new Date(NOW.getTime() - k * 86400_000), ...over });
-  it("habitudes : spécialiste, agressif, preneur de risques, série", () => {
-    const rows = [0, 1, 2, 3, 4, 5].map((k) => row({ win: k >= 3 }, k));
-    const s = scoutPlayer(rows, "Zed");
-    expect(s).toMatchObject({ games: 6, mainRole: "MIDDLE", onChampion: { games: 6, winrate: 50 }, firstBloodRate: 50, soloKillsAvg: 3, deathsAvg: 8, streak: { kind: "loss", count: 3 } });
-    expect(s.traits.join(" ")).toContain("Spécialiste");
-    expect(s.traits.join(" ")).toContain("Agressif tôt");
-    const plan = gamePlan({ champion: "Ahri" }, { champion: "Zed", ...s });
-    expect(plan).toHaveLength(3);
-    expect(plan[0]).toContain("attaque tôt");
-  });
-  it("trop peu de parties : plan général", () => expect(gamePlan({ champion: "Ahri" }, null)).toHaveLength(3));
 });
 
 describe("espace détente", () => {

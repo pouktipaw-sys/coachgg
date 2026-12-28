@@ -52,19 +52,18 @@ export const configSchema = z.object({
       autoUpload: z.boolean().default(true),
     })
     .prefault({}), // zod 4 : « prefault » applique les valeurs par défaut internes
-  // Fenêtre par-dessus le jeu (tes infos seulement : sort à monter, prochain objet, sbires/min contre ton rang).
+  // Fenêtre par-dessus le jeu (build préparé avant la partie, fixe : règle Riot sur les fenêtres en jeu).
   // ACTIVÉE par défaut (case à décocher dans l'interface locale) ; le jeu doit être en « fenêtré sans bordure ».
   overlay: z.object({ enabled: z.boolean().default(true) }).prefault({}),
   champSelect: z
     .object({
       // Pendant la sélection des champions (client LoL, API locale officielle) : import de la page de runes et de
       // l'ensemble d'objets « méta » quand ton champion est verrouillé, et conseils (contres, bannissements).
-      importRunes: z.boolean().default(true),
-      importItems: z.boolean().default(true),
+      // Import DÉSACTIVÉ par défaut : le joueur décide (règle Riot : ne pas décider à sa place).
+      importRunes: z.boolean().default(false),
+      importItems: z.boolean().default(false),
       // Sorts d'invocateur conseillés réglés au verrouillage (Saut éclair gardé sur ta touche habituelle).
-      importSpells: z.boolean().default(true),
-      // Accepter automatiquement la partie trouvée. DÉSACTIVÉ par défaut : à activer soi-même, selon les règles de Riot.
-      autoAccept: z.boolean().default(false),
+      importSpells: z.boolean().default(false),
       lockfile: z.string().optional(), // chemin du fichier « lockfile » du client si installé ailleurs
     })
     .prefault({}),

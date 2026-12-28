@@ -46,7 +46,6 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
       { href: "/app/wrapped", label: "Wrapped", icon: "flame" },
     ] },
     { key: "explore", label: "Infos jeu", icon: "eye", items: [
-      { href: "/app/live", label: "Partie en cours", icon: "target" },
       { href: "/app/players", label: "Recherche joueur", icon: "friends" },
       { href: "/app/champions", label: "Champions", icon: "rank" },
       { href: "/app/tierlist", label: "Tier list", icon: "flame" },

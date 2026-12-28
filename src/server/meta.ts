@@ -101,12 +101,6 @@ export async function applyMetaBatch(entries: MetaEntry[], platform: string) {
           ),
         ),
       );
-      const players = JSON.stringify(news.flatMap((e) => e.rows.players.map(gw)));
-      await tx.$executeRaw`INSERT INTO "MetaPlayerChampion" ("puuid","championId","platform","riotId","games","wins","lastPlayed")
-        SELECT x.puuid, x."championId", ${platform}, MAX(x."riotId"), SUM(x.games), SUM(x.wins), now()
-        FROM jsonb_to_recordset(${players}::jsonb) AS x(puuid text, "championId" int, "riotId" text, games int, wins int)
-        GROUP BY x.puuid, x."championId" ORDER BY x.puuid, x."championId"
-        ON CONFLICT ("puuid","championId") DO UPDATE SET "games" = "MetaPlayerChampion"."games" + EXCLUDED."games", "wins" = "MetaPlayerChampion"."wins" + EXCLUDED."wins", "riotId" = COALESCE(EXCLUDED."riotId", "MetaPlayerChampion"."riotId"), "lastPlayed" = now()`;
     },
     { timeout: 30_000, maxWait: 10_000 },
   );
@@ -385,15 +379,6 @@ export async function draftAdvice(input: { role: string; enemyLaner?: number | n
     .filter((r, i, all) => all.findIndex((x) => x.championId === r.championId) === i)
     .slice(0, 5);
   return { patch, games: tl.games, counters, best: pool.slice(0, 6), bans };
-}
-
-/** Meilleurs joueurs d'un champion (parties classées collectées) : au moins 5 parties, taux ajusté à l'échantillon. */
-export async function championLeaders(championId: number, opts: { platform?: string; take?: number } = {}) {
-  const rows = await prisma.metaPlayerChampion.findMany({ where: { championId, games: { gte: 5 }, ...(opts.platform ? { platform: opts.platform } : {}) }, take: 500 });
-  return rows
-    .map((r) => ({ puuid: r.puuid, riotId: r.riotId, platform: r.platform, games: r.games, wins: r.wins, winrate: Math.round((r.wins / r.games) * 1000) / 10, score: (r.wins + 5) / (r.games + 10) }))
-    .sort((a, b) => b.score - a.score || b.games - a.games)
-    .slice(0, opts.take ?? 20);
 }
 
 const pct = (w: number, g: number) => Math.round((w / g) * 1000) / 10;

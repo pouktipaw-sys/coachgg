@@ -106,17 +106,6 @@ export class Lcu {
   }
 
   /** Partie trouvée : vérification « Accepter » en cours et pas encore répondue. */
-  async readyCheckPending(): Promise<boolean> {
-    const r = await this.t("GET", "/lol-matchmaking/v1/ready-check");
-    const d = r.data as { state?: string; playerResponse?: string } | null;
-    return r.status === 200 && d?.state === "InProgress" && d.playerResponse === "None";
-  }
-
-  async acceptReadyCheck() {
-    const r = await this.t("POST", "/lol-matchmaking/v1/ready-check/accept");
-    return r.status >= 200 && r.status < 300;
-  }
-
   /** Sorts d'invocateur de la sélection (préparation, comme les runes : modifiables ensuite par le joueur). */
   async setSpells(spell1Id: number, spell2Id: number) {
     const r = await this.t("PATCH", "/lol-champ-select/v1/session/my-selection", { spell1Id, spell2Id });

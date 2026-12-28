@@ -79,9 +79,9 @@ Pendant la **sélection des champions uniquement**, l'agent lit la session via l
   (`/api/meta/draft`, statistiques méta du serveur) ;
 - quand **ton** champion est verrouillé : création d'une page de runes « CoachGG » (remplace la précédente page CoachGG,
   sinon la page active si elle est modifiable) et d'un ensemble d'objets pour ce champion (`/api/meta/build`).
-  Une seule fois par sélection ; désactivable : `champSelect.importRunes` / `champSelect.importItems` dans `config.json`.
+  Une seule fois par sélection ; **désactivé par défaut**, à activer dans les options (`champSelect.importRunes` / `importItems`).
 
-Jamais : choix ou verrouillage automatique, action en partie, lecture mémoire, affichage par-dessus le jeu.
+Jamais : acceptation, choix ou verrouillage automatique, action en partie, lecture mémoire.
 Client installé ailleurs que `C:\Riot Games\League of Legends` : `LEAGUE_DIR` ou `champSelect.lockfile`.
 
 ## Lancement avec Windows
@@ -94,32 +94,21 @@ Ajoute un raccourci dans le dossier « Démarrage » de l'utilisateur (sans droi
 réduit à l'ouverture de session et attend le client et les parties. `npm run agent -- autostart off` pour l'enlever.
 Ce n'est pas encore un installateur `.exe` : Node.js et le dossier du projet restent nécessaires.
 
-## Sorts d'invocateur, acceptation automatique, compagnon de partie
+## Sorts d'invocateur, compagnon de partie, fenêtre en jeu
 
-- **Sorts d'invocateur** conseillés réglés au verrouillage (`champSelect.importSpells`, activé) ; Saut éclair reste
+- **Sorts d'invocateur** conseillés réglés au verrouillage (`champSelect.importSpells`, désactivé par défaut) ; Saut éclair reste
   sur la touche où tu l'avais (D ou F).
-- **Acceptation automatique** de la partie trouvée (`champSelect.autoAccept`) : **désactivée par défaut**, à activer
-  soi-même dans `config.json`. Vérifie qu'elle est toujours permise par les règles de Riot pour les applications tierces.
 - **Compagnon de partie** : pendant la partie, l'interface locale affiche **tes** statistiques en direct (sbires par
   minute, sbires, KDA, or, niveau) via l'API locale du jeu en lecture seule. Rien sur les ennemis, rien par-dessus le
   jeu : à ouvrir sur un 2e écran ou un téléphone (même réseau).
-- **Fenêtre par-dessus le jeu** (comme Blitz, `overlay.enabled`, **désactivée par défaut**, case dans l'interface
-  locale) : le sort à monter à chaque niveau (ordre conseillé), le prochain objet de ton build, tes sbires/min face à
-  l'objectif de ton rang. **Tes infos seulement** : rien sur les ennemis, aucune information que le jeu ne te donne
-  pas, aucun clic. Fenêtre Electron transparente qui laisse passer les clics (`desktop/overlay/main.cjs`), téléchargée
-  à la première utilisation ; jeu en « fenêtré sans bordure ». Non testée sur un vrai PC avec le jeu : à vérifier.
+- **Fenêtre par-dessus le jeu** (`overlay.enabled`) : le build préparé **avant** la partie (ordre des sorts, objets, objectif de
+  sbires), identique du début à la fin. Rien n'y dépend de la partie en cours (règle Riot, voir
+  [RIOT-REGLES.md](RIOT-REGLES.md)). Fenêtre Electron transparente qui laisse passer les clics, téléchargée à la première
+  utilisation ; jeu en « fenêtré sans bordure ». Non testée sur un vrai PC avec le jeu : à vérifier.
 - **Jamais** : bannissement, choix ou verrouillage automatiques.
 
-## Minuteurs, écart d'or, composition d'équipe
+## Composition d'équipe
 
-- **Minuteurs d'objectifs** (fenêtre en jeu) : dragon, héraut, baron, inhibiteurs, calculés à partir des annonces
-  publiques de la partie (API locale, lecture seule). Durées regroupées dans `desktop/src/ingame.ts` (à ajuster si un
-  patch les change).
-- **Sorts et buffs ennemis** : **saisis par le joueur** quand il les voit (rien n'est deviné) — `Ctrl+Maj+1…5` :
-  Saut éclair de l'ennemi haut / jungle / milieu / tireur / support ; `Ctrl+Alt+1…5` : son autre sort ;
-  `Ctrl+Maj+B` / `Ctrl+Maj+R` : buff bleu / rouge ennemi tombé. Délais sans accélération de sort (approximatifs).
-- **Écart d'or** : estimé d'après les objets visibles par tous dans le tableau des scores (comme Blitz), équipe et
-  adversaire de voie ; affiché à partir de 2 minutes.
 - **Composition d'équipe** (sélection des champions, interface locale) : part de dégâts magiques des deux équipes,
   manques (dégâts magiques / physiques, ligne de front, engagement, portée, protection), conseils contre l'équipe
   adverse et champions de ton rôle qui comblent les manques (statistiques méta du rôle si collectées, sinon classes

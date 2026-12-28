@@ -3,7 +3,6 @@
 // (découpage) → file d'envoi persistante → envoi reprenable → nettoyage.
 import type { ChildProcess } from "node:child_process";
 import { launchOverlay, overlayData, type OverlayData } from "./overlay";
-import { addMark, flashSlot, goldDiff, markTimers, myTeamOf, objectiveTimers, type Mark, type Position, type ScoreboardPlayer } from "./ingame";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -63,22 +62,13 @@ export class Agent {
     );
   }
   readonly champSelect: ChampSelectAssistant;
-  /** Écran de chargement : les 10 joueurs de la partie (rang, taux de victoire, maîtrise), récupérés au début de la partie. */
-  loadingScreen: Awaited<ReturnType<CoachApi["liveGame"]>>["game"] = null;
-  /** Adversaire de voie et plan de jeu (écran de chargement). */
-  scouting: Awaited<ReturnType<CoachApi["liveGame"]>>["scouting"] = null;
   /** Compagnon de partie : tes statistiques en direct (API locale du jeu, lecture seule), pour un 2e écran. */
   companion: MyStats | null = null;
-  /** Fenêtre en jeu (tes infos seulement) : données affichées, adresse locale, processus Electron. */
+  /** Fenêtre en jeu (build préparé avant la partie) : données affichées, adresse locale, processus Electron. */
   overlay: OverlayData | null = null;
   overlayUrl: string | null = null;
-  /** Minuteurs saisis par le joueur pendant la partie (sorts et buffs ennemis vus). */
-  marks: Mark[] = [];
-  private board: { me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null = null;
   private overlayProc: ChildProcess | null = null;
   private overlayStarting = false;
-  /** Écran de chargement : habitudes du jungler adverse. */
-  liveScout: { champion: string; riotId: string; summary: string[]; link: string | null } | null = null;
   /** Bilan d'après-partie : demandé au serveur quelques minutes après la fin (le temps que Riot publie la partie). */
   postGame: { title: string; body: string; link: string; at: string } | null = null;
   private postGameWait: { since: string; nextAt: number; tries: number } | null = null;
@@ -107,12 +97,9 @@ export class Agent {
       captureBackend: this.backend,
       appVersion: AGENT_VERSION,
       champSelect: this.champSelect.snapshot(),
-      loadingScreen: this.loadingScreen,
-      scouting: this.scouting,
       companion: this.companion,
       overlay: this.overlay,
       postGame: this.postGame,
-      liveScout: this.liveScout,
     };
   }
 
@@ -184,39 +171,12 @@ export class Agent {
     const backend = this.backend as "gdigrab" | "testsrc";
     const handle = startRecording(backend, this.cfg.capture, file, { maxBytes: availableForRecording(this.dir, this.cfg.storage.maxDiskBytes) });
     this.current = { file, startedAt, gameTimeAtStartSec: gameTimeSec, handle };
-    this.marks = [];
     writeFileSync(this.markerPath, JSON.stringify({ file, startedAt, gameTimeAtStartSec: gameTimeSec }));
     this.setState("recording", `Enregistrement en cours (fenêtre du jeu uniquement, sans micro ni webcam).`);
-    // Écran de chargement : informations publiques des 10 joueurs (affichées dans l'interface locale, jamais sur le jeu).
-    if (this.cfg.deviceToken) void this.fetchLoadingScreen();
     this.log(`partie détectée (horloge ${gameTimeSec.toFixed(1)} s) → ${path.basename(file)}`);
   }
 
-  async fetchLoadingScreen() {
-    try {
-      const r = await this.api.liveGame();
-      this.loadingScreen = r.game;
-      this.scouting = r.scouting ?? null;
-      if (this.loadingScreen) this.log("écran de chargement : joueurs de la partie récupérés");
-    } catch {
-      this.loadingScreen = null;
-      this.scouting = null;
-      return;
-    }
-    // Analyse du jungler adverse : indépendante, un échec n'efface jamais l'écran de chargement.
-    if (!this.loadingScreen) return;
-    try {
-      const s = await this.api.liveScout();
-      if (s?.jungler) {
-        this.liveScout = { ...s.jungler, link: s.reportId ? new URL(`/app/scouting/${s.reportId}`, this.cfg.serverUrl).toString() : null };
-        this.log(`jungler adverse analysé : ${s.jungler.champion}`);
-      }
-    } catch {
-      this.liveScout = null;
-    }
-  }
-
-  /** Fenêtre en jeu : données à jour pendant la partie ; fenêtre ouverte au début, fermée à la fin. */
+  /** Fenêtre en jeu : build préparé AVANT la partie, identique jusqu'à la fin ; fenêtre ouverte au début, fermée à la fin. */
   private async updateOverlay() {
     if (!this.current || !this.cfg.overlay.enabled) {
       this.overlay = null;
@@ -226,13 +186,8 @@ export class Agent {
       }
       return;
     }
-    const loadout = this.probe.myLoadout ? await this.probe.myLoadout().catch(() => null) : null;
-    this.board = this.probe.scoreboard ? await this.probe.scoreboard().catch(() => null) : null;
-    const t = this.companion?.gameTimeSec ?? null;
-    const list = this.board?.list ?? [];
-    const team = myTeamOf(this.board?.me ?? null, list);
-    const timers = t == null ? [] : [...objectiveTimers(this.watcher.lastEvents, t, team), ...markTimers(this.marks, list, team, t)];
-    this.overlay = overlayData(this.companion, loadout, this.champSelect.build, { gold: goldDiff(this.board?.me ?? null, list), timers });
+    this.overlay = overlayData(this.champSelect.build);
+    if (!this.overlay) return; // rien de préparé avant la partie : pas de fenêtre
     if (!this.overlayProc && this.overlayUrl && !this.overlayStarting) {
       this.overlayStarting = true;
       void launchOverlay(this.overlayUrl, this.log)
@@ -244,28 +199,7 @@ export class Agent {
     }
   }
 
-  /**
-   * Raccourci clavier du joueur : « j'ai vu le Saut éclair du Milieu ennemi » (spell, sans slot = Saut éclair),
-   * « j'ai vu son autre sort » (slot « other »), « j'ai vu le buff bleu/rouge ennemi tomber ».
-   */
-  mark(input: { kind: "spell"; position: Position; slot?: "flash" | "other" } | { kind: "buff"; buff: "blue" | "red" }) {
-    const t = this.companion?.gameTimeSec;
-    if (!this.current || t == null) return false;
-    if (input.kind === "buff") this.marks = addMark(this.marks, { kind: "buff", buff: input.buff, atSec: t });
-    else {
-      const list = this.board?.list ?? [];
-      const flash = flashSlot(list, myTeamOf(this.board?.me ?? null, list), input.position);
-      const slot = input.slot === "other" ? (flash === 1 ? 2 : 1) : flash;
-      this.marks = addMark(this.marks, { kind: "spell", position: input.position, slot, atSec: t });
-    }
-    return true;
-  }
-
   private async onGameEnd() {
-    this.loadingScreen = null;
-    this.scouting = null;
-    this.marks = [];
-    this.liveScout = null;
     const cur = this.current;
     // Bilan : Riot publie la partie 1 à 3 min après la fin. « since » = début de partie (marge de 10 min).
     if (this.cfg.deviceToken) {

@@ -64,16 +64,12 @@ describe("application PC", () => {
       metaBuild: async () => ({ build: { patch: "15.20", role: "MIDDLE", games: 50, winrate: 52, runes: null, items: [], spells: [4, 14], skillOrder: "Q>E>W" } }),
       draftAdvice: async () => ({ advice: null }),
     } as unknown as CoachApi;
-    const off = new ChampSelectAssistant(configSchema.parse({ deviceToken: "t" }), api, lcu);
+    const off = new ChampSelectAssistant(configSchema.parse({ deviceToken: "t", champSelect: { importSpells: true } }), api, lcu);
     await off.tick();
-    expect(calls.some((c) => c.includes("ready-check/accept"))).toBe(false); // désactivé par défaut
+    expect(calls.some((c) => c.includes("ready-check/accept"))).toBe(false); // jamais d'acceptation à la place du joueur
     expect(calls).toContain('PATCH /lol-champ-select/v1/session/my-selection {"spell1Id":14,"spell2Id":4}'); // Flash gardé sur F
     expect(off.message).toMatch(/sorts d'invocateur.*monte Q › E › W/);
     calls.length = 0;
-    const on = new ChampSelectAssistant(configSchema.parse({ deviceToken: "t", champSelect: { autoAccept: true } }), api, lcu);
-    await on.tick();
-    expect(calls).toContain("POST /lol-matchmaking/v1/ready-check/accept");
-    expect(on.message).toBe("Partie acceptée automatiquement.");
     ready = false;
   });
 });

@@ -145,8 +145,8 @@ export default async function CapturePage() {
           Ce que fait l&apos;appli en plus <span className="text-muted group-open:hidden">▸</span>
         </summary>
         <ul className="mt-3 space-y-2 text-sm text-muted">
-          <li><b className="text-text">Runes, objets et sorts</b> réglés tout seuls quand tu verrouilles ton champion (tu peux tout changer).</li>
-          <li><b className="text-text">Fenêtre en jeu</b> : sort à monter, prochain objet, sbires/min, écart d&apos;or et minuteurs (dragon, baron…). Raccourcis : <kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+1…5</kbd> Saut éclair ennemi vu, <kbd className="rounded bg-panel-2 px-1">Ctrl+Maj+B/R</kbd> buff ennemi.</li>
+          <li><b className="text-text">Runes, objets et sorts</b> importés au verrouillage de ton champion, si tu actives l&apos;option (tu peux tout changer).</li>
+          <li><b className="text-text">Fenêtre en jeu</b> : le build préparé avant la partie (ordre des sorts, objets, objectif de sbires). Rien sur les ennemis, aucun minuteur : règle de Riot.</li>
           <li><b className="text-text">Sécurité</b> : seule la fenêtre du jeu est filmée. Uniquement les API officielles de Riot, rien n&apos;est lu dans la mémoire du jeu.</li>
         </ul>
       </details>

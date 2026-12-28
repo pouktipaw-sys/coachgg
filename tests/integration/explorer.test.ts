@@ -1,10 +1,10 @@
-// Exploration Riot (serveur Riot simulé) : recherche de joueur avec cache des parties, partie en cours,
+// Exploration Riot (serveur Riot simulé) : recherche de joueur avec cache des parties,
 // runes stockées à l'import, adversaire de voie et builds sur les parties de l'utilisateur.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { RiotClient, type RiotMatch } from "@/server/riot/client";
 import { setDdragonFetcher } from "@/server/riot/ddragon";
-import { leaderboard, liveGame, lookupByPuuid, lookupPlayer, userGames } from "@/server/riot/explorer";
+import { leaderboard, lookupByPuuid, lookupPlayer, userGames } from "@/server/riot/explorer";
 import { importRecentMatches } from "@/server/riot/import";
 import { makeUser } from "./helpers";
 
@@ -26,7 +26,7 @@ const game = (id: string, win: boolean, me = "SCOUT"): RiotMatch => ({
   },
 });
 
-function fakeRiot(counter: { match: number }, opts: { inGame?: boolean } = {}) {
+function fakeRiot(counter: { match: number }) {
   return new RiotClient("k", async (url: string) => {
     const j = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
     if (url.includes("/accounts/by-riot-id/")) return url.includes("Inconnu") ? j({}, 404) : j({ puuid: "SCOUT", gameName: "Scout", tagLine: "EUW" });
@@ -34,11 +34,6 @@ function fakeRiot(counter: { match: number }, opts: { inGame?: boolean } = {}) {
     if (url.includes("/ids?")) return j(["EUW1_1", "EUW1_2", "EUW1_3"]);
     if (url.includes("/top?")) return j([{ championId: 103, championLevel: 7, championPoints: 250000 }]);
     if (url.includes("/by-champion/")) return j({ championId: 100, championLevel: 5, championPoints: 42000 });
-    if (url.includes("/active-games/")) return opts.inGame
-      ? j({ gameId: 1, gameMode: "CLASSIC", gameQueueConfigId: 420, gameStartTime: Date.now() - 300_000, gameLength: 300, platformId: "EUW1",
-          participants: puuids.map((p, i) => ({ puuid: p, riotId: `${i === 0 ? "Scout" : `P${i}`}#EUW`, championId: 100 + i, teamId: i < 5 ? 100 : 200, spell1Id: 4, spell2Id: 14 })),
-          bannedChampions: [{ championId: 108, teamId: 200, pickTurn: 1 }] })
-      : j({}, 404);
     const m = /\/matches\/(EUW1_\d)$/.exec(url);
     if (m) {
       counter.match++;
@@ -84,17 +79,16 @@ describe("exploration Riot", () => {
     await expect(lookupPlayer("Scout#EUW", "XX9", { client: fakeRiot(c) })).rejects.toMatchObject({ status: 400 });
   });
 
-  it("partie en cours : 10 joueurs, sorts, rang, maîtrise, bannis ; null hors partie", async () => {
-    const c = { match: 0 };
-    const off = await liveGame("Scout#EUW", "EUW1", { client: fakeRiot(c) });
-    expect(off?.game).toBeNull();
-    const on = (await liveGame("Scout#EUW", "EUW1", { client: fakeRiot(c, { inGame: true }) }))!;
-    expect(on.game!.teams.map((t) => t.players.length)).toEqual([5, 5]);
-    const me = on.game!.teams[0]!.players.find((p) => p.isMe)!;
-    expect(me).toMatchObject({ champion: "Ahri", rank: { tier: "GOLD" }, winrate: 55, mastery: { level: 5 } });
-    expect(me.spells.map((s) => s.name)).toEqual(["Saut éclair", "Embrasement"]);
-    expect(on.game!.teams[1]!.bans).toEqual(["Kai'Sa"]);
+  it("parties personnalisées : jamais affichées (règle Riot : réservées à la connexion officielle RSO)", async () => {
+    await prisma.riotMatchCache.deleteMany({ where: { riotMatchId: { in: ["EUW1_1", "EUW1_2", "EUW1_3"] } } });
+    const custom = game("EUW1_2", true);
+    custom.info.queueId = 0;
+    await prisma.riotMatchCache.create({ data: { riotMatchId: "EUW1_2", data: custom as never } });
+    const r = (await lookupPlayer("Scout#EUW", "EUW1", { client: fakeRiot({ match: 0 }) }))!;
+    expect(r.games.map((g) => g.matchId)).toEqual(["EUW1_1", "EUW1_3"]);
+    await prisma.riotMatchCache.deleteMany({ where: { riotMatchId: "EUW1_2" } });
   });
+
 
   it("parties de l'utilisateur : runes stockées à l'import, adversaire de voie, objets", async () => {
     const u = await makeUser("Ana");

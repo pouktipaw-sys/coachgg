@@ -9,6 +9,7 @@ import { CoachApi } from "./api";
 import { AGENT_VERSION, configSchema, saveConfig, type AgentConfig } from "./config";
 import type { Agent } from "./agent";
 import { ffmpegAvailable, testRecording } from "./diagnostics";
+import { RIOT_DISCLAIMER_EN } from "../../src/lib/legal";
 import { isPackaged } from "./paths";
 import { autostartEnabled, openUrl, setAutostart } from "./system";
 
@@ -76,17 +77,6 @@ export function startLocalUi(agent: Agent, opts: { port?: number; home?: string;
         });
       }
       if (req.method === "GET" && url.pathname === "/api/overlay") return send(200, { overlay: agent.overlay });
-      // Raccourcis de la fenêtre en jeu : le joueur signale ce qu'il a VU (sort ou buff ennemi) ; CoachGG compte le temps.
-      if (req.method === "POST" && url.pathname === "/api/mark") {
-        const m = body as { kind?: string; position?: string; slot?: string; buff?: string };
-        const POS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
-        let ok = false;
-        if (m.kind === "buff" && (m.buff === "blue" || m.buff === "red")) ok = agent.mark({ kind: "buff", buff: m.buff });
-        else if (m.kind === "spell" && POS.includes(m.position as (typeof POS)[number]))
-          ok = agent.mark({ kind: "spell", position: m.position as (typeof POS)[number], slot: m.slot === "other" ? "other" : "flash" });
-        else return send(400, { message: "Marque invalide." });
-        return send(200, { ok });
-      }
       // « Connecter mon compte » : ouvre la page du site qui associe ce PC en un clic.
       if (req.method === "POST" && url.pathname === "/api/connect") {
         const state = randomBytes(16).toString("base64url");
@@ -245,15 +235,13 @@ function page(token: string) {
 <div id="pg" class="card" style="display:none;border-color:#d34aff66"><h2>Ta dernière partie</h2><div id="pgBody"></div></div>
 <div id="cs" class="card" style="display:none"><h2>Sélection des champions</h2><div id="csBody"></div></div>
 <div id="comp" class="card" style="display:none"><h2>En direct</h2><div id="compBody"></div></div>
-<div id="ls" class="card" style="display:none"><h2>Les joueurs de ta partie</h2><div id="lsBody"></div></div>
-<div id="js" class="card" style="display:none;border-color:#f8717166"><h2>Le jungler adverse</h2><div id="jsBody"></div></div>
 
 <div id="vids" class="card" style="display:none"><h2>Mes vidéos</h2><div id="queue"></div>
   <button class="ghost" style="width:100%;margin-top:10px" onclick="post('/api/open',{to:'videos'})">Voir mes vidéos sur CoachGG</button></div>
 
 <div id="opts" class="card" style="display:none"><h2>Options</h2>
-  <div class="row"><div class="t"><b>Fenêtre en jeu</b><span class="muted">Sort à monter, prochain objet, minuteurs</span></div><label class="sw"><input type="checkbox" id="ov" onchange="cfg({overlay:{enabled:this.checked}})"><span></span></label></div>
-  <div class="row"><div class="t"><b>Runes et objets automatiques</b><span class="muted">Réglés quand tu verrouilles ton champion</span></div><label class="sw"><input type="checkbox" id="runes" onchange="runesSet(this.checked)"><span></span></label></div>
+  <div class="row"><div class="t"><b>Fenêtre en jeu</b><span class="muted">Ton build préparé avant la partie</span></div><label class="sw"><input type="checkbox" id="ov" onchange="cfg({overlay:{enabled:this.checked}})"><span></span></label></div>
+  <div class="row"><div class="t"><b>Importer runes et objets</b><span class="muted">Si tu coches : proposés au verrouillage, modifiables</span></div><label class="sw"><input type="checkbox" id="runes" onchange="runesSet(this.checked)"><span></span></label></div>
   <div class="row" id="autoRow"><div class="t"><b>Lancer avec Windows</b><span class="muted">CoachGG attend tes parties en silence</span></div><label class="sw"><input type="checkbox" id="auto" onchange="post('/api/autostart',{on:this.checked}).then(load)"><span></span></label></div>
 </div>
 
@@ -268,6 +256,7 @@ function page(token: string) {
   <div style="display:flex;gap:8px;margin-top:6px"><button class="ghost" style="flex:1" onclick="if(confirm('Déconnecter ce PC de ton compte ?'))post('/api/unpair').then(load)">Déconnecter le compte</button><button class="ghost" style="flex:1" onclick="if(confirm('Quitter CoachGG ? Tes parties ne seront plus enregistrées.'))post('/api/quit')">Quitter</button></div>
   <p class="muted" id="ver" style="text-align:center;margin-top:12px"></p>
 </div></details>
+<p class="muted" lang="en" style="font-size:11px;margin-top:16px">${RIOT_DISCLAIMER_EN}</p>
 </main>
 <script>
 var T=${JSON.stringify(token)};
@@ -306,10 +295,6 @@ function live(s){
   $('csBody').innerHTML='<p class="muted">'+esc(cs.message||'')+'</p>'+(A?'<div class="grid" style="text-align:left"><div><b>Contres</b><ul>'+(li(A.counters,function(x){return x.winrate+' %'})||'<li class="muted">—</li>')+'</ul></div><div><b>Forts</b><ul>'+li(A.best,function(x){return x.winrate+' %'})+'</ul></div><div><b>À bannir</b><ul>'+li(A.bans,function(x){return x.winrate+' %'})+'</ul></div></div>':'')+(cs.comp&&cs.comp.needs.length?'<p><b>Il manque à ton équipe :</b></p><ul>'+cs.comp.needs.map(function(n){return '<li>'+esc(n.text)+'</li>'}).join('')+'</ul>':'')+((cs.notes||[]).length?'<p><b>Ton carnet</b></p>'+cs.notes.map(function(n){return '<p class="muted" style="margin:4px 0">'+esc(n.text)+'</p>'}).join(''):'');}
  var CP=s.companion;show('comp',!!CP);if(CP){var m=Math.floor(CP.gameTimeSec/60),sec=('0'+Math.floor(CP.gameTimeSec%60)).slice(-2);var box=function(l,v,col){return '<div class="box"><span class="muted">'+l+'</span><div style="color:'+(col||'#f3efff')+'">'+v+'</div></div>'};
   $('compBody').innerHTML='<div class="grid">'+box('Temps',m+':'+sec)+box('Sbires/min',CP.csPerMin,CP.csPerMin>=8?'#34d399':CP.csPerMin>=6?'#fbbf24':'#f87171')+box('KDA',CP.kills+'/'+CP.deaths+'/'+CP.assists)+'</div>';}
- var LS=s.loadingScreen;show('ls',!!LS);if(LS){var TF={IRON:'Fer',BRONZE:'Bronze',SILVER:'Argent',GOLD:'Or',PLATINUM:'Platine',EMERALD:'Émeraude',DIAMOND:'Diamant',MASTER:'Maître',GRANDMASTER:'Grand maître',CHALLENGER:'Challenger'};
-  $('lsBody').innerHTML=LS.teams.map(function(t){return '<p style="margin:8px 0 2px"><b style="color:'+(t.teamId===100?'#60a5fa':'#f87171')+'">Équipe '+(t.teamId===100?'bleue':'rouge')+'</b></p><table>'+t.players.map(function(p){return '<tr'+(p.isMe?' style="background:#fbbf2418"':'')+'><td>'+esc(p.champion)+'<br><span class="muted">'+esc(p.riotId||'Joueur masqué')+'</span></td><td>'+(p.rank?esc(TF[p.rank.tier]||p.rank.tier)+' '+esc(p.rank.division)+'<br><span class="muted">'+p.winrate+' %</span>':'<span class="muted">Non classé</span>')+'</td></tr>'}).join('')+'</table>'}).join('');
-  var SC=s.scouting;if(SC&&SC.plan&&SC.plan.length)$('lsBody').innerHTML+='<p><b>Ton plan de jeu</b></p><ol>'+SC.plan.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ol>';}
- var JS=s.liveScout;show('js',!!JS);if(JS)$('jsBody').innerHTML='<b>'+esc(JS.champion)+'</b> <span class="muted">'+esc(JS.riotId)+'</span><ul>'+JS.summary.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>';
 }
 function connect(){$('connectMsg').textContent='Page ouverte dans ton navigateur. Clique sur « Connecter ».';post('/api/connect').catch(function(e){$('connectMsg').textContent=e.message})}
 function pair(){post('/api/pair',{code:$('code').value}).then(function(){$('pairMsg').innerHTML='<span class="ok-t">Connecté ✓</span>';load()}).catch(function(e){$('pairMsg').innerHTML='<span class="bad-t">'+esc(e.message)+'</span>'})}
@@ -321,7 +306,7 @@ load();setInterval(load,2000);
 </script></body></html>`;
 }
 
-/** Page de la fenêtre en jeu : petite carte en haut à droite, fond transparent, mise à jour chaque seconde. */
+/** Page de la fenêtre en jeu : petite carte en haut à droite, fond transparent, contenu fixe pendant toute la partie. */
 export function overlayPage(token: string) {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>CoachGG en jeu</title>
 <style>
@@ -342,14 +327,11 @@ const T=${JSON.stringify(token)};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const TF={IRON:'Fer',BRONZE:'Bronze',SILVER:'Argent',GOLD:'Or',PLATINUM:'Platine',EMERALD:'Émeraude',DIAMOND:'Diamant',MASTER:'Maître',GRANDMASTER:'Grand maître',CHALLENGER:'Challenger'};
 async function tick(){try{const r=await fetch('/api/overlay',{headers:{'X-CoachGG-Token':T}});const o=(await r.json()).overlay;render(o)}catch(e){render(null)}}
-function render(o){const c=document.getElementById('card');if(!o||!o.inGame){c.style.display='none';return}c.style.display='flex';let h='<div class="brand">COACHGG</div>';
-if(o.skillNow)h+='<div class="box"><div class="lab">Monte maintenant</div><div class="row"><span class="key">'+esc(o.skillNow)+'</span><span class="big">'+(o.skillNow==='R'?'Ultime':'Sort '+esc(o.skillNow))+'</span><span class="lab" style="margin-left:auto">niv. '+esc(o.level)+'</span></div>'+(o.skillOrder?'<div class="lab" style="margin-top:6px">Ordre : '+esc(o.skillOrder.split('>').join(' › '))+'</div>':'')+'</div>';
-if(o.nextItem)h+='<div class="box"><div class="lab">Prochain objet</div><div class="row">'+(o.nextItem.icon?'<img alt="" src="'+esc(o.nextItem.icon)+'">':'')+'<span>'+esc(o.nextItem.name||('Objet '+o.nextItem.itemId))+'</span></div></div>';
-if(o.cs){const t=o.cs.target,mx=Math.max(10,(t||0)*1.4),col=o.cs.ahead==null?'#59d5ff':o.cs.ahead?'#34d399':'#fbbf24';h+='<div class="box"><div class="lab">Sbires / min'+(t?' · objectif '+(o.cs.tier?(TF[o.cs.tier]||esc(o.cs.tier))+' ':'')+String(t).replace('.',','):'')+'</div><div class="row"><span class="big" style="color:'+col+'">'+String(o.cs.perMin).replace('.',',')+'</span></div><div class="bar"><div class="fill" style="width:'+Math.min(100,o.cs.perMin/mx*100)+'%;background:'+col+'"></div>'+(t?'<div class="tick" style="left:'+Math.min(100,t/mx*100)+'%"></div>':'')+'</div></div>';}
-const fmt=n=>(n>0?'+':n<0?'−':'')+(Math.abs(n)>=1000?(Math.abs(n)/1000).toFixed(1).replace('.',',')+' k':Math.abs(n));
-if(o.gold){const g=o.gold,col=v=>v>0?'#34d399':v<0?'#f87171':'#f0f0fa';h+='<div class="box"><div class="lab">Écart d’or (objets visibles)</div><div class="row"><span class="big" style="color:'+col(g.team)+'">'+fmt(g.team)+'</span><span class="lab" style="margin-left:8px">équipe</span></div>'+(g.lane!=null?'<div class="row"><span style="font-weight:700;color:'+col(g.lane)+'">'+fmt(g.lane)+'</span><span class="lab" style="margin-left:8px">contre '+esc(g.laneOpponent||'ton adversaire')+'</span></div>':'')+'</div>';}
-if(o.timers){const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');const IC={objective:'#fbbf24',inhib:'#59d5ff',spell:'#d34aff',buff:'#34d399'};h+='<div class="box"><div class="lab">Minuteurs</div>'+(o.timers.length?'':'<div class="lab" style="text-transform:none;letter-spacing:0;margin-top:4px">Aucun pour l\\'instant.</div>')+o.timers.map(t=>'<div class="row" style="justify-content:space-between"><span style="color:'+IC[t.kind]+'">'+esc(t.label)+'</span><b>'+(t.detail==='en vie'?'en vie':mmss(t.remainingSec))+'</b></div>').join('')+'<div class="lab" style="margin-top:6px;text-transform:none;letter-spacing:0">Ctrl+Maj+1…5 : Saut éclair ennemi vu (haut…support) · Ctrl+Alt+1…5 : son autre sort · Ctrl+Maj+B / R : buff bleu / rouge ennemi</div></div>';}
+function render(o){const c=document.getElementById('card');if(!o){c.style.display='none';return}c.style.display='flex';let h='<div class="brand">COACHGG</div>';
+if(o.skillOrder)h+='<div class="box"><div class="lab">Ordre des sorts</div><div class="big">'+esc(o.skillOrder.split('>').join(' › '))+'</div></div>';
+if(o.items.length)h+='<div class="box"><div class="lab">Objets de ton build</div><div class="row" style="flex-wrap:wrap;gap:4px">'+o.items.map(i=>i.icon?'<img alt="'+esc(i.name||'')+'" src="'+esc(i.icon)+'">':'<span>'+esc(i.name||('Objet '+i.itemId))+'</span>').join('')+'</div></div>';
+if(o.csTarget)h+='<div class="box"><div class="lab">Objectif de sbires'+(o.csTarget.tier?' · '+(TF[o.csTarget.tier]||esc(o.csTarget.tier)):'')+'</div><div class="big">'+String(o.csTarget.perMin).replace('.',',')+' / min</div></div>';
 c.innerHTML=h}
-tick();setInterval(tick,1000);
+tick();setInterval(tick,5000);
 </script></body></html>`;
 }

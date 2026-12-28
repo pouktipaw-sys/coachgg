@@ -1,4 +1,4 @@
-# Explorer : recherche de joueur, partie en cours, champions, stats avancées
+# Explorer : recherche de joueur, champions, stats avancées
 
 Fonctions de type « site de statistiques », construites sur les **API publiques de Riot** et les données officielles
 du jeu (Data Dragon, en français). Code : `src/server/riot/explorer.ts`, `src/server/riot/ddragon.ts`, `src/lib/riot/insights.ts`.
@@ -6,7 +6,6 @@ du jeu (Data Dragon, en français). Code : `src/server/riot/explorer.ts`, `src/s
 | Page | Contenu | Appels Riot |
 |---|---|---|
 | `/app/players` | Rang (solo/duo, flexible), résumé des 20 dernières parties (victoires, KDA, sbires/min), champions, rôle principal, maîtrises, liste des parties (participation aux éliminations, adversaire de voie) | compte, rang, 20 identifiants, parties (mises en cache dans `RiotMatchCache`), maîtrises |
-| `/app/live` | Partie en cours : 10 joueurs, champion, sorts d'invocateur, rang et taux de victoire classé, maîtrise du champion joué, champions bannis | SPECTATOR-V5, puis rang + maîtrise par joueur (≈ 21 appels) |
 | `/app/champions`, `/app/champions/[id]` | Grille avec recherche et filtre par classe ; fiche : sorts (récupération, description officielle), conseils officiels pour et contre, **tes** statistiques, **tes** objets finis et runes clés avec ton taux de victoire, **tes** matchups, tes amis sur ce champion | aucun (Data Dragon + base CoachGG) |
 | `/app/insights` | Tes résultats par champion, par rôle, adversaires de voie les plus durs et les plus faciles (≥ 2 parties) | aucun (base CoachGG) |
 
@@ -39,14 +38,11 @@ Paliers par centile : S+ 5 %, S 15 %, A 35 %, B 65 %, C 85 %, D.
   **ordre des 3 premiers objets finis**, page de runes complète, objets les plus construits, fort / faible contre.
 - **Modes** : `META_CRAWL_MODES="RANKED,ARAM,ARENA"` ; ARAM et Arena sans rôle ; Arena : victoire = top 4.
   Onglets Classée / ARAM / Arena sur la tier list et les fiches champion.
-- **Meilleurs joueurs d'un champion** : joueurs des parties classées collectées (≥ 5 parties), classement ajusté au
-  nombre de parties (données publiques de Riot : Riot ID, parties, victoires).
 - **Notifications de patch** : chaque heure, la version du jeu est vérifiée ; à un nouveau patch, chaque joueur reçoit
   les changements chiffrés (statistiques de base, récupérations, coûts, portées) de ses champions préférés et des 3 plus
   joués sur 60 jours, comparés entre les données officielles des deux versions. Les textes ne sont pas analysés.
 - **Application PC** : au verrouillage, le message rappelle l'ordre de montée des sorts ; l'ensemble d'objets suit
-  l'ordre d'achat ; au début de la partie, l'interface locale affiche l'écran de chargement (10 joueurs, rang,
-  victoires, maîtrise). **Pas de bannissement, de choix ni de verrouillage automatiques** (actions du joueur).
+  l'ordre d'achat (import à activer par le joueur). **Pas de bannissement, de choix ni de verrouillage automatiques** (actions du joueur).
 
 ### Par rang et par serveur, contres, synergies, LP, volume
 
@@ -81,7 +77,7 @@ affichée comme telle ; rien n'est affiché sans assez de parties.
 
 ## Ce qui n'est volontairement pas fait
 
-- **Aucune information sur les ennemis pendant la partie** (minuteurs de jungle, sorts ennemis) : interdit par les
-  règles de Riot pour les applications tierces. La fenêtre en jeu de l'application PC n'affiche que TES informations
-  (sort à monter, prochain objet, sbires/min), comme Blitz.
+- **Partie en cours** (rang, maîtrise ou habitudes des 10 joueurs) et **minuteurs / écart d'or / sorts ennemis** : interdits par
+  Riot, retirés. Détail règle par règle : [RIOT-REGLES.md](RIOT-REGLES.md).
+- **Parties personnalisées** : jamais importées ni affichées tant que la connexion officielle Riot (RSO) n'est pas en place.
 - Import automatique des runes dans le client : nécessite l'application PC (en test) et l'accord des règles de Riot.

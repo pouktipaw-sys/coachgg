@@ -15,7 +15,7 @@ export class ChampSelectAssistant {
   advice: Advice = null;
   /** Composition d'équipe : manques à combler, conseils contre l'équipe adverse, choix qui complètent l'équipe. */
   comp: Comp = null;
-  /** Dernier build importé (fenêtre en jeu : ordre des sorts, prochain objet, objectif de sbires). */
+  /** Dernier build importé (fenêtre en jeu : ordre des sorts, objets, objectif de sbires). */
   build: Awaited<ReturnType<CoachApi["metaBuild"]>>["build"] = null;
   notes: Notes = [];
   private notesKey = "";
@@ -41,12 +41,6 @@ export class ChampSelectAssistant {
       this.message = "Client League of Legends fermé.";
       return;
     }
-    // Acceptation automatique de la partie trouvée (option désactivée par défaut).
-    if (this.cfg.champSelect.autoAccept && (await lcu.readyCheckPending()) && (await lcu.acceptReadyCheck())) {
-      this.message = "Partie acceptée automatiquement.";
-      this.log(this.message);
-      return;
-    }
     const s = await lcu.champSelect();
     if (!s) {
       if (this.status === "in_champ_select") this.log("sélection des champions terminée");
@@ -60,6 +54,7 @@ export class ChampSelectAssistant {
       this.notesKey = "";
       return;
     }
+    if (this.status !== "in_champ_select") this.build = null; // nouvelle sélection : le build de la partie d'avant ne compte plus
     this.status = "in_champ_select";
     const info = readChampSelect(s);
     if (!this.cfg.deviceToken) {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { LegalFooter } from "@/components/legal/LegalFooter";
 import { SectionHeader, StatTile } from "@/components/ui";
 import { ChampIcon, RankBadge, ROLE_FR, Winrate } from "@/components/explore/Bits";
 import { ddChampions, ddVersion, findChampion } from "@/server/riot/ddragon";
@@ -75,6 +76,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
         </>
       )}
       <p className="text-center text-xs text-muted">Profil rendu public par le joueur. Aucune vidéo ni donnée privée n&apos;est affichée.</p>
+      <LegalFooter compact />
     </div>
   );
 }

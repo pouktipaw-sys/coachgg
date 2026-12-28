@@ -167,26 +167,6 @@ export class RiotClient {
     return this.get<{ puuid: string; gameName?: string; tagLine?: string }>(`https://${accountRoute(platform)}.api.riotgames.com/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`);
   }
 
-  /** SPECTATOR-V5 : partie en cours du joueur, ou null s'il n'est pas en partie (404). */
-  async activeGame(puuid: string, platform: string): Promise<RiotActiveGame | null> {
-    try {
-      return await this.get<RiotActiveGame>(`https://${platform.toLowerCase()}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`);
-    } catch (e) {
-      if (e instanceof RiotApiError && e.status === 404) return null;
-      throw e;
-    }
-  }
-
-  /** CHAMPION-MASTERY-V4 : maîtrise d'un champion (null si jamais joué). */
-  async championMastery(puuid: string, platform: string, championId: number): Promise<RiotMastery | null> {
-    try {
-      return await this.get<RiotMastery>(`https://${platform.toLowerCase()}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}/by-champion/${championId}`);
-    } catch (e) {
-      if (e instanceof RiotApiError && e.status === 404) return null;
-      throw e;
-    }
-  }
-
   /** CHAMPION-MASTERY-V4 : champions les plus joués. */
   topMasteries(puuid: string, platform: string, count = 5) {
     return this.get<RiotMastery[]>(`https://${platform.toLowerCase()}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}/top?count=${Math.min(20, Math.max(1, count))}`);
@@ -208,17 +188,6 @@ export type RiotTimeline = {
       participantFrames?: Record<string, { totalGold?: number; minionsKilled?: number; jungleMinionsKilled?: number; level?: number }>;
     }[];
   };
-};
-
-export type RiotActiveGame = {
-  gameId: number;
-  gameMode: string;
-  gameQueueConfigId?: number;
-  gameStartTime: number; // ms epoch (0 pendant le chargement)
-  gameLength: number; // s
-  platformId: string;
-  participants: { puuid: string | null; riotId?: string; championId: number; teamId: number; spell1Id: number; spell2Id: number; perks?: { perkIds: number[]; perkStyle: number; perkSubStyle: number }; bot?: boolean }[];
-  bannedChampions?: { championId: number; teamId: number; pickTurn: number }[];
 };
 
 export type RiotMastery = { championId: number; championLevel: number; championPoints: number; lastPlayTime?: number };
@@ -305,6 +274,12 @@ export type RiotMatch = {
     teams?: { teamId: number; win?: boolean; bans?: { championId: number; pickTurn: number }[] }[];
   };
 };
+
+/**
+ * File des parties personnalisées. Règle Riot : « a player's custom match data may only be made available to them using
+ * RSO » (connexion officielle Riot, réservée aux clés Production). Sans RSO : ni importées, ni affichées.
+ */
+export const CUSTOM_QUEUE = 0;
 
 const QUEUES: Record<number, string> = { 420: "RANKED_SOLO", 440: "RANKED_FLEX", 400: "NORMAL", 430: "NORMAL", 490: "NORMAL", 450: "ARAM", 1700: "ARENA", 1710: "ARENA", 900: "URF", 1900: "URF", 0: "CUSTOM" };
 const POSITIONS = new Set(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);

@@ -111,23 +111,6 @@ describe("scouting", () => {
   });
 });
 
-describe("scouting de la partie en cours", () => {
-  it("jungler adverse repéré par Châtiment, analysé, un seul rapport par partie", async () => {
-    const ana = await makeUser("Ana");
-    await prisma.gameIdentity.create({ data: { userId: ana.id, gameName: "Moi", tagLine: "EUW", platform: "EUW1", puuid: "ME" } });
-    const calls = { timeline: 0, match: 0 };
-    const c = fakeRiot(calls);
-    const { scoutLiveGame } = await import("@/server/scouting");
-    const r = await scoutLiveGame(ana.id, { client: c });
-    expect(r).toMatchObject({ inGame: true, jungler: { riotId: "Jungle#EUW", champion: "Vi", games: 4 } });
-    expect((r as { jungler: { summary: string[] } }).jungler.summary[0]).toMatch(/buff rouge/);
-    const again = await scoutLiveGame(ana.id, { client: c });
-    expect(again).toMatchObject({ reportId: (r as { reportId: string }).reportId });
-    expect(await prisma.scoutReport.count({ where: { userId: ana.id } })).toBe(1);
-    expect(calls.timeline).toBe(4);
-  });
-});
-
 describe("carnet de matchups", () => {
   it("noms normalisés, notes retrouvées par identifiant numérique (application PC), types de notes, privées", async () => {
     const ana = await makeUser("Ana");

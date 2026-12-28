@@ -69,8 +69,8 @@ async function scoutPlayer(c: RiotClient, riotId: string, platform: string): Pro
   }
 }
 
-/** Analyse d'un joueur connu par son PUUID (partie en cours : pas de recherche de compte). */
-export async function scoutPuuid(c: RiotClient, puuid: string, riotId: string, platform: string, opts: { matches?: number; timelines?: number; forceJungle?: boolean } = {}): Promise<ScoutPlayer> {
+/** Analyse d'un joueur connu par son PUUID. */
+export async function scoutPuuid(c: RiotClient, puuid: string, riotId: string, platform: string, opts: { matches?: number; timelines?: number } = {}): Promise<ScoutPlayer> {
   const [entries, ids] = await Promise.all([c.leagueEntries(puuid, platform).catch(() => []), c.matchIds(puuid, platform, Math.min(25, (opts.matches ?? MATCHES_PER_PLAYER) + 10))]);
   const matches = (await pool(ids, 3, (id) => cachedMatch(c, id).catch(() => null))).filter((m): m is RiotMatch => !!m && SR_QUEUES.has(m.info.queueId)).slice(0, opts.matches ?? MATCHES_PER_PLAYER);
   const rows = matches.map((m) => ({ m, row: rowFromMatch(m, puuid) })).filter((x): x is { m: RiotMatch; row: NonNullable<ReturnType<typeof rowFromMatch>> } => !!x.row);
@@ -79,7 +79,7 @@ export async function scoutPuuid(c: RiotClient, puuid: string, riotId: string, p
   const mainRole = roles[0]?.name ?? null;
   let jungle: JungleProfile | null = null;
   const jgl = rows.filter((x) => x.row.role === "JUNGLE").slice(0, opts.timelines ?? JUNGLE_TIMELINES);
-  if (jgl.length >= 2 && (opts.forceJungle || mainRole === "JUNGLE" || jgl.length >= 3)) {
+  if (jgl.length >= 2 && (mainRole === "JUNGLE" || jgl.length >= 3)) {
     const parsed = await pool(jgl, 2, async ({ m, row }) => {
       const ct = await cachedTimeline(c, m);
       const pid = ct?.participants.find((p) => p.puuid === puuid)?.pid;
@@ -151,41 +151,4 @@ export async function deleteScoutReport(userId: string, id: string) {
   const r = await prisma.scoutReport.findUnique({ where: { id } });
   if (!r || r.userId !== userId) throw notFound("Rapport");
   await prisma.scoutReport.delete({ where: { id } });
-}
-
-// ───────────── Partie en cours (écran de chargement) ─────────────
-
-const SMITE = 11;
-
-/**
- * Scouting automatique de la partie en cours : le jungler adverse (celui qui a Châtiment) est analysé (camp de départ,
- * premier gank, carte de chaleur). Un seul rapport par partie, enregistré dans les rapports de l'utilisateur.
- */
-export async function scoutLiveGame(userId: string, opts: { client?: RiotClient } = {}) {
-  const identity = await prisma.gameIdentity.findFirst({ where: { userId, provider: "riot" }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] });
-  if (!identity) throw new HttpError(400, "no_identity", "Associe ton Riot ID dans les paramètres.");
-  let c: RiotClient;
-  try {
-    c = opts.client ?? riotClient();
-  } catch {
-    throw new HttpError(503, "riot_not_configured", "Clé API Riot non configurée sur le serveur.");
-  }
-  const puuid = identity.puuid ?? (await c.accountByRiotId(identity.gameName, identity.tagLine, identity.platform)).puuid;
-  const g = await c.activeGame(puuid, identity.platform);
-  if (!g) return { inGame: false as const };
-  const existing = await prisma.scoutReport.findFirst({ where: { userId, createdAt: { gte: new Date(Date.now() - 3 * 3600_000) }, data: { path: ["gameId"], equals: g.gameId } } });
-  const me = g.participants.find((p) => p.puuid === puuid);
-  const enemies = g.participants.filter((p) => p.teamId !== me?.teamId);
-  const jungler = enemies.find((p) => p.spell1Id === SMITE || p.spell2Id === SMITE);
-  const champs = await ddChampions().catch(() => []);
-  const champName = (id: number) => champs.find((x) => Number(x.key) === id)?.name ?? `#${id}`;
-  if (existing) return { inGame: true as const, reportId: existing.id, jungler: (existing.data as unknown as { live: unknown }).live };
-  if (!jungler?.puuid) return { inGame: true as const, reportId: null, jungler: null };
-  if (!rateLimit(`live-scout:${userId}`, 20, 3600_000)) throw new HttpError(429, "rate_limited", "Trop d'analyses de partie récentes.");
-  const riotId = jungler.riotId ?? "Jungler adverse";
-  const player = await scoutPuuid(c, jungler.puuid, riotId, identity.platform, { matches: 12, timelines: 6, forceJungle: true });
-  const live = { riotId, champion: champName(jungler.championId), summary: player.jungle?.summary ?? ["Pas assez de parties récentes en jungle pour dégager des habitudes."], games: player.jungle?.games ?? 0 };
-  const data = { players: [player], threats: threatsOf([player]), generatedAt: new Date().toISOString(), gameId: g.gameId, live };
-  const r = await prisma.scoutReport.create({ data: { userId, name: `Partie en cours — ${live.champion} en jungle adverse`, platform: identity.platform, riotIds: [riotId], data: data as unknown as Prisma.InputJsonValue } });
-  return { inGame: true as const, reportId: r.id, jungler: live };
 }

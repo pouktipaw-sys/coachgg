@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmptyState, ProgressBar, SectionHeader, StatTile } from "@/components/ui";
 import { ChampIcon, ItemIcon, ROLE_FR, Winrate } from "@/components/explore/Bits";
-import { championLeaders, metaBuild, metaSynergies, metaVersus } from "@/server/meta";
+import { metaBuild, metaSynergies, metaVersus } from "@/server/meta";
 import { META_TIERS } from "@/lib/riot/meta";
 import { PLATFORMS } from "@/server/riot/client";
 import { ChampionInput } from "@/components/ChampionInput";
@@ -48,7 +48,7 @@ export default async function ChampionPage({ params, searchParams }: { params: P
   const [versus, synergies] = meta && mode === "RANKED"
     ? await Promise.all([vsChamp ? metaVersus(Number(base.key), meta.role, Number(vsChamp.key), meta.patch).catch(() => null) : null, metaSynergies(Number(base.key), meta.role, meta.patch).catch(() => [])])
     : [null, []];
-  const [spells, leaders] = await Promise.all([ddSummonerSpells().catch(() => ({}) as Record<string, { name: string; image: string }>), championLeaders(Number(base.key), { take: 10 }).catch(() => [])]);
+  const spells = await ddSummonerSpells().catch(() => ({}) as Record<string, { name: string; image: string }>);
   const metaItems = meta ? meta.items.filter((i) => isFinishedItem(items[String(i.itemId)])).slice(0, 8) : [];
   const runeById = new Map(runes.flatMap((t) => [{ id: t.id, name: t.name, icon: t.icon }, ...t.slots.flatMap((sl) => sl.runes.map((r) => ({ id: r.id, name: r.name, icon: r.icon })))]).map((r) => [r.id, r]));
 
@@ -215,22 +215,6 @@ export default async function ChampionPage({ params, searchParams }: { params: P
               ))}
             </div>
           )}
-        </section>
-      )}
-
-      {leaders.length > 0 && (
-        <section className="card" data-testid="champion-leaders">
-          <SectionHeader icon="trophy" title={`Meilleurs joueurs de ${c.name}`} sub="Parties classées collectées · au moins 5 parties · classement ajusté au nombre de parties" />
-          <ol className="grid gap-1.5 sm:grid-cols-2">
-            {leaders.map((l, i) => (
-              <li key={l.puuid} className="flex items-center gap-2.5 rounded-xl border border-line/60 bg-bg/40 px-3 py-1.5 text-sm">
-                <span className={`w-5 font-display font-bold ${i < 3 ? "text-gold" : "text-muted"}`}>{i + 1}</span>
-                <Link className="min-w-0 flex-1 truncate font-medium hover:text-accent-2" href={l.riotId ? `/app/players?q=${encodeURIComponent(l.riotId)}&platform=${l.platform}` : `/app/players?puuid=${encodeURIComponent(l.puuid)}&platform=${l.platform}`}>{l.riotId ?? "Joueur"}</Link>
-                <span className="text-[11px] text-muted">{l.platform}</span>
-                <Winrate wr={Math.round(l.winrate)} games={l.games} />
-              </li>
-            ))}
-          </ol>
         </section>
       )}
 

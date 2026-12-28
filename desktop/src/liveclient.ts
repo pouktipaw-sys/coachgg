@@ -6,7 +6,6 @@
 // pour les exploiter APRÈS le match. Aucun affichage, aucun conseil en partie,
 // aucune lecture mémoire, aucune interaction avec le processus du jeu.
 import https from "node:https";
-import type { ScoreboardPlayer } from "./ingame";
 
 export type LiveEvent = { name: string; gameTimeMs: number; killer?: string | null; victim?: string | null; assisters?: string[] };
 
@@ -16,10 +15,6 @@ export interface GameProbe {
   activePlayer(): Promise<string | null>;
   /** Tes propres statistiques (compagnon de partie) : jamais celles d'un ennemi. */
   myStats?(): Promise<MyStats | null>;
-  /** Fenêtre en jeu : tes sorts et ton inventaire. */
-  myLoadout?(): Promise<{ abilities: { Q: number; W: number; E: number; R: number }; items: number[] } | null>;
-  /** Fenêtre en jeu : tableau des scores public (touche Tab) pour l'écart d'or et les minuteurs. */
-  scoreboard?(): Promise<{ me: { riotId?: string; summonerName?: string } | null; list: ScoreboardPlayer[] } | null>;
 }
 
 export type MyStats = { gameTimeSec: number; level: number; gold: number; kills: number; deaths: number; assists: number; cs: number; csPerMin: number; wards: number };
@@ -62,18 +57,6 @@ function getJson<T>(base: string, path: string, timeoutMs = 1500): Promise<T | n
   });
 }
 
-/** Niveaux de tes sorts et ton inventaire ; jamais ceux d'un autre joueur. */
-export function pickLoadout(
-  active: { riotId?: string; summonerName?: string; abilities?: Record<string, { abilityLevel?: number }> } | null,
-  list: (PlayerListEntry & { items?: { itemID: number }[] })[] | null,
-) {
-  if (!active?.abilities || !list) return null;
-  const me = list.find((p) => (active.riotId && p.riotId === active.riotId) || (active.summonerName && p.summonerName === active.summonerName));
-  if (!me) return null;
-  const lv = (k: string) => active.abilities?.[k]?.abilityLevel ?? 0;
-  return { abilities: { Q: lv("Q"), W: lv("W"), E: lv("E"), R: lv("R") }, items: (me.items ?? []).map((i) => i.itemID).filter((x) => x > 0) };
-}
-
 type RawEvent = { EventName: string; EventTime: number; KillerName?: string; VictimName?: string; Assisters?: string[] };
 
 export function parseEvents(raw: { Events?: RawEvent[] } | null): LiveEvent[] {
@@ -101,15 +84,6 @@ export class LiveClientProbe implements GameProbe {
     const n = await getJson<string>(this.base, "/liveclientdata/activeplayername");
     return typeof n === "string" ? n : null;
   }
-  /** Fenêtre en jeu : niveaux de TES sorts et TON inventaire (joueur actif uniquement). */
-  async myLoadout() {
-    const [active, list] = await Promise.all([
-      getJson<{ riotId?: string; summonerName?: string; abilities?: Record<string, { abilityLevel?: number }> }>(this.base, "/liveclientdata/activeplayer"),
-      getJson<(PlayerListEntry & { items?: { itemID: number }[] })[]>(this.base, "/liveclientdata/playerlist"),
-    ]);
-    return pickLoadout(active, list);
-  }
-
   async myStats() {
     const [active, list, gs] = await Promise.all([
       getJson<{ riotId?: string; summonerName?: string; level?: number; currentGold?: number }>(this.base, "/liveclientdata/activeplayer"),
@@ -117,15 +91,6 @@ export class LiveClientProbe implements GameProbe {
       getJson<{ gameTime?: number }>(this.base, "/liveclientdata/gamestats"),
     ]);
     return pickMyStats(active, list, gs?.gameTime ?? null);
-  }
-
-  /** Tableau des scores (ce que tout joueur voit avec Tab) : équipes, postes, objets, sorts d'invocateur. */
-  async scoreboard() {
-    const [active, list] = await Promise.all([
-      getJson<{ riotId?: string; summonerName?: string }>(this.base, "/liveclientdata/activeplayer"),
-      getJson<ScoreboardPlayer[]>(this.base, "/liveclientdata/playerlist"),
-    ]);
-    return list ? { me: active ? { riotId: active.riotId, summonerName: active.summonerName } : null, list } : null;
   }
 }
 

@@ -130,7 +130,6 @@ describe("statistiques méta", () => {
 });
 
 describe("méta : modes, timeline, meilleurs joueurs, notifications de patch", async () => {
-  const { championLeaders } = await import("@/server/meta");
   const { fakeTimeline } = await import("../fixtures/metaMatch");
   const { setDdragonFetcher } = await import("@/server/riot/ddragon");
   const { checkNewPatch } = await import("@/server/patchNotes");
@@ -166,8 +165,7 @@ describe("méta : modes, timeline, meilleurs joueurs, notifications de patch", a
     expect(b.core[0]).toMatchObject({ key: "3089>3020>3157" });
     const ar = (await metaBuild(3, "ANY", undefined, "ARAM"))!;
     expect(ar).toMatchObject({ role: "ANY", games: 4, patch: "15.20@ARAM" });
-    const leaders = await championLeaders(3);
-    expect(leaders[0]).toMatchObject({ riotId: "Joueur2#EUW", games: 12, platform: "EUW1" }); // ARAM non compté
+    expect(await prisma.metaPlayerChampion.count()).toBe(0); // aucun classement maison de joueurs : statistiques anonymes uniquement
     setDdragonFetcher(null);
   });
 
