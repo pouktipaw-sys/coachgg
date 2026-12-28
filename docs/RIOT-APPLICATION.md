@@ -24,6 +24,12 @@ Si Riot donne un code à placer dans `riot.txt` : `~/coachgg/deploy/configure.sh
 > upload the video of that game and review the key moments. Players can create private groups with friends to review
 > shared games together.
 >
+> Two features use public data of other players, and we would like you to confirm they are acceptable: (1) Player search:
+> a user types a Riot ID and sees that player's rank, champions and recent finished matches. (2) Pre-match scouting: a
+> user types up to five Riot IDs, for example before a Clash, and gets a summary of their recent finished matches. Riot IDs
+> are always typed by hand, never read from a lobby or a live game, and custom games are excluded. If either feature is
+> not acceptable, we will remove it.
+>
 > APIs used: ACCOUNT-V1 (Riot ID to PUUID), LEAGUE-V4 (current rank), LEAGUE-EXP-V4 (ranked player samples for champion statistics), MATCH-V5 (matches and timelines),
 > CHAMPION-MASTERY-V4, and Data Dragon for static data. Aggregated, anonymous
 > champion statistics are computed from MATCH-V5.
