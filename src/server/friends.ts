@@ -1,6 +1,7 @@
 // Amis : demande envoyée via le Riot ID d'un joueur. S'il a un compte CoachGG, il reçoit la demande ;
 // dans tous les cas le joueur est ajouté à vos « joueurs suivis ». La réponse ne révèle pas
 // si un Riot ID possède un compte. Accepter = partager un résumé : rang, forme, badges, classement.
+import { requireVerifiedEmail } from "@/server/auth/verifyEmail";
 import { prisma } from "./db";
 import { HttpError, badRequest, notFound } from "./errors";
 import { notify } from "./notifications";
@@ -11,6 +12,7 @@ import { CURRENT_SCORE_CONFIG } from "@/lib/scoring/config";
 const GENERIC = "Demande envoyée ! Si ce joueur a un compte CoachGG, il la verra dans ses demandes d'ami. Il a aussi été ajouté à vos joueurs suivis.";
 
 export async function sendFriendRequest(userId: string, raw: unknown) {
+  await requireVerifiedEmail(userId);
   const input = teammateSchema.parse(raw);
   const [gameName, tagLine] = input.riotId.split("#") as [string, string];
   const own = await prisma.gameIdentity.findFirst({

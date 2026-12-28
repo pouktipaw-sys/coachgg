@@ -6,6 +6,7 @@ import { hashPassword, validatePasswordStrength, verifyPassword } from "./passwo
 import { createSession, newToken, sha256 } from "./session";
 import { sendMail } from "../mailer";
 import { consumeEmailInvite } from "../teams/service";
+import { sendVerificationEmail } from "./verifyEmail";
 import { env } from "@/lib/env";
 
 export const registerSchema = z.object({
@@ -40,6 +41,9 @@ export async function register(raw: unknown) {
     },
   });
   const teamInvitation = await consumeEmailInvite(user.id, user.email, inviteToken);
+  // Invitation reçue à cette adresse : elle est déjà prouvée. Sinon, lien de confirmation (un échec d'envoi ne bloque pas l'inscription).
+  if (teamInvitation) await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+  else await sendVerificationEmail(user);
   return { user, session: await createSession(user.id), teamInvitation };
 }
 
@@ -83,7 +87,8 @@ export async function resetPassword(raw: unknown) {
   if (!rec || rec.usedAt || rec.expiresAt < new Date()) throw badRequest("Lien invalide ou expiré.");
   await prisma.$transaction([
     prisma.passwordResetToken.update({ where: { id: rec.id }, data: { usedAt: new Date() } }),
-    prisma.user.update({ where: { id: rec.userId }, data: { passwordHash: await hashPassword(input.password) } }),
+    // Le lien reçu par email prouve aussi l'adresse.
+    prisma.user.update({ where: { id: rec.userId }, data: { passwordHash: await hashPassword(input.password), emailVerifiedAt: new Date() } }),
     prisma.session.deleteMany({ where: { userId: rec.userId } }), // déconnecte toutes les sessions
   ]);
 }
@@ -120,7 +125,11 @@ export async function changeEmail(userId: string, raw: unknown) {
   const user = await checkPassword(userId, input.password);
   if (input.email === user.email) throw badRequest("C'est déjà l'adresse de ton compte.");
   if (await prisma.user.findUnique({ where: { email: input.email } })) throw new HttpError(409, "email_taken", "Un compte existe déjà avec cet email.");
-  await prisma.user.update({ where: { id: userId }, data: { email: input.email } });
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { email: input.email, emailVerifiedAt: null } }),
+    prisma.passwordResetToken.deleteMany({ where: { userId, usedAt: null } }), // liens partis à l'ancienne adresse
+  ]);
+  await sendVerificationEmail({ id: userId, email: input.email });
   await sendMail({
     to: user.email,
     subject: "CoachGG — adresse email modifiée",

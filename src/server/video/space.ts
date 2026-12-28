@@ -1,7 +1,9 @@
-// Place limitée (Vercel Blob gratuit : 1 Go en moyenne) : au-delà du plafond, les vidéos les plus anciennes sont
+// Place limitée (disque du serveur, ou Vercel Blob gratuit) : au-delà du plafond, les vidéos les plus anciennes sont
 // retirées. Leur analyse, leurs moments, schémas et conseils restent ; le lecteur propose de rouvrir le fichier du PC.
 import { prisma } from "../db";
-import { blobStore } from "../storage";
+import { statfs } from "node:fs/promises";
+import { blobStore, recordingPrefix, storage } from "../storage";
+import { notify } from "../notifications";
 import { env } from "@/lib/env";
 
 const isVideo = (key: string) => /\.(mp4|m4v|mov|webm|mkv)$/i.test(key);
@@ -42,4 +44,47 @@ export async function trimBlobVideos(keepId?: string) {
     for (const f of byRec.get(id)!) await store.delete(f.key);
   }
   return evict.length;
+}
+
+/** Octets libres sur le disque des vidéos (null si le système ne sait pas répondre). */
+export async function freeDiskBytes() {
+  try {
+    const f = await statfs(env.storageDir);
+    return f.bavail * f.bsize;
+  } catch {
+    return null; // dossier pas encore créé
+  }
+}
+
+/** Un nouvel envoi tient-il sur le disque ? (fichier + version lisible, envois déjà commencés, réserve pour la base) */
+export function fitsOnDisk(free: number, incoming: number, pendingUploads: number, reserve: number) {
+  return free - pendingUploads - incoming * 2 >= reserve;
+}
+
+/** Retire les plus anciennes vidéos du disque au-delà de STORAGE_KEEP_BYTES (jamais sans ce réglage). Le propriétaire est prévenu. */
+export async function trimLocalVideos(keepBytes = env.storageKeepBytes) {
+  if (!keepBytes || blobStore() || env.s3) return 0;
+  const st = storage();
+  const recs = await prisma.recording.findMany({
+    where: { status: { in: ["READY", "FAILED"] }, sizeBytes: { gt: 0 }, jobs: { none: { status: { in: ["PENDING", "RUNNING"] } } } },
+    select: { id: true, ownerId: true, title: true, createdAt: true, originalKey: true, playbackKey: true, recapKey: true },
+  });
+  const total = await st.usageBytes("recordings/");
+  const items = await Promise.all(recs.map(async (r) => ({ id: r.id, at: r.createdAt.getTime(), bytes: await st.usageBytes(recordingPrefix(r.ownerId, r.id)) })));
+  // Les fichiers en cours de traitement comptent dans le total mais ne sont pas retirables.
+  const busy = Math.max(0, total - items.reduce((a, b) => a + b.bytes, 0));
+  const evict = new Set(pickEvictions(items, Math.max(0, keepBytes - busy)));
+  for (const r of recs.filter((x) => evict.has(x.id))) {
+    const clips = await prisma.clip.findMany({ where: { recordingId: r.id, exportKey: { not: null } }, select: { exportKey: true } });
+    await prisma.recording.update({ where: { id: r.id }, data: { playbackKey: null, recapKey: null, recapStatus: null, sizeBytes: 0n, receivedBytes: 0n } });
+    await prisma.clip.updateMany({ where: { recordingId: r.id, exportKey: { not: null } }, data: { exportKey: null, exportStatus: null } });
+    for (const k of new Set([r.originalKey, r.playbackKey, r.recapKey, ...clips.map((c) => c.exportKey)])) if (k) await st.delete(k);
+    await notify(r.ownerId, {
+      type: "video_archived",
+      title: "Vidéo retirée du serveur",
+      body: `« ${r.title} » a été retirée pour faire de la place. Ses moments et conseils sont gardés ; tu peux rouvrir le fichier depuis ton PC.`,
+      link: `/app/videos/${r.id}`,
+    });
+  }
+  return evict.size;
 }

@@ -3,6 +3,7 @@
 // • Seuls les clips de ses propres vidéos peuvent être publiés (pas ceux qu'un ami a partagés).
 // • Supprimer la publication (ou le clip) retire immédiatement l'accès.
 // • Signalement par tout membre ; la modération masque le contenu.
+import { requireVerifiedEmail } from "@/server/auth/verifyEmail";
 import type { CommunityPostKind, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "./db";
@@ -32,6 +33,7 @@ async function isAdmin(userId: string) {
 }
 
 export async function createPost(userId: string, raw: unknown) {
+  await requireVerifiedEmail(userId);
   const input = postSchema.parse(raw);
   if (input.clipId) {
     const clip = await prisma.clip.findUnique({ where: { id: input.clipId }, include: { recording: { select: { ownerId: true } } } });
@@ -115,6 +117,7 @@ export async function toggleLike(userId: string, postId: string) {
 }
 
 export async function addComment(userId: string, postId: string, raw: unknown) {
+  await requireVerifiedEmail(userId);
   const { body } = z.object({ body: z.string().trim().min(1).max(1000) }).parse(raw);
   const post = await prisma.communityPost.findFirst({ where: { id: postId, ...visibleWhere(userId) }, select: { id: true, authorId: true, title: true } });
   if (!post) throw notFound("Publication");

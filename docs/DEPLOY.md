@@ -47,20 +47,21 @@ Le site est alors directement sur `https://coachgg.fr` (et `www.coachgg.fr` y re
 Sinon, à la fin, le script affiche l'adresse du site, par ex. `https://coachgg.141-145-12-34.sslip.io`.
 `sslip.io` est un service gratuit qui fait pointer ce nom vers ton IP : aucune inscription, et le HTTPS marche.
 
-## 3. Ajouter les clés (Riot, Anthropic, email)
+## 3. Régler le site (clé Riot, emails, mentions légales)
+
+À la fin de l'installation, le script pose les questions une par une. Pour y revenir plus tard :
 
 ```bash
-cd ~/coachgg && nano .env
+~/coachgg/deploy/configure.sh
 ```
 
-Remplis `RIOT_API_KEY`, `ANTHROPIC_API_KEY`, `SMTP_URL`, `MAIL_FROM` (mêmes valeurs que sur ton PC), enregistre (Ctrl+O, Entrée, Ctrl+X), puis :
+Une réponse vide garde la valeur actuelle. Le script envoie un email de test, crée les clés de notifications et te passe
+administrateur. (Tout est dans `~/coachgg/.env`, modifiable aussi à la main, puis `docker compose up -d`.)
 
-```bash
-docker compose up -d
-```
+Dès que les emails sont réglés, chaque nouvel inscrit doit confirmer son adresse avant d'envoyer des vidéos, publier ou inviter.
 
 **Clé Riot** : une clé de développement expire toutes les 24 h. Pour un site ouvert à d'autres joueurs, demande une clé
-*Personal* ou *Production* sur https://developer.riotgames.com (gratuit). En attendant, recolle la clé chaque jour avec la commande ci-dessus.
+*Personal* ou *Production* sur https://developer.riotgames.com (gratuit). En attendant, relance `configure.sh` chaque jour pour recoller la clé. Texte de la demande : [RIOT-APPLICATION.md](RIOT-APPLICATION.md).
 
 ## Mises à jour automatiques
 
@@ -72,6 +73,16 @@ tail -f ~/coachgg-update.log
 ```
 
 (Journal des mises à jour. Forcer une mise à jour : `~/coachgg/deploy/auto-update.sh --force`.)
+
+Une mise à jour pendant une analyse ne la perd pas : elle est rendue à la file et reprise par la nouvelle version.
+
+## Plusieurs joueurs en même temps
+
+- Une vidéo envoyée devient lisible sans attendre les analyses des autres.
+- Analyses de front : 1 sur un VPS-1, 2 sur un VPS-2 (`WORKER_ANALYSES` pour forcer). Les autres attendent, et le site affiche
+  combien passent avant. Un joueur qui envoie cinq parties ne passe pas cinq fois avant les autres.
+- Les vidéos prennent au plus 60 % du disque (`STORAGE_KEEP_BYTES`) : au-delà, les plus anciennes sont retirées, leurs moments et
+  conseils restent, et leur propriétaire est prévenu.
 
 ## Commandes utiles
 

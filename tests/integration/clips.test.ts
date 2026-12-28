@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
 import { storage } from "@/server/storage";
@@ -6,7 +7,10 @@ import { clipExportFile, clipFromMoment, createClip, deleteClip, listClips, requ
 import { analyzerAvailable } from "@/server/analysis/runner";
 import { createRecommendation, createAnnotation } from "@/server/video/coaching";
 import { drain } from "@/worker/index";
+import { liamsiAvailable } from "@/server/clipExport";
 import { makeUser, uploadFile } from "./helpers";
+
+const { planClip } = createRequire(import.meta.url)("../../liamsi/montage/plan.cjs") as { planClip: (spec: object) => { seconds: number } };
 
 const moment = {
   kind: "MISTAKE", category: "POSITIONING", title: "Avancée sans vision",
@@ -80,9 +84,14 @@ describe.skipIf(!available)("export vidéo annotée (rendu réel)", () => {
     expect(job.result).toMatchObject({ annotations: 1, moments: 1 });
     const file = storage().localPath((await clipExportFile(u.id, clip.id)).exportKey!);
     const dur = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout);
-    // 9 s de clip + 2 s de ralenti ×0,5 (5→7 s doublées) + 5 s de pause = 16 s
-    expect(dur).toBeGreaterThan(15.5);
-    expect(dur).toBeLessThan(16.5);
+    // Montage Liamsi : la pause dépend de la longueur du conseil, la durée attendue vient donc du plan de montage.
+    // Rendu de repli : 9 s de clip + 2 s de ralenti ×0,5 + 5 s de pause = 16 s.
+    const m = await prisma.recommendation.findUniqueOrThrow({ where: { id: r.id } });
+    const alt = (m.alternatives as { label: string; conditions?: string }[])[0];
+    const expected = (await liamsiAvailable())
+      ? planClip({ startMs: clip.startMs, endMs: clip.endMs, moments: [{ ...m, alternative: alt ? `${alt.label}${alt.conditions ? ` (si ${alt.conditions})` : ""}` : "" }] }).seconds
+      : 16;
+    expect(Math.abs(dur - expected)).toBeLessThan(0.5);
     const notif = await prisma.notification.findFirst({ where: { userId: u.id, type: "clip_exported" } });
     expect(notif).not.toBeNull();
     // La suppression du clip supprime le fichier exporté

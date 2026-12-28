@@ -12,7 +12,7 @@ export const GET = authedOrDevice(async (req, user) => {
     .parse(Object.fromEntries(new URL(req.url).searchParams));
   const mode = q.mode ?? "RANKED";
   const b = await metaBuild(q.championId, mode === "RANKED" ? q.role : "ANY", undefined, mode);
-  if (!b) return json({ build: null });
+  if (!b || mode === "ARENA") return json({ build: null });
   const items = await ddItems().catch(() => null);
   const finished = b.items.filter((i) => (items ? isFinishedItem(items[String(i.itemId)]) : true));
   // Ordre d'achat : les 3 premiers objets de l'ordre le plus fréquent, puis les autres objets les plus construits.

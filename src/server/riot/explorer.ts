@@ -205,9 +205,9 @@ async function scoutLane(
 }
 
 /** Tes parties réelles (base CoachGG) au format GameRow, avec l'adversaire de voie et les objets/runes. */
-export async function userGames(userIds: string[], opts: { champion?: string; mode?: string } = {}): Promise<(GameRow & { userId: string; matchId: string })[]> {
+export async function userGames(userIds: string[], opts: { publicOnly?: boolean; champion?: string; mode?: string } = {}): Promise<(GameRow & { userId: string; matchId: string })[]> {
   const parts = await prisma.matchParticipant.findMany({
-    where: { userId: { in: userIds }, match: { isDemo: false, ...(opts.mode ? { gameMode: opts.mode } : {}) }, ...(opts.champion ? { championName: { equals: opts.champion, mode: "insensitive" } } : {}) },
+    where: { userId: { in: userIds }, match: { isDemo: false, ...(opts.mode ? { gameMode: opts.mode } : opts.publicOnly ? { gameMode: { notIn: ["CUSTOM", "OTHER"] } } : {}) }, ...(opts.champion ? { championName: { equals: opts.champion, mode: "insensitive" } } : {}) },
     include: {
       statistics: { select: { kills: true, deaths: true, assists: true, creepScore: true, items: true, runes: true } },
       match: { select: { id: true, durationSec: true, gameStartAt: true, createdAt: true, participants: { select: { teamSide: true, role: true, championName: true } } } },

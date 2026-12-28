@@ -23,7 +23,7 @@ export async function publicProfile(slug: string) {
   if (!p?.publicProfile) return null;
   const [identity, games] = await Promise.all([
     prisma.gameIdentity.findFirst({ where: { userId: p.userId, isPrimary: true }, select: { gameName: true, tagLine: true, platform: true, rank: true } }),
-    userGames([p.userId]),
+    userGames([p.userId], { publicOnly: true }), // règle Riot : jamais les parties personnalisées
   ]);
   const recent = games.slice(0, 50);
   return {

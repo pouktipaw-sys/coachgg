@@ -9,6 +9,7 @@ export type AnalysisJobDTO = {
   id: string;
   status: string;
   progress: number;
+  ahead?: number | null; // analyses qui passent avant (file d'attente)
   attempts: number;
   maxAttempts: number;
   error: string | null;
@@ -135,7 +136,7 @@ export function AnalysisPanel({
         <div className="space-y-2 text-sm" aria-live="polite">
           <p>
             <span className={`font-medium ${st.tone}`} data-testid="analysis-status">{st.label}</span>
-            {active && ` — ${job.progress} %`}
+            {active && (job.status === "PENDING" ? (job.ahead ? ` — ${job.ahead} analyse${job.ahead > 1 ? "s" : ""} avant la tienne, tu peux fermer la page` : " — ça démarre") : ` — ${job.progress} %`)}
             {job.result?.created != null && !active && ` · ${job.result.created} proposition(s)`}
             {!!job.result?.clipsCreated && !active && (
               <>

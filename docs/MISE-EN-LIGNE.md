@@ -2,12 +2,6 @@
 
 À cocher dans l'ordre. Les étapes détaillées sont dans `DEPLOY.md`.
 
-## 0. Publier le code
-- [ ] Valider la branche de test `claude/modest-maxwell-4yl4r6` (aperçu Vercel de la branche).
-- [ ] Avancer `claude/peaceful-pasteur-j5bzj9` jusqu'à elle (avance rapide, sans conflit : elle contient déjà tout).
-      C'est la branche que le VPS (`DEPLOY_BRANCH`) et Vercel (production) déploient : le site se met à jour tout seul
-      en ~5 min.
-
 ## 1. Serveur
 - [ ] CoachGG installé sur le VPS (`deploy/install.sh`, une commande, voir `DEPLOY.md` §2).
 - [ ] `docker compose ps` : `db`, `web`, `worker`, `caddy` sont « running ».
@@ -28,6 +22,8 @@
 | Clés VAPID (push) | pas de notifications sur téléphone | `docker compose exec web npx web-push generate-vapid-keys` |
 
 ## 4. Avant d'ouvrir aux joueurs
+- [ ] Lancer `~/coachgg/deploy/configure.sh` (mentions légales, emails, clé Riot, administrateur).
+- [ ] Demander la clé Production : texte prêt dans `RIOT-APPLICATION.md`.
 - [ ] Pages légales : dans `.env`, remplir `LEGAL_PUBLISHER`, `LEGAL_STATUS`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` (l'hébergeur OVH est mis par défaut). Tant qu'un champ manque, `/legal/mentions` l'affiche en rouge.
 - [ ] Créer un compte sur le site, associer un Riot ID, vérifier qu'une game arrive (Historique) et que le rapport s'ouvre.
 - [ ] Envoyer une vidéo courte et vérifier que l'analyse se termine (page de la vidéo).
@@ -36,4 +32,4 @@
 ## 5. À savoir
 - La vidéo de démo de la page d'accueil montre le compte KWSK NINJA H2R#MOTO (pseudo Riot, rang, champions).
   La remplacer avant l'ouverture si tu ne veux pas qu'il soit public.
-- Vercel déploie aussi la branche de production, mais sans worker ni stockage durable : le VPS est le site complet.
+- Vercel n'est plus utilisé (projets en pause, déploiements coupés).

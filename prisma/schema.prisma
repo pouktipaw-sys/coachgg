@@ -33,11 +33,14 @@ model User {
   // Conditions d'utilisation et politique de confidentialité acceptées à l'inscription (preuve du consentement).
   termsAcceptedAt DateTime?
   termsVersion    String?
+  // Adresse confirmée par le lien reçu (null : pas encore).
+  emailVerifiedAt DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   sessions        Session[]
   resetTokens     PasswordResetToken[]
+  emailTokens     EmailVerificationToken[]
   profile         PlayerProfile?
   gameIdentities  GameIdentity[]
   recordings      Recording[]
@@ -157,6 +160,17 @@ model Session {
   id        String   @id // sha256 du jeton (le jeton brut n'est jamais stocké)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model EmailVerificationToken {
+  id        String   @id // sha256 du jeton
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String // adresse à confirmer
   expiresAt DateTime
   createdAt DateTime @default(now())
 

@@ -90,7 +90,7 @@ export default async function SettingsPage() {
           <li>Les membres d&apos;un groupe voient les notes des parties communes ; les statistiques détaillées selon votre réglage ci-dessus.</li>
           <li>Microphone et webcam ne sont jamais utilisés. Aucune donnée n&apos;est lue dans la mémoire du jeu.</li>
           <li>Les fichiers vidéo sont stockés sur le serveur de cette instance, servis uniquement après vérification de vos droits.</li>
-          <li>Si vous choisissez une durée de conservation, le worker supprime automatiquement (chaque heure) les vidéos plus anciennes, avec leurs moments et annotations.</li>
+          <li>Si vous choisissez une durée de conservation, le worker supprime automatiquement les vidéos plus anciennes, avec leurs moments et annotations.</li>
         </ul>
       </section>
 
@@ -126,6 +126,8 @@ export default async function SettingsPage() {
           <p className="text-sm text-muted">
             Les invitations aux groupes et les liens de réinitialisation du mot de passe sont envoyés par email à <strong>{user.email}</strong>.
           </p>
+        ) : user.role !== "ADMIN" ? (
+          <p className="text-sm text-muted">L&apos;envoi d&apos;emails n&apos;est pas encore activé sur ce site : garde bien ton mot de passe.</p>
         ) : (
           <div className="space-y-2 text-sm text-muted">
             <p>

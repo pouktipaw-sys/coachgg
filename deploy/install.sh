@@ -52,6 +52,8 @@ if [ ! -f .env ]; then
     DOMAIN="coachgg.${IP//./-}.sslip.io"
     WWW_REDIRECT="off"
   fi
+  # Vidéos : 60 % du disque au plus ; au-delà, les plus anciennes sont retirées (leurs analyses restent).
+  KEEP_BYTES=$(( $(df -B1 --output=size "$DIR" | tail -1 | tr -d " ") * 60 / 100 ))
   cat > .env <<EOF
 # ─── Mise en ligne (créé par deploy/install.sh) ───
 DOMAIN="$DOMAIN"
@@ -69,6 +71,7 @@ MAIL_FROM="CoachGG <no-reply@$DOMAIN>"
 # ─── Limites (à adapter à la taille du disque : df -h /) ───
 MAX_UPLOAD_BYTES=4294967296
 USER_STORAGE_QUOTA_BYTES=5368709120
+STORAGE_KEEP_BYTES=$KEEP_BYTES
 FFMPEG_THREADS=2
 ANALYSIS_AI_BUDGET_USD="1.5"
 ANALYSIS_AI_MAX_MOMENTS="3"
@@ -83,7 +86,7 @@ say "5/6 Construction et démarrage (5 à 15 minutes la première fois)"
 $DOCKER compose up -d --build
 
 say "6/6 Mise à jour automatique toutes les 5 minutes"
-chmod +x deploy/auto-update.sh
+chmod +x deploy/auto-update.sh deploy/configure.sh
 LINE="*/5 * * * * $DIR/deploy/auto-update.sh >> $HOME/coachgg-update.log 2>&1"
 ( crontab -l 2>/dev/null | grep -v 'deploy/auto-update.sh' ; echo "$LINE" ) | crontab -
 # cron tourne sans le groupe docker tant que la session n'est pas rouverte : sudo n'est pas nécessaire ensuite.
@@ -91,5 +94,7 @@ LINE="*/5 * * * * $DIR/deploy/auto-update.sh >> $HOME/coachgg-update.log 2>&1"
 DOMAIN_NOW="$(grep -E '^DOMAIN=' .env | cut -d= -f2- | tr -d '"')"
 printf '\n\033[1;32m✔ CoachGG est en ligne : https://%s\033[0m\n' "$DOMAIN_NOW"
 echo "  (le certificat HTTPS peut prendre 1 minute à apparaître la première fois)"
-echo "  Ajouter tes clés :  cd $DIR && nano .env && docker compose up -d"
+echo "  Réglages (clé Riot, emails, mentions légales) : $DIR/deploy/configure.sh"
 echo "  Journal des mises à jour : tail -f ~/coachgg-update.log"
+# Réglages tout de suite si quelqu'un est devant l'écran (« curl … | bash » occupe l'entrée standard : on lit le terminal).
+if [ -z "${NO_CONFIGURE:-}" ] && (: < /dev/tty) 2>/dev/null; then ./deploy/configure.sh < /dev/tty; fi

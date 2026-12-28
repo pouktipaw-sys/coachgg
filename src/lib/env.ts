@@ -126,6 +126,14 @@ export const env = {
   get blobMaxUploadBytes() {
     return int("BLOB_MAX_UPLOAD_BYTES", 1024 ** 3);
   },
+  /** Place maximale des vidéos sur le disque du serveur (0 : pas de limite). Au-delà, les plus anciennes sont retirées, leurs analyses restent. */
+  get storageKeepBytes() {
+    return process.env.STORAGE_KEEP_BYTES?.trim() ? int("STORAGE_KEEP_BYTES", 1) : 0;
+  },
+  /** Place toujours laissée libre sur le disque (base de données, mises à jour). */
+  get diskReserveBytes() {
+    return int("DISK_RESERVE_BYTES", 3 * 1024 ** 3);
+  },
   /** Jours pendant lesquels une vidéo déjà copiée dans le stockage externe reste aussi sur le disque (cache). */
   get storageCacheDays() {
     return int("STORAGE_CACHE_DAYS", 2);

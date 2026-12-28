@@ -4,7 +4,11 @@ import type { AnalysisJob, JobType } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 
-export const STALE_LOCK_MS = 15 * 60 * 1000;
+/** Une tâche en cours donne signe de vie toutes les 30 s (startHeartbeat) ; sans nouvelles, son worker est mort et elle est reprise. */
+export const STALE_LOCK_MS = 3 * 60 * 1000;
+const HEARTBEAT_MS = 30_000;
+/** Au-delà, la tâche fait elle-même tomber le worker (mémoire épuisée…) : abandonnée au lieu d'être relancée sans fin. */
+const MAX_INTERRUPTIONS = 2;
 
 /** Idempotent : une même clé ne crée qu'une seule tâche. */
 export async function enqueueJob(input: {
@@ -35,25 +39,30 @@ export async function enqueueJob(input: {
  * est donc prise en UTC explicitement (PostgreSQL sous Windows est souvent réglé sur
  * l'heure locale, ce qui décalait les durées d'une heure).
  */
+/** Partage équitable : à attente égale, passe d'abord la vidéo du joueur qui en a fait analyser le moins ces 3 dernières heures. */
 /** `only` / `except` : file de tâches dédiée (ex. la collecte des statistiques tourne à part de l'analyse vidéo). */
 export async function claimNextJob(workerId: string, filter: { only?: JobType[]; except?: JobType[] } = {}): Promise<AnalysisJob | null> {
-  const only = filter.only?.length ? Prisma.sql`AND type::text IN (${Prisma.join(filter.only)})` : Prisma.empty;
-  const except = filter.except?.length ? Prisma.sql`AND type::text NOT IN (${Prisma.join(filter.except)})` : Prisma.empty;
+  const only = filter.only?.length ? Prisma.sql`AND j.type::text IN (${Prisma.join(filter.only)})` : Prisma.empty;
+  const except = filter.except?.length ? Prisma.sql`AND j.type::text NOT IN (${Prisma.join(filter.except)})` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ id: string }[]>`
-    UPDATE "AnalysisJob" SET
+    UPDATE "AnalysisJob" AS target SET
       status = 'RUNNING', "lockedAt" = (now() AT TIME ZONE 'UTC'), "lockedBy" = ${workerId},
       attempts = attempts + 1, "startedAt" = (now() AT TIME ZONE 'UTC'), "updatedAt" = (now() AT TIME ZONE 'UTC'), error = NULL
-    WHERE id = (
-      SELECT id FROM "AnalysisJob"
-      WHERE "cancelRequested" = false ${only} ${except} AND (
-        (status = 'PENDING' AND "runAfter" <= (now() AT TIME ZONE 'UTC'))
-        OR (status = 'RUNNING' AND "lockedAt" < (now() AT TIME ZONE 'UTC') - (${STALE_LOCK_MS} * interval '1 millisecond'))
+    WHERE target.id = (
+      SELECT j.id FROM "AnalysisJob" j LEFT JOIN "Recording" r ON r.id = j."recordingId"
+      WHERE j."cancelRequested" = false ${only} ${except} AND (
+        (j.status = 'PENDING' AND j."runAfter" <= (now() AT TIME ZONE 'UTC'))
+        OR (j.status = 'RUNNING' AND j."lockedAt" < (now() AT TIME ZONE 'UTC') - (${STALE_LOCK_MS} * interval '1 millisecond'))
       )
-      ORDER BY "runAfter" ASC, "createdAt" ASC
-      FOR UPDATE SKIP LOCKED
+      ORDER BY (
+        SELECT count(DISTINCT o."recordingId") FROM "AnalysisJob" o JOIN "Recording" ro ON ro.id = o."recordingId"
+        WHERE ro."ownerId" = r."ownerId" AND o."recordingId" <> j."recordingId" AND o.type = 'ANALYZE_RECORDING'
+          AND o."startedAt" > (now() AT TIME ZONE 'UTC') - interval '3 hours'
+      ) ASC, j."runAfter" ASC, j."createdAt" ASC
+      FOR UPDATE OF j SKIP LOCKED
       LIMIT 1
     )
-    RETURNING id`;
+    RETURNING target.id`;
   const id = rows[0]?.id;
   return id ? prisma.analysisJob.findUnique({ where: { id } }) : null;
 }
@@ -73,6 +82,41 @@ export async function completeJob(job: AnalysisJob, result: Prisma.InputJsonValu
       processingMs: Date.now() - startedAt.getTime(),
       lockedAt: null,
       lockedBy: null,
+    },
+  });
+}
+
+/** Signe de vie d'une tâche en cours. Renvoie la fonction qui l'arrête. */
+export function startHeartbeat(job: AnalysisJob) {
+  const t = setInterval(() => {
+    prisma.analysisJob.updateMany({ where: { id: job.id, status: "RUNNING", lockedBy: job.lockedBy }, data: { lockedAt: new Date() } }).catch(() => {});
+  }, HEARTBEAT_MS);
+  t.unref();
+  return () => clearInterval(t);
+}
+
+/** Worker disparu plusieurs fois de suite sur la même tâche. */
+export function interruptedTooOften(job: AnalysisJob) {
+  return job.attempts > job.maxAttempts + MAX_INTERRUPTIONS;
+}
+
+/** Arrêt propre (mise à jour du site) : les tâches en cours sont rendues tout de suite, sans compter d'essai. */
+export async function releaseJobs(workerId: string) {
+  const r = await prisma.analysisJob.updateMany({
+    where: { lockedBy: workerId, status: "RUNNING" },
+    data: { status: "PENDING", lockedAt: null, lockedBy: null, runAfter: new Date(), attempts: { decrement: 1 }, progress: 0 },
+  });
+  return r.count;
+}
+
+/** Nombre d'analyses et de montages qui passent avant celle-ci (en cours, ou en attente depuis plus longtemps). */
+export function queueAhead(job: { id: string; runAfter: Date }) {
+  return prisma.analysisJob.count({
+    where: {
+      id: { not: job.id },
+      type: { in: ["ANALYZE_RECORDING", "RENDER_RECAP", "EXPORT_CLIP"] },
+      cancelRequested: false,
+      OR: [{ status: "RUNNING" }, { status: "PENDING", runAfter: { lt: job.runAfter } }],
     },
   });
 }

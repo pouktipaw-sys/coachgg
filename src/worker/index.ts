@@ -3,7 +3,9 @@
 import os from "node:os";
 import type { AnalysisJob } from "@prisma/client";
 import { prisma } from "../server/db";
-import { claimNextJob, completeJob, failJob } from "../server/jobs";
+import { PermanentJobError, claimNextJob, completeJob, failJob, interruptedTooOften, releaseJobs, startHeartbeat } from "../server/jobs";
+import { QUICK_JOBS, STATS_JOBS, analysisLanes } from "../lib/workerLanes";
+import { trimLocalVideos } from "../server/video/space";
 import { markRecordingFailed, processRecording } from "../server/video/process";
 import { purgeExpiredRecordings } from "../server/retention";
 import { storage } from "../server/storage";
@@ -23,7 +25,9 @@ let stopping = false;
 
 export async function runJob(job: AnalysisJob) {
   const t0 = Date.now();
+  const stopHeartbeat = startHeartbeat(job);
   try {
+    if (interruptedTooOften(job)) throw new PermanentJobError("Traitement interrompu plusieurs fois : vidéo trop lourde pour ce serveur ?");
     let result: unknown;
     let status: "SUCCEEDED" | "PARTIAL" | "NEEDS_REVIEW" = "SUCCEEDED";
     switch (job.type) {
@@ -67,6 +71,8 @@ export async function runJob(job: AnalysisJob) {
     if (outcome === "failed" && job.type === "PROCESS_RECORDING" && job.recordingId) {
       await markRecordingFailed(job.recordingId, e instanceof Error ? e.message : "Échec du traitement.");
     }
+  } finally {
+    stopHeartbeat();
   }
 }
 
@@ -86,26 +92,42 @@ export async function drain(max = 100, filter: Parameters<typeof claimNextJob>[1
   return n;
 }
 
-/** Boucle dédiée aux collectes de statistiques « méta ». */
-async function statsLoop() {
+/** Une file : prend ses tâches l'une après l'autre, attend `idleMs` quand il n'y en a pas. */
+async function lane(name: string, filter: Parameters<typeof claimNextJob>[1], idleMs: number) {
   while (!stopping) {
-    const n = await drain(1, { only: ["META_CRAWL"] }).catch((e) => {
-      console.error("[worker] erreur de collecte :", e instanceof Error ? e.message : e);
+    const n = await drain(1, filter).catch((e) => {
+      console.error(`[worker] erreur (${name}) :`, e instanceof Error ? e.message : e);
+      void reportError("worker", e, { path: name });
       return 0;
     });
-    if (n === 0) await new Promise((r) => setTimeout(r, 5000));
+    if (n === 0) await new Promise((r) => setTimeout(r, idleMs));
   }
+}
+
+/** Arrêt demandé (mise à jour, redémarrage) : tâches rendues à la file, reprises aussitôt par le prochain worker. */
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  const n = await releaseJobs(workerId).catch(() => 0);
+  console.log(`[worker] arrêt${n ? ` : ${n} tâche(s) rendue(s) à la file` : ""}`);
+  process.exit(0);
 }
 
 async function main() {
   console.log(`[worker] démarré (${workerId})`);
-  process.on("SIGINT", () => (stopping = true));
-  process.on("SIGTERM", () => (stopping = true));
+  process.on("SIGINT", () => void shutdown());
+  process.on("SIGTERM", () => void shutdown());
   let lastPurge = 0;
   let lastMetaSchedule = 0;
-  const stats = statsLoop();
+  // Files séparées : la collecte des statistiques (longue, limitée par le quota Riot) et les analyses ne retardent
+  // jamais une vidéo à rendre lisible ni un import de parties.
+  const heavy = analysisLanes(os.availableParallelism(), os.totalmem(), process.env.WORKER_ANALYSES);
+  console.log(`[worker] ${heavy} analyse(s) de front`);
+  void lane("collecte des statistiques", { only: STATS_JOBS }, 5000);
+  void lane("traitement rapide", { only: QUICK_JOBS }, 1500);
+  for (let i = 0; i < heavy; i++) void lane("analyse", { except: [...STATS_JOBS, ...QUICK_JOBS] }, 1500);
   while (!stopping) {
-    if (Date.now() - lastPurge > 3600_000) {
+    if (Date.now() - lastPurge > 900_000) {
       lastPurge = Date.now();
       await purgeExpiredRecordings()
         .then((n) => n && console.log(`[worker] conservation : ${n} vidéo(s) purgée(s)`))
@@ -116,13 +138,17 @@ async function main() {
           console.log(`[worker] nouveau patch ${r.version} : ${r.notified} joueur(s) prévenu(s)`);
           await scheduleMetaCrawls(new Date(), { rush: r.version }); // statistiques du nouveau patch au plus vite
         })
-        .catch(() => {}); // données du jeu injoignables : on réessaie à l'heure suivante
+        .catch(() => {}); // données du jeu injoignables : on réessaie au passage suivant
       // Stockage externe : copies locales anciennes effacées (elles restent dans le stockage externe).
       if (env.s3)
         await storage()
           .trimCache(env.storageCacheDays * 86400_000)
           .then((r) => r.files && console.log(`[worker] cache disque : ${r.files} fichier(s), ${(r.bytes / 1e9).toFixed(2)} Go libérés`))
           .catch((e) => console.error("[worker] nettoyage du cache échoué :", e instanceof Error ? e.message : e));
+      // Disque du serveur presque plein : vidéos les plus anciennes retirées, analyses gardées.
+      await trimLocalVideos()
+        .then((n) => n && console.log(`[worker] place : ${n} ancienne(s) vidéo(s) retirée(s)`))
+        .catch((e) => console.error("[worker] ménage des vidéos échoué :", e instanceof Error ? e.message : e));
       // Sauvegardes de la base : copie hors du serveur (stockage externe).
       await offsiteBackups()
         .then((r) => (r.uploaded || r.pruned) && console.log(`[worker] sauvegardes : ${r.uploaded} copiée(s) hors du serveur, ${r.pruned} ancienne(s) supprimée(s)`))
@@ -135,18 +161,8 @@ async function main() {
       lastMetaSchedule = Date.now(); // créneaux de META_CRAWL_EVERY_MIN minutes, vérifiés chaque minute
       await scheduleMetaCrawls().catch(() => {});
     }
-    // La collecte des statistiques (longue, limitée par le quota Riot) a sa propre boucle : elle ne retarde jamais
-    // l'analyse d'une vidéo.
-    const n = await drain(10, { except: ["META_CRAWL"] }).catch((e) => {
-      console.error("[worker] erreur de boucle :", e instanceof Error ? e.message : e);
-      void reportError("worker", e, { path: "boucle du worker" });
-      return 0;
-    });
-    if (n === 0) await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 5000));
   }
-  await stats;
-  await prisma.$disconnect();
-  console.log("[worker] arrêté");
 }
 
 if (process.argv[1] && /worker[\\/]index\.ts$/.test(process.argv[1])) {

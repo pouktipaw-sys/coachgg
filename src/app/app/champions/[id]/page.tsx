@@ -77,7 +77,7 @@ export default async function ChampionPage({ params, searchParams }: { params: P
               <Link key={k} href={`/app/champions/${c.id}?mode=${k}&tier=${tier}&platform=${platform}`} className={`rounded-full border px-3 py-1 ${mode === k ? "border-magenta bg-magenta/20 text-white" : "border-line text-muted"}`}>{l}</Link>
             ))}
           </nav>
-          {(meta.spells.length > 0 || meta.skills.length > 0 || meta.core.length > 0) && (
+          {mode !== "ARENA" && (meta.spells.length > 0 || meta.skills.length > 0 || meta.core.length > 0) && (
             <div className="grid gap-4 md:grid-cols-3" data-testid="champion-meta-choices">
               {meta.spells[0] && (
                 <div>
@@ -119,7 +119,8 @@ export default async function ChampionPage({ params, searchParams }: { params: P
               ))}
             </nav>
           )}
-          <div className="grid gap-4 lg:grid-cols-2">
+          {/* Arena : règles de Riot, aucune statistique d'objets ni d'augments */}
+          {mode !== "ARENA" && <div className="grid gap-4 lg:grid-cols-2">
             <div>
               <p className="label">Objets les plus construits</p>
               <ul className="grid gap-1.5 sm:grid-cols-2">
@@ -150,7 +151,7 @@ export default async function ChampionPage({ params, searchParams }: { params: P
                 );
               })() : <p className="text-sm text-muted">Pas assez de données.</p>}
             </div>
-          </div>
+          </div>}
           {mode === "RANKED" && (
             <div className="rounded-xl border border-line/70 bg-bg/40 p-3" data-testid="champion-versus">
               <form className="flex flex-wrap items-end gap-2">

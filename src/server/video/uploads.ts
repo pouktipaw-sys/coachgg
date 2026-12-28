@@ -5,6 +5,7 @@
 //  2. PUT  /api/recordings/:id/upload  en-tête Upload-Offset = octets déjà reçus
 //  3. GET  /api/recordings/:id/upload  → { receivedBytes } pour reprendre
 //  Quand tous les octets sont reçus → UPLOADED + tâche PROCESS_RECORDING (idempotente).
+import { requireVerifiedEmail } from "@/server/auth/verifyEmail";
 import { z } from "zod";
 import { prisma } from "../db";
 import { HttpError, badRequest, notFound } from "../errors";
@@ -12,6 +13,7 @@ import { blobStore, storage, recordingPrefix } from "../storage";
 import { userLimits } from "../plans";
 import { env } from "@/lib/env";
 import { enqueueJob } from "../jobs";
+import { fitsOnDisk, freeDiskBytes } from "./space";
 import { expectedContainer, extensionOf, mimeAcceptable, sniffContainer } from "./formats";
 
 export const createUploadSchema = z.object({
@@ -44,6 +46,7 @@ export async function createUpload(userId: string, raw: unknown, device: { id: s
   if (!videoUploadAvailable()) throw new HttpError(503, "video_unavailable", VIDEO_UNAVAILABLE);
   const direct = directUpload();
   if (direct && device) throw new HttpError(503, "video_unavailable", "Envoi depuis l'application PC pas encore possible sur ce serveur : envoie la vidéo depuis le site.");
+  await requireVerifiedEmail(userId);
   const input = createUploadSchema.parse(raw);
   // Reprise idempotente côté appareil : même clé → même enregistrement.
   if (device && input.clientUploadId) {
@@ -78,6 +81,15 @@ export async function createUpload(userId: string, raw: unknown, device: { id: s
   const usedBytes = Number(used._sum.sizeBytes ?? 0);
   if (usedBytes + input.sizeBytes > (await userLimits(userId)).storageBytes)
     throw new HttpError(413, "storage_quota", "Espace de stockage insuffisant. Supprimez d'anciennes vidéos.");
+
+  // Disque du serveur : refus clair avant l'envoi plutôt qu'un échec au milieu (et une base bloquée faute de place).
+  const free = direct ? null : await freeDiskBytes();
+  if (free != null) {
+    const p = await prisma.recording.aggregate({ where: { status: "UPLOADING" }, _sum: { sizeBytes: true, receivedBytes: true } });
+    const pending = Number(p._sum.sizeBytes ?? 0) - Number(p._sum.receivedBytes ?? 0);
+    if (!fitsOnDisk(free, input.sizeBytes, pending, env.diskReserveBytes))
+      throw new HttpError(503, "disk_full", "Le serveur n'a plus assez de place pour cette vidéo. Réessaie un peu plus tard.");
+  }
 
   const rec = await prisma.recording.create({
     data: {

@@ -10,7 +10,7 @@ const DATA: [string, string, string, string][] = [
   ["Compte", "Email, pseudo, mot de passe (stocké uniquement sous forme chiffrée irréversible, scrypt), préférences, date d'acceptation des conditions", "Fournir le service (contrat)", "Jusqu'à la suppression du compte"],
   ["Session de connexion", "Cookie de session (identifiant aléatoire, enregistré sous forme chiffrée)", "Vous garder connecté (contrat)", "30 jours, ou jusqu'à la déconnexion"],
   ["Identité de jeu", "Riot ID, serveur, rang et parties publiques récupérés via l'API officielle de Riot Games", "Statistiques et analyses (contrat)", "Jusqu'à la suppression du Riot ID ou du compte"],
-  ["Vidéos et analyses", "Vidéos envoyées, miniatures, clips, annotations, moments de coaching, analyses automatiques", "Coaching vidéo (contrat)", "Selon votre réglage de conservation, sinon jusqu'à leur suppression"],
+  ["Vidéos et analyses", "Vidéos envoyées, miniatures, clips, annotations, moments de coaching, analyses automatiques", "Coaching vidéo (contrat)", "Selon votre réglage de conservation, sinon jusqu'à leur suppression ; les fichiers vidéo les plus anciens peuvent être retirés plus tôt si le serveur manque de place"],
   ["Coach", "Questions et réponses du coach, notes du carnet de matchups", "Coach et outils (contrat)", "Jusqu'à la suppression de la conversation ou du compte"],
   ["Social et équipes", "Amis, groupes, invitations (email de la personne invitée), votes, scrims, drafts, rapports de scouting, publications communautaires", "Fonctions sociales (contrat)", "Jusqu'à leur suppression ou celle du compte"],
   ["Scouting", "Données publiques de parties de joueurs dont le Riot ID est saisi (champions, résultats, positions)", "Préparation de parties (intérêt légitime)", "Jusqu'à la suppression du rapport"],
@@ -73,7 +73,7 @@ export default function PrivacyPage() {
               contractuelles types de la Commission européenne.
             </li>
           )}
-          {env.smtpUrl && <li>Envoi des emails (réinitialisation de mot de passe, invitations) : prestataire d&apos;envoi d&apos;emails de l&apos;éditeur.</li>}
+          {env.smtpUrl && <li>Envoi des emails (confirmation d&apos;adresse, réinitialisation de mot de passe, invitations) : prestataire d&apos;envoi d&apos;emails de l&apos;éditeur.</li>}
           <li>Riot Games : source des données de jeu publiques (nous recevons des données de Riot, nous ne lui envoyons pas les vôtres).</li>
           <li>Les membres de vos groupes et vos amis voient ce que vous partagez avec eux, selon vos réglages.</li>
         </ul>

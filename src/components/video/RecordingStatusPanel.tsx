@@ -55,7 +55,7 @@ export function RecordingStatusPanel({ id, status, errorMessage: err, isOwner }:
       {(cur === "UPLOADED" || cur === "PROCESSING") && (
         <>
           <p>
-            {cur === "UPLOADED" ? "En attente : la machine d'analyse démarre (environ 1 minute)…" : "Traitement en cours (vérification, conversion, miniature)…"}{" "}
+            {cur === "UPLOADED" ? "En attente de traitement…" : "Traitement en cours (vérification, conversion, miniature)…"}{" "}
             {job ? `${job.progress} %` : ""}
           </p>
           <div className="h-2 overflow-hidden rounded bg-panel-2">

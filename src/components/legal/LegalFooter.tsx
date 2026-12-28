@@ -1,6 +1,6 @@
 // Pied de page légal : liens vers les textes et mention exigée par Riot Games. Affiché sur tout le site.
 import Link from "next/link";
-import { RIOT_DISCLAIMER_FR } from "@/lib/legal";
+import { RIOT_DISCLAIMER_EN, RIOT_DISCLAIMER_FR } from "@/lib/legal";
 
 export const LEGAL_LINKS = [
   { href: "/legal/mentions", label: "Mentions légales" },
@@ -18,6 +18,7 @@ export function LegalFooter({ compact = false }: { compact?: boolean }) {
         ))}
       </nav>
       <p className="mt-2 max-w-4xl leading-relaxed opacity-80">{RIOT_DISCLAIMER_FR}</p>
+      <p lang="en" className="mt-1 max-w-4xl leading-relaxed opacity-60">{RIOT_DISCLAIMER_EN}</p>
     </footer>
   );
 }

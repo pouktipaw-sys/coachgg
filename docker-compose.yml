@@ -49,6 +49,12 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://coachgg:${DB_PASSWORD}@db:5432/coachgg
+    healthcheck: # une page qui interroge la base : le site est vraiment utilisable
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     volumes:
       - storage:/app/storage
     depends_on:
@@ -62,7 +68,11 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://coachgg:${DB_PASSWORD}@db:5432/coachgg
-    command: ["npm", "run", "worker"]
+    # node directement (pas npm) : le signal d'arrêt arrive au worker, qui rend ses tâches à la file avant de partir.
+    command: ["node", "--import", "tsx", "src/worker/index.ts"]
+    init: true # nettoie les processus FFmpeg / Chromium terminés
+    cpu_shares: 512 # le site passe avant les analyses
+    shm_size: 512m # Chromium (montages)
     volumes:
       - storage:/app/storage
       - ./backups:/app/backups:ro # sauvegardes de la base, copiées dans le stockage externe s'il est configuré

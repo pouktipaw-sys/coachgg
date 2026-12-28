@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/lib/client";
 
 type Mode = "login" | "register" | "forgot" | "reset";
 
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({ mode, noMail = false }: { mode: Mode; noMail?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
@@ -129,9 +129,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
         )}
         {mode !== "login" && <Link href="/login" className="hover:text-text">← Connexion</Link>}
       </div>
-      {mode === "forgot" && (
-        <p className="text-xs text-muted">
-          Sans serveur SMTP configuré, aucun email n&apos;est envoyé : en développement, le lien apparaît dans les logs du serveur.
+      {mode === "forgot" && noMail && (
+        <p className="text-xs text-warn">
+          L&apos;envoi d&apos;emails n&apos;est pas encore activé sur ce site : le lien ne pourra pas t&apos;arriver.
         </p>
       )}
     </form>

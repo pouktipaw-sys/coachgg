@@ -1,4 +1,5 @@
 // Groupes d'amis « CoachGG Team » : création, invitations privées, rôles, départ.
+import { requireVerifiedEmail } from "@/server/auth/verifyEmail";
 import { z } from "zod";
 import { prisma } from "../db";
 import { HttpError, badRequest, notFound } from "../errors";
@@ -45,6 +46,7 @@ export async function deleteTeam(userId: string, teamId: string) {
  * La réponse est toujours la même : on ne révèle pas si un email possède un compte.
  */
 export async function inviteToTeam(userId: string, teamId: string, rawEmail: unknown) {
+  await requireVerifiedEmail(userId);
   await requireTeamAdmin(userId, teamId);
   const email = z.string().trim().toLowerCase().email().parse(rawEmail);
   const generic = { ok: true, message: "Invitation envoyée. Si cette personne n'a pas encore de compte, elle recevra un lien d'inscription par email." };
