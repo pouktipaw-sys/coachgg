@@ -31,7 +31,7 @@ export default async function CoachPage({ searchParams }: { searchParams: Promis
   const budget = llm ? await monthlyBudget(user.id) : null;
   return (
     <div>
-      <PageHeader eyebrow="Performance"
+      <PageHeader
         title="Coach"
         subtitle="Ton coach : tes parties, tes champions, les matchups et le dernier patch — chaque fait cité."
         actions={<Link href="/app/coach" className="btn-ghost">Nouvelle conversation</Link>}

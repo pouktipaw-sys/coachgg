@@ -19,7 +19,7 @@ export default async function ScoutingPage() {
   ]);
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Compétitif" title="Scouting" subtitle="Prépare un Clash, un tournoi ou un scrim : champions joués, forme récente et habitudes du jungler adverse." />
+      <PageHeader title="Scouting" subtitle="Prépare un Clash, un tournoi ou un scrim : champions joués, forme récente et habitudes du jungler adverse." />
       {!env.riotApiKey && (
         <IntegrationNotice title="Clé Riot non configurée">Le scouting interroge l&apos;API Riot : ajoute <code>RIOT_API_KEY</code> dans le fichier .env du serveur.</IntegrationNotice>
       )}

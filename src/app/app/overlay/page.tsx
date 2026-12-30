@@ -19,7 +19,7 @@ export default async function OverlaySettingsPage() {
   const origin = configured && !(/localhost|127\.0\.0\.1/.test(configured) && !/localhost|127\.0\.0\.1/.test(host)) ? configured : `${proto}://${host}`;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Compétitif" title="Overlay stream" subtitle="Affiche ton rang, les points de ligue gagnés pendant la session et ta forme sur ton stream (OBS, Streamlabs)." />
+      <PageHeader title="Overlay stream" subtitle="Affiche ton rang, les points de ligue gagnés pendant la session et ta forme sur ton stream (OBS, Streamlabs)." />
       {!identity && (
         <IntegrationNotice title="Aucun Riot ID">L&apos;overlay affiche le rang de ton compte Riot principal : <Link href="/app/settings" className="underline">ajoute ton Riot ID</Link>.</IntegrationNotice>
       )}

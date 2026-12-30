@@ -46,7 +46,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <PageHeader eyebrow="Performance"
+      <PageHeader
         title="Matchs & statistiques"
         subtitle="Historique des parties enregistrées (saisie manuelle ou import Riot)."
         actions={<Link href="/app/matches/new" className="btn-primary">Ajouter un match</Link>}

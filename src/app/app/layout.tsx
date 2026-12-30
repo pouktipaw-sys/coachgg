@@ -1,4 +1,5 @@
 import { AppNav } from "@/components/AppNav";
+import { SectionTabs } from "@/components/SectionTabs";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { requirePageUser } from "@/server/auth/page";
 import { Atmosphere } from "@/components/Atmosphere";
@@ -25,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="relative isolate min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 lg:pb-10">
         <div aria-hidden className="art-top"><div className="art-img" /></div>
         {unverified && <VerifyEmailBanner email={user.email} />}
+        <SectionTabs badges={{ "/app/friends": friendRequests, "/app/invitations": invites }} />
         <div className="anim-rise">{children}</div>
         <div className="mt-12 -mx-4 md:-mx-8"><LegalFooter compact /></div>
       </main>

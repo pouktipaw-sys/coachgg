@@ -1,14 +1,13 @@
 // Carte « Bilan d'après-partie » : résultat et note, ce qui a marché, ce qui a coûté, phase de voie, erreurs de macro,
-// vidéo (moments clés, récap). Utilisée sur le tableau de bord et en haut du rapport de match.
+// vidéo (moments clés, récap). Affichée en haut du rapport de match.
 import Link from "next/link";
 import type { PostGame } from "@/server/postgame";
 
 const n1 = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
 
-export function PostGameCard({ b, compact = false, art }: { b: PostGame; compact?: boolean; art?: string | null }) {
+export function PostGameCard({ b }: { b: PostGame }) {
   return (
     <section id="bilan" className="card-glow relative isolate space-y-3 overflow-hidden" data-testid="postgame">
-      {art && <div aria-hidden className="absolute inset-y-0 right-0 !m-0 -z-10 w-2/3 bg-cover bg-[50%_20%] opacity-35 [mask-image:linear-gradient(90deg,transparent,#000)]" style={{ backgroundImage: `url("${art}")` }} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">Bilan d&apos;après-partie</p>
@@ -24,6 +23,14 @@ export function PostGameCard({ b, compact = false, art }: { b: PostGame; compact
           </div>
         )}
       </div>
+      {b.mistake && (
+        <div className="rounded-xl border border-magenta/40 bg-magenta/10 p-4" data-testid="main-mistake">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-magenta">Ton erreur n°1{b.mistake.clock ? ` · ${b.mistake.clock}` : ""}</p>
+          <p className="font-display text-xl font-bold">{b.mistake.title}</p>
+          {b.mistake.detail && <p className="mt-1 text-sm text-text/80">{b.mistake.detail}</p>}
+          <p className="mt-2 text-sm"><b>La prochaine fois :</b> {b.mistake.advice}</p>
+        </div>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <div>
           <p className="label">Ce qui a marché</p>
@@ -40,7 +47,7 @@ export function PostGameCard({ b, compact = false, art }: { b: PostGame; compact
           {b.challenge.status === "SUCCEEDED" ? " · défi réussi 🎉" : b.challenge.status === "FAILED" ? " · défi manqué" : ""}
         </p>
       )}
-      {!compact && (b.lane || b.macro.length > 0) && (
+      {(b.lane || b.macro.length > 0) && (
         <div className="space-y-1 text-sm">
           {b.lane && <p>🛣️ {b.lane}</p>}
           {b.macro.map((m, i) => <p key={i}>⏱ <b>{m.t}</b> — {m.title}. <span className="text-muted">{m.advice}</span></p>)}
@@ -57,7 +64,6 @@ export function PostGameCard({ b, compact = false, art }: { b: PostGame; compact
       ) : (
         <p className="text-xs text-muted">Pas de vidéo pour cette partie : avec l&apos;application PC, chaque partie est enregistrée et découpée automatiquement.</p>
       )}
-      {compact && <Link href={b.links.match} className="text-xs text-accent-2 hover:underline">Rapport complet →</Link>}
     </section>
   );
 }

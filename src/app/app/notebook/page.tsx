@@ -13,7 +13,7 @@ export default async function NotebookPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Compétitif"
+       
         title="Carnet de matchups"
         subtitle="Tes notes par matchup. Avec l'application PC, elles s'affichent toutes seules pendant la sélection des champions, dès que ton adversaire de voie verrouille son champion."
       />

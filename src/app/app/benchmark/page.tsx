@@ -25,7 +25,7 @@ export default async function BenchmarkPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Compétitif" title="Comparaison haut niveau"
+      <PageHeader title="Comparaison haut niveau"
         subtitle="Ta phase de voie à 5, 10, 15 et 20 minutes face aux joueurs du haut niveau sur le même champion et le même rôle : or, sbires, expérience et écart avec ton adversaire direct. Des chiffres, pas des conseils." />
       {!pick || !data ? (
         <EmptyState icon="stats" title="Aucune partie comparable" text="Importe tes parties depuis Riot (paramètres → Riot ID) : la comparaison utilise la timeline de chaque partie." action={{ href: "/app/settings", label: "Ajouter mon Riot ID" }} />

@@ -15,7 +15,7 @@ export default async function ScrimsHome() {
   });
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Compétitif" title="Scrims & draft" subtitle="Suivi des scrims (résultats, drafts, objectifs) et planificateur de draft, pour chacun de tes groupes." />
+      <PageHeader title="Scrims & draft" subtitle="Suivi des scrims (résultats, drafts, objectifs) et planificateur de draft, pour chacun de tes groupes." />
       {teams.length === 0 ? (
         <EmptyState icon="teams" title="Aucun groupe" text="Crée un groupe avec ton équipe pour suivre vos scrims et préparer vos drafts." action={{ href: "/app/teams", label: "Créer un groupe" }} />
       ) : (

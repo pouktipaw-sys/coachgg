@@ -28,7 +28,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const href = (o: Record<string, string>) => `/app/leaderboard?${new URLSearchParams({ platform, tier, queue, ...o })}`;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Explorer" title="Classement" subtitle="Les meilleurs joueurs de chaque serveur (ligues Challenger, Grand maître et Maître, données Riot)." />
+      <PageHeader title="Classement" subtitle="Les meilleurs joueurs de chaque serveur (ligues Challenger, Grand maître et Maître, données Riot)." />
       <form className="card flex flex-wrap items-end gap-2" aria-label="Filtres du classement">
         <div>
           <label className="label" htmlFor="lb-p">Serveur</label>

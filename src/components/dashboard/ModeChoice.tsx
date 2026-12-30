@@ -30,7 +30,7 @@ export function ModeChoice({ current }: { current: string | null }) {
         </button>
       ))}
     </div>
-    {saved && <p className="text-xs text-win" role="status">Enregistré : ton tableau de bord est adapté.</p>}
+    {saved && <p className="text-xs text-win" role="status">Enregistré : ton accueil est adapté.</p>}
     </div>
   );
 }

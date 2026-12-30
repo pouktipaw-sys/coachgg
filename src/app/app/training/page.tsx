@@ -14,7 +14,7 @@ export default async function TrainingPage() {
   const [{ plan, tilt, level }, duel] = await Promise.all([trainingOverview(user.id), weeklyDuel(user.id)]);
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <PageHeader eyebrow="Performance" title="Entraînement" subtitle="Des exercices tirés de tes erreurs réelles, vérifiés automatiquement sur tes prochaines parties." />
+      <PageHeader title="Entraînement" subtitle="Des exercices tirés de tes erreurs réelles, vérifiés automatiquement sur tes prochaines parties." />
 
       {tilt && tilt.level !== "ok" && (
         <section className={`card border ${tilt.level === "pause" ? "border-loss/60" : "border-warn/60"}`} data-testid="tilt">

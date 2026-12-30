@@ -45,5 +45,9 @@ describe("bilan d'après-partie", () => {
     expect(b.recording).toMatchObject({ id: rec.id, moments: [{ title: "Mort sans vision", at: "1:15" }] });
     expect(b.links.video).toBe(`/app/videos/${rec.id}`);
     expect(postGameText(b).body).toContain("🎬");
+    // Erreur n°1 : le moment de la vidéo, dès qu'il a un conseil (temps de jeu, instant où ouvrir la vidéo).
+    expect(b.mistake?.source).not.toBe("video");
+    await prisma.recommendation.updateMany({ where: { recordingId: rec.id }, data: { advice: "Pose une balise avant d'avancer." } });
+    expect((await buildPostGame(ana.id, m.id)).mistake).toMatchObject({ source: "video", title: "Mort sans vision", clock: "1:15", videoMs: 70_000, toConfirm: false });
   });
 });

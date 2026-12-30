@@ -26,7 +26,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Performance" title="Stats avancées" subtitle="Tes résultats par champion, par rôle et contre chaque adversaire de voie — calculés sur tes vraies parties." />
+      <PageHeader title="Stats avancées" subtitle="Tes résultats par champion, par rôle et contre chaque adversaire de voie — calculés sur tes vraies parties." />
       <nav aria-label="Mode de jeu" className="flex flex-wrap gap-1.5">
         {MODES.map(([k, l]) => (
           <Link key={k || "all"} href={k ? `/app/insights?mode=${k}` : "/app/insights"} aria-current={(mode ?? "") === k ? "page" : undefined}

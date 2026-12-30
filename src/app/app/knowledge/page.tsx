@@ -42,7 +42,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Explorer"
+       
         title="Connaissance"
         subtitle="L'actualité du jeu mesurée sur les données officielles de Riot : patchs, nouveaux champions, et l'histoire de chaque champion depuis 2009."
       />

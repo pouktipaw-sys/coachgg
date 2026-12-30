@@ -99,8 +99,8 @@ test("import vidéo réel, moment de coaching annoté et lecture synchronisée",
   await seekTo(page, 4);
   await page.click("[data-testid=play-toggle]");
   await expect(page.locator("[data-testid=coaching-phase]")).toContainText("Ralenti", { timeout: 5000 });
-  const rate = await page.locator("[data-testid=video]").evaluate((v: HTMLVideoElement) => v.playbackRate);
-  expect(rate).toBe(0.5);
+  // « Ralenti » s'affiche dès que la position est dans la zone, un instant avant que la lecture démarre vraiment.
+  await expect.poll(() => page.locator("[data-testid=video]").evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(0.5);
   await expect(page.locator("[data-testid=coaching-phase]")).toContainText("Moment de décision", { timeout: 15_000 });
   expect(await page.locator("[data-testid=video]").evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
   expect(Math.abs((await videoTime(page)) - 7)).toBeLessThan(0.1);
@@ -227,6 +227,7 @@ test("groupe d'amis : invitation, match commun et MVP", async ({ page, browser }
 });
 
 test("analyse assistée : proposition automatique en brouillon, revue et validation", async ({ page }) => {
+  test.setTimeout(300_000); // analyse et montage réels : plus d'une minute sur une petite machine
   const ANALYSIS = path.join(FIX, "analysis.mp4");
   if (!existsSync(ANALYSIS))
     execSync(
@@ -262,7 +263,7 @@ test("analyse assistée : proposition automatique en brouillon, revue et validat
   await expect(async () => {
     await page.reload();
     await expect(page.locator("[data-testid=recap-video]")).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 150_000 });
   await expect(page.locator("[data-testid=game-report]")).toContainText("Objectif pour la prochaine partie");
   const recapDuration = await page.locator("[data-testid=recap-video]").evaluate(
     (v: HTMLVideoElement) => new Promise<number>((r) => (v.readyState >= 1 ? r(v.duration) : v.addEventListener("loadedmetadata", () => r(v.duration), { once: true }))),
@@ -305,8 +306,8 @@ test("application PC : appairage, enregistrement d'une partie simulée, envoi au
   expect(agent.queue.items[0]!.status).toBe("done");
 
   await page.reload();
-  await expect(page.getByText("Dernières parties enregistrées")).toBeVisible();
-  await page.locator("section", { hasText: "Dernières parties enregistrées" }).getByRole("link").first().click();
+  await expect(page.getByText("Dernières parties filmées")).toBeVisible();
+  await page.locator("section", { hasText: "Dernières parties filmées" }).getByRole("listitem").getByRole("link").first().click();
   await expect(page.locator("[data-testid=coaching-studio]")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("[data-testid=time-display]")).toContainText("jeu"); // synchronisée automatiquement
   await expect(page.locator("[data-testid=truth-list]")).toContainText("application PC");
@@ -444,15 +445,15 @@ test("compte CoachGG : changer le mot de passe depuis les paramètres puis se re
   await page.click("button:has-text('Changer le mot de passe')");
   await expect(page.getByText("Mot de passe modifié.", { exact: false })).toBeVisible();
   await page.locator("#compte").screenshot({ path: "test-results/compte.png" });
-  await page.click("text=Se déconnecter");
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
   await page.goto("/login");
   await page.fill("#email", email);
   await page.fill("#password", "nouveau-motdepasse-e2e");
-  await page.click("form button.btn-primary");
+  await page.getByRole("button", { name: "Connexion" }).click();
   await page.waitForURL("**/app**");
 });
 
-test("explorer : stats avancées sur des parties saisies ; recherche, partie en cours et champions sans clé Riot", async ({ page }) => {
+test("explorer : stats avancées sur des parties saisies ; recherche et champions sans clé Riot", async ({ page }) => {
   await register(page, "Expl");
   for (const [champ, win, opp] of [["Ahri", true, "Zed"], ["Ahri", false, "Zed"], ["Zed", true, "Ahri"]] as const) {
     const r = await page.request.post("/api/matches", {
@@ -475,7 +476,7 @@ test("explorer : stats avancées sur des parties saisies ; recherche, partie en 
   await expect(page.getByRole("heading", { name: "Champions" })).toBeVisible();
   for (const url of ["/app/tierlist", "/app/draft"]) {
     await page.goto(url);
-    await expect(page.getByText("Pas encore de statistiques méta")).toBeVisible(); // rien d'inventé sans collecte
+    await expect(page.getByText("Pas encore de statistiques ici")).toBeVisible(); // rien d'inventé sans collecte
   }
   await page.goto("/app/leaderboard");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Clé API Riot non configurée");

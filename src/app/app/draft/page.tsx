@@ -39,7 +39,7 @@ export default async function DraftPage({ searchParams }: { searchParams: Promis
   };
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Explorer" title="Aide à la sélection" subtitle="Quel champion prendre, contre qui, et quoi bannir — d'après les parties classées collectées." />
+      <PageHeader title="Aide à la sélection" subtitle="Quel champion prendre, contre qui, et quoi bannir — d'après les parties classées collectées." />
       <form className="card-glow grid gap-3 md:grid-cols-[auto_1fr_2fr_auto] md:items-end" aria-label="Sélection en cours">
         <div>
           <label className="label" htmlFor="d-role">Ton rôle</label>

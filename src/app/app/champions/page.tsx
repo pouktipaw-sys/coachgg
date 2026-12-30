@@ -16,7 +16,7 @@ export default async function ChampionsPage() {
   const count = new Map(mine.map((m) => [normChamp(m.championName), m._count._all]));
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Explorer" title="Champions" subtitle="Sorts, conseils et tes propres statistiques sur chaque champion (données officielles de Riot, en français)." />
+      <PageHeader title="Champions" subtitle="Sorts, conseils et tes propres statistiques sur chaque champion (données officielles de Riot, en français)." />
       {!v || !champs ? (
         <EmptyState icon="rank" title="Données du jeu indisponibles" text="Impossible de joindre le serveur de données de Riot pour l'instant. Réessaie dans un moment." />
       ) : (

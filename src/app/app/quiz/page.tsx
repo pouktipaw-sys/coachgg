@@ -11,7 +11,7 @@ export default async function QuizPage() {
   const [quiz, stats] = await Promise.all([newQuiz().catch(() => null), quizStats(user.id)]);
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Explorer" title="Quiz" subtitle="Champions, régions, sorts, dernier patch : teste ta connaissance du jeu. Questions générées à partir des données officielles, renouvelées à chaque partie." />
+      <PageHeader title="Quiz" subtitle="Champions, régions, sorts, dernier patch : teste ta connaissance du jeu. Questions générées à partir des données officielles, renouvelées à chaque partie." />
       {quiz?.questions.length ? <QuizGame initial={quiz.questions} initialStats={stats} /> : <EmptyState icon="book" title="Quiz indisponible" text="Les données du jeu n'ont pas pu être chargées. Réessaie dans un moment." />}
     </div>
   );

@@ -43,13 +43,13 @@ export default async function ProgressPage() {
   if (p.total === 0)
     return (
       <div>
-        <PageHeader eyebrow="Performance" title="Progression" />
+        <PageHeader title="Progression" />
         <EmptyState title="Pas encore de partie notée" text="Ajoutez des matchs pour suivre vos forces, vos difficultés et vos tendances." action={{ href: "/app/matches/new", label: "Ajouter un match" }} />
       </div>
     );
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Performance"
+      <PageHeader
         title="Progression"
         subtitle={`${p.total} partie(s) notée(s) · formule ${CURRENT_SCORE_CONFIG.version} (expérimentale) · comparaison à votre propre historique`}
         actions={<Link href="/app/coach" className="btn-ghost">Demander au coach</Link>}

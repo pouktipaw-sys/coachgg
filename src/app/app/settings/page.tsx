@@ -60,7 +60,7 @@ export default async function SettingsPage() {
         )}
         <IdentityForm />
         <p className="text-xs text-muted">
-          Vous pouvez associer plusieurs comptes (smurf, autre serveur…) : toutes leurs parties rejoignent votre historique ; le tableau de bord permet de choisir le compte affiché (ou tous réunis), et le compte principal est celui affiché à vos amis.
+          Vous pouvez associer plusieurs comptes (smurf, autre serveur…) : toutes leurs parties rejoignent votre historique ; l'accueil permet de choisir le compte affiché (ou tous réunis), et le compte principal est celui affiché à vos amis.
         </p>
       </section>
 

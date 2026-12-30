@@ -34,11 +34,16 @@ test("premier lancement : vue compétitive, démarrage guidé, bascule de vue", 
     page.waitForResponse((r) => r.url().endsWith("/api/profile") && r.request().method() === "PUT"),
     page.getByRole("radio", { name: /Je suis déjà bon/ }).click(),
   ]);
-  await expect(page.getByText("Enregistré : ton tableau de bord est adapté.")).toBeVisible();
+  await expect(page.getByText("Enregistré : ton accueil est adapté.")).toBeVisible();
   await page.goto("/app");
   await expect(page.getByTestId("getting-started")).toContainText("Démarrage");
   await expect(page.getByTestId("competitive-panel")).toContainText("Scouting");
-  await page.getByTestId("mode-switch").getByRole("button", { name: "Je veux progresser" }).click();
+  await page.goto("/app/more");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/api/profile") && r.request().method() === "PUT"),
+    page.getByTestId("mode-switch").getByRole("button", { name: "Simple" }).click(),
+  ]);
+  await page.goto("/app");
   await expect(page.getByTestId("competitive-panel")).toHaveCount(0);
 });
 

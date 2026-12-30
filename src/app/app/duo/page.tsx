@@ -15,7 +15,7 @@ export default async function DuoPage({ searchParams }: { searchParams: Promise<
   const r = data?.report;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <PageHeader eyebrow="Social" title="Coach de duo" subtitle="Vos parties jouées dans la même équipe : ce qui marche à deux, et vos erreurs de synchronisation." />
+      <PageHeader title="Coach de duo" subtitle="Vos parties jouées dans la même équipe : ce qui marche à deux, et vos erreurs de synchronisation." />
       {partners.length === 0 ? (
         <EmptyState icon="friends" title="Aucune partie en duo trouvée" text="Ajoute un ami CoachGG ou suis un coéquipier par son Riot ID, puis jouez ensemble : vos parties communes apparaîtront ici." action={{ href: "/app/teammates", label: "Suivre un coéquipier" }} />
       ) : (

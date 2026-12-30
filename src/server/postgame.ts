@@ -8,6 +8,7 @@ import { notify } from "./notifications";
 import { COMPONENT_LABELS, CURRENT_SCORE_CONFIG, type ComponentKey } from "@/lib/scoring/config";
 import { laneSentence, laneSummary, macroMistakes } from "@/lib/riot/macroFacts";
 import type { CompactTimeline } from "@/lib/riot/timelineFacts";
+import { mainMistake, type MainMistake } from "@/lib/mainMistake";
 import { challengeForMatch } from "./challenges";
 
 export const POSTGAME_WINDOW_MS = 12 * 3600_000; // au-delà, une partie importée est de l'historique : pas de notification
@@ -24,6 +25,7 @@ export type PostGame = {
   playedAt: string;
   score: number | null;
   reliability: string | null;
+  mistake: MainMistake | null; // l'erreur n°1 de la partie
   strengths: string[];
   weaknesses: string[];
   lane: string | null;
@@ -42,7 +44,7 @@ export async function buildPostGame(userId: string, matchId: string): Promise<Po
     include: {
       statistics: true,
       scores: { where: { scoreVersionId: CURRENT_SCORE_CONFIG.version } },
-      match: { select: { id: true, durationSec: true, gameStartAt: true, createdAt: true, timelineFacts: true } },
+      match: { select: { id: true, durationSec: true, gameMode: true, gameStartAt: true, createdAt: true, timelineFacts: true } },
     },
   });
   if (!p) throw notFound("Partie");
@@ -59,7 +61,8 @@ export async function buildPostGame(userId: string, matchId: string): Promise<Po
 
   const ct = p.match.timelineFacts as unknown as CompactTimeline | null;
   const lane = ct && p.puuid ? laneSentence(laneSummary(ct, p.puuid)) : null;
-  const macro = ct && p.puuid ? macroMistakes(ct, p.puuid).slice(0, 2).map((m) => ({ t: mmss(m.t), title: m.title, advice: m.advice })) : [];
+  const allMacro = ct && p.puuid ? macroMistakes(ct, p.puuid) : [];
+  const macro = allMacro.slice(0, 2).map((m) => ({ t: mmss(m.t), title: m.title, advice: m.advice }));
 
   const rec = await prisma.recording.findFirst({
     where: { matchId, ownerId: userId },
@@ -68,6 +71,16 @@ export async function buildPostGame(userId: string, matchId: string): Promise<Po
       id: true, status: true, recapKey: true, gameStartOffsetMs: true,
       recommendations: { where: { status: { in: ["PUBLISHED", "DRAFT"] } }, orderBy: [{ decisionMs: "asc" }], take: 3, select: { title: true, decisionMs: true, kind: true } },
     },
+  });
+  const moments = rec
+    ? await prisma.recommendation.findMany({
+        where: { recordingId: rec.id, status: { in: ["PUBLISHED", "DRAFT"] }, kind: { in: ["MISTAKE", "MISSED_OPPORTUNITY"] } },
+        select: { kind: true, provenance: true, status: true, confidence: true, autoEvidence: true, title: true, interpretation: true, advice: true, contextStartMs: true, decisionMs: true },
+      })
+    : [];
+  const mistake = mainMistake({
+    role: p.role, gameMode: p.match.gameMode, durationSec: p.match.durationSec, offsetMs: rec ? rec.gameStartOffsetMs : null,
+    moments, macro: allMacro, components: (s?.components ?? []) as Comp[],
   });
   const st = p.statistics;
   return {
@@ -80,6 +93,7 @@ export async function buildPostGame(userId: string, matchId: string): Promise<Po
     playedAt: (p.match.gameStartAt ?? p.match.createdAt).toISOString(),
     score: s?.overall ?? null,
     reliability: s?.reliability ?? null,
+    mistake,
     strengths,
     weaknesses,
     lane,

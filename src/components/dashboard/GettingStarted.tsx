@@ -1,4 +1,5 @@
 // Démarrage : étapes mesurées (pas déclaratives), la prochaine mise en avant ; masqué une fois tout fait.
+// Pas de gros bouton ici : sur l'accueil, la seule action mise en avant est celle de la scène.
 import Link from "next/link";
 import type { Step } from "@/server/dashboard";
 
@@ -13,7 +14,7 @@ export function GettingStarted({ steps, done }: { steps: Step[]; done: number })
           <p className="font-display text-lg font-bold">Prochaine étape : {next.title}</p>
           <p className="text-sm text-muted">{next.text}</p>
         </div>
-        <Link href={next.href} className="btn-primary">{next.cta}</Link>
+        <Link href={next.href} className="text-sm font-semibold text-accent-2 hover:underline">{next.cta} →</Link>
       </div>
       <div className="mt-3 h-1.5 rounded-full bg-white/5"><div className="h-full rounded-full bg-gradient-to-r from-accent to-magenta" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
       <ol className="mt-3 hidden gap-2 text-xs sm:grid sm:grid-cols-5">

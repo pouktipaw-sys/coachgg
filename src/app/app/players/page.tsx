@@ -34,7 +34,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Explorer" title="Recherche de joueur" subtitle="Rang, champions et dernières parties de n'importe quel joueur (données publiques de Riot)." />
+      <PageHeader title="Recherche de joueur" subtitle="Rang, champions et dernières parties de n'importe quel joueur (données publiques de Riot)." />
 
       <form className="card-glow flex flex-wrap items-end gap-2" role="search" aria-label="Chercher un joueur">
         <div className="min-w-56 flex-1">
