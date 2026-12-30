@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Réglages du site, question par question (clé Riot, emails, mentions légales, administrateur). Relançable à volonté :
+# Réglages du site, question par question (mentions légales, emails, clé Riot, clé Anthropic, administrateur). Relançable à volonté :
 #   ~/coachgg/deploy/configure.sh
 # Entrée vide = valeur actuelle gardée. Rien n'est envoyé ailleurs que dans ~/coachgg/.env, sur ce serveur.
 set -euo pipefail
@@ -48,6 +48,11 @@ fi
 echo; echo "── 3. Riot Games ──"
 ask RIOT_API_KEY "Clé Riot (rien ne s'affiche)" secret
 ask RIOT_VERIFICATION_CODE "Code de vérification du site donné par Riot (riot.txt)"
+
+echo; echo "── 4. Coach IA (facultatif) ──"
+echo "Payant : chaque analyse consomme le crédit de ton compte Anthropic. Fixe d'abord une limite de dépense"
+echo "dans la console Anthropic. Sans clé, le site marche avec ses propres règles d'analyse."
+ask ANTHROPIC_API_KEY "Clé Anthropic (rien ne s'affiche, vide : passer)" secret
 
 echo; echo "── Application des réglages ──"
 if [ -z "$(get VAPID_PUBLIC_KEY)" ]; then # notifications sur téléphone : clés créées une seule fois
