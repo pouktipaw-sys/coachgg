@@ -10,8 +10,8 @@ des volumes Docker persistants.
 ## 1. Commander le VPS OVH (5 min)
 
 1. https://www.ovhcloud.com/fr/vps/ → choisis la gamme **VPS**.
-   - **VPS-2** (6 vCores, 12 Go de RAM, 100 Go) : conseillé — analyses et montages Liamsi fluides.
-   - **VPS-1** (4 vCores, 8 Go, 75 Go) : minimum ; ça marche, les montages sont juste plus lents.
+   - **VPS-3** (6 vCores, 12 Go de RAM, 100 Go) : conseillé pour le lancement national — analyses et montages Liamsi fluides.
+   - **VPS-2** (4 vCores, 8 Go, 75 Go) : suffisant pour démarrer ; les montages sont juste plus lents. Ne pas prendre le VPS-1 (2 vCores, 4 Go) : trop petit.
 2. **Localisation** : France (Gravelines / Roubaix / Strasbourg).
 3. **Système** : **Ubuntu 24.04** (sans application préinstallée).
 4. Clé SSH : facultative (sinon OVH t'envoie le mot de passe de l'utilisateur `ubuntu` par email).
@@ -79,7 +79,7 @@ Une mise à jour pendant une analyse ne la perd pas : elle est rendue à la file
 ## Plusieurs joueurs en même temps
 
 - Une vidéo envoyée devient lisible sans attendre les analyses des autres.
-- Analyses de front : 1 sur un VPS-1, 2 sur un VPS-2 (`WORKER_ANALYSES` pour forcer). Les autres attendent, et le site affiche
+- Analyses de front : 1 sur un VPS-2, 2 sur un VPS-3 (`WORKER_ANALYSES` pour forcer). Les autres attendent, et le site affiche
   combien passent avant. Un joueur qui envoie cinq parties ne passe pas cinq fois avant les autres.
 - Les vidéos prennent au plus 60 % du disque (`STORAGE_KEEP_BYTES`) : au-delà, les plus anciennes sont retirées, leurs moments et
   conseils restent, et leur propriétaire est prévenu.
