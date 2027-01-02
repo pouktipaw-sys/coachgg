@@ -4,7 +4,7 @@ import os from "node:os";
 import type { AnalysisJob } from "@prisma/client";
 import { prisma } from "../server/db";
 import { PermanentJobError, claimNextJob, completeJob, failJob, interruptedTooOften, releaseJobs, startHeartbeat } from "../server/jobs";
-import { QUICK_JOBS, STATS_JOBS, analysisLanes } from "../lib/workerLanes";
+import { QUICK_JOBS, STATS_JOBS, SYNC_JOBS, SYNC_LANES, VIDEO_JOBS, analysisLanes } from "../lib/workerLanes";
 import { trimLocalVideos } from "../server/video/space";
 import { markRecordingFailed, processRecording } from "../server/video/process";
 import { purgeExpiredRecordings } from "../server/retention";
@@ -124,7 +124,8 @@ async function main() {
   const heavy = analysisLanes(os.availableParallelism(), os.totalmem(), process.env.WORKER_ANALYSES);
   console.log(`[worker] ${heavy} analyse(s) de front`);
   void lane("collecte des statistiques", { only: STATS_JOBS }, 5000);
-  void lane("traitement rapide", { only: QUICK_JOBS }, 1500);
+  void lane("vidéos à rendre lisibles", { only: VIDEO_JOBS }, 1500);
+  for (let i = 0; i < SYNC_LANES; i++) void lane("import Riot", { only: SYNC_JOBS }, 1500);
   for (let i = 0; i < heavy; i++) void lane("analyse", { except: [...STATS_JOBS, ...QUICK_JOBS] }, 1500);
   while (!stopping) {
     if (Date.now() - lastPurge > 900_000) {

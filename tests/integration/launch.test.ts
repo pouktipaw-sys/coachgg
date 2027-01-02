@@ -8,7 +8,7 @@ import { claimNextJob, enqueueJob, interruptedTooOften, queueAhead, releaseJobs 
 import { createUpload } from "@/server/video/uploads";
 import { trimLocalVideos } from "@/server/video/space";
 import { recordingPrefix, storage } from "@/server/storage";
-import { QUICK_JOBS, STATS_JOBS } from "@/lib/workerLanes";
+import { QUICK_JOBS, STATS_JOBS, SYNC_JOBS, VIDEO_JOBS } from "@/lib/workerLanes";
 import { publicProfile, setPublicProfile } from "@/server/publicProfile";
 import { makeUser } from "./helpers";
 
@@ -86,6 +86,18 @@ describe("file d'attente à plusieurs joueurs", () => {
     await enqueueJob({ type: "PROCESS_RECORDING", idempotencyKey: "pr", recordingId: r.id });
     expect((await claimNextJob("w", { only: QUICK_JOBS }))?.type).toBe("PROCESS_RECORDING");
     expect((await claimNextJob("w", { except: [...STATS_JOBS, ...QUICK_JOBS] }))?.type).toBe("ANALYZE_RECORDING");
+  });
+
+  it("une vidéo n'attend pas la fin d'un long import Riot", async () => {
+    const a = await makeUser("Ana");
+    const r = await rec(a.id, "a");
+    await enqueueJob({ type: "RIOT_SYNC", idempotencyKey: "sync-1" });
+    await enqueueJob({ type: "RIOT_SYNC", idempotencyKey: "sync-2" });
+    await enqueueJob({ type: "PROCESS_RECORDING", idempotencyKey: "pr", recordingId: r.id });
+    expect((await claimNextJob("w", { only: SYNC_JOBS }))?.type).toBe("RIOT_SYNC");
+    expect((await claimNextJob("w", { only: VIDEO_JOBS }))?.type).toBe("PROCESS_RECORDING");
+    expect((await claimNextJob("w", { only: SYNC_JOBS }))?.type).toBe("RIOT_SYNC"); // un deuxième joueur passe en même temps
+    expect(await claimNextJob("w", { only: VIDEO_JOBS })).toBeNull();
   });
 
   it("arrêt du worker : la tâche repart aussitôt sans compter d'essai ; plantages répétés : abandon", async () => {
