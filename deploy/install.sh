@@ -88,7 +88,8 @@ $DOCKER compose up -d --build
 say "6/6 Mise à jour automatique toutes les 5 minutes"
 chmod +x deploy/auto-update.sh deploy/configure.sh
 LINE="*/5 * * * * $DIR/deploy/auto-update.sh >> $HOME/coachgg-update.log 2>&1"
-( crontab -l 2>/dev/null | grep -v 'deploy/auto-update.sh' ; echo "$LINE" ) | crontab -
+# « || true » : sur un serveur neuf la liste est vide, et grep renverrait une erreur qui arrêterait le script (set -e).
+( { crontab -l 2>/dev/null | grep -v 'deploy/auto-update.sh' || true; } ; echo "$LINE" ) | crontab -
 # cron tourne sans le groupe docker tant que la session n'est pas rouverte : sudo n'est pas nécessaire ensuite.
 
 DOMAIN_NOW="$(grep -E '^DOMAIN=' .env | cut -d= -f2- | tr -d '"')"
