@@ -1,0 +1,56 @@
+<!doctype html><meta charset=utf-8><style>@font-face{font-family:M;src:url(../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-standard-normal.woff2);font-weight:200 900;font-stretch:75% 125%}body{margin:0;background:#333}canvas{font-family:M;font-stretch:125%;font-weight:800}</style><canvas id=c></canvas>
+<script>
+// Transition CoachGG : chaque G arrive avec sa moitié d'écran (haut / bas), s'aligne (clip), se ferme (lock-in), glisse à gauche, le nom apparaît, puis tout se rouvre.
+const HALF=new Path2D("M48 3 21 12 8 36l2 41 29 30 7-10V57H27v10h8v19L21 71 20 41l5-9 23 11Z");
+const NIGHT="#080812",WHITE="#f5f2ff",VIOLET="#922eff",DUR=2.8;
+const LOCK=.68,SLIDE=1.0,OUT=2.35;
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),seg=(t,a,b)=>cl((t-a)/(b-a));
+const inOut=x=>x<.5?16*x**5:1-(-2*x+2)**5/2, outExpo=x=>x>=1?1:1-2**(-10*x);
+let W,H,cv,g,off,o,wordW,K;
+function init(w,h){W=w;H=h;cv=document.getElementById("c");cv.width=W;cv.height=H;g=cv.getContext("2d",{willReadFrequently:true});
+ off=new OffscreenCanvas(W,H);o=off.getContext("2d");const v=H>W;
+ K={big:v?6.2:5.2,small:v?1.75:2.15,fs:v?126:158,gap:v?30:38};
+ g.font=`800 ${K.fs}px M`;g.fontStretch="expanded";o.font=g.font;o.fontStretch="expanded";o.letterSpacing=g.letterSpacing=(-.02*K.fs)+"px";wordW=g.measureText("CoachGG").width;}
+function drop(t,hit){ // chute puis petit rebond d'encliquetage, en unités du logo
+ if(t<hit){const p=seg(t,hit-.3,hit);return {far:(1-p)**1.7,u:0}}
+ const d=t-hit;return {far:0,u:-9*Math.exp(-d*24)*Math.sin(d*62)}}
+function pose(t){
+ const a=drop(t,.30),b=drop(t,.36);
+ let gap=11+5*inOut(seg(t,.42,.6)); gap*=1-seg(t,.61,LOCK)**2;
+ const d=t-LOCK,hit=d>0?Math.exp(-d*15)*Math.cos(d*46):0;
+ const s=inOut(seg(t,SLIDE,1.48)),push=1+.03*seg(t,.3,.61)*(d<0?1:0);
+ const k=(K.big+(K.small-K.big)*s)*push*(1-.085*hit)*(1+.02*seg(t,1.3,OUT));
+ const e=seg(t,OUT,2.72)**2.6;
+ return {a,b,gap,d,s,k,e}}
+function scene(t){
+ const p=pose(t),cx=W/2,cy=H/2,far=H*1.12;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);
+ const helmW=84*K.small,total=helmW+K.gap+wordW,hx=cx+(-(total-helmW)/2)*p.s;
+ const shake=p.d>0?10*Math.exp(-p.d*17)*Math.sin(p.d*75):0;
+ for(const side of[-1,1]){
+  const m=side<0?p.a:p.b,dir=side; // gauche vient du haut, droite du bas
+  const y=dir*m.far*far+dir*m.u*K.big - dir*p.e*H*1.12, gx=side*p.gap*K.big;
+  g.save();g.beginPath();
+  // panneau
+  if(side<0)g.rect(-50,y-H*.06,cx+50+gx+(p.d>=0?.5:0),H*1.12);else g.rect(cx+gx,y-H*.06,cx+50,H*1.12);
+  g.fillStyle=NIGHT;g.fill();g.clip();
+  // contenu dessiné entier puis coupé par la moitié d'écran
+  o.setTransform(1,0,0,1,0,0);o.clearRect(0,0,W,H);
+  for(const h of[-1,1]){ if(p.d<0&&h!==side)continue;
+   o.setTransform(p.k*(h>0?-1:1),0,0,p.k,hx+gx,cy+shake);o.translate(-50,-55);o.fillStyle=h<0?WHITE:VIOLET;o.fill(HALF);
+   const f=p.d>=0?Math.exp(-p.d*16):0;if(f>.01){o.globalAlpha=f;o.fillStyle="#fff";o.fill(HALF);o.globalAlpha=1}}
+  // reflet net qui balaie le casque une fois
+  const r=seg(t,.74,1.02);if(r>0&&r<1){o.setTransform(p.k,0,-.45*p.k,p.k,hx,cy);o.globalCompositeOperation="source-atop";o.fillStyle="rgba(255,255,255,.75)";const x=-90+190*r;o.fillRect(x,-60,13,120);o.fillRect(x+17,-60,4,120);o.globalCompositeOperation="source-over"}
+  // éclats au verrouillage, le long de la jointure
+  const q=seg(p.d,0,.26);if(q>0&&q<1){o.setTransform(K.big,0,0,K.big,cx,cy);o.fillStyle=WHITE;for(const v of[-1,1])for(const[ang,len,w]of[[0,46,1.5],[.3,30,1.1],[-.3,30,1.1]]){o.save();o.rotate(ang+(v>0?Math.PI:0));const z=62+62*outExpo(q),l=len*(1-q)*Math.min(1,q*9);o.beginPath();o.moveTo(0,-z-l);o.lineTo(w*(1-q),-z);o.lineTo(-w*(1-q),-z);o.fill();o.restore()}}
+  // nom : découvert par le bord du casque
+  if(p.s>0){o.setTransform(1,0,0,1,0,0);o.save();const edge=hx+42*p.k+K.gap*.35;o.beginPath();o.rect(edge,0,W,H);o.clip();
+   let x=cx-total/2+helmW+K.gap;const z=1+.02*seg(t,1.3,OUT);o.translate(cx,cy);o.scale(z,z);o.translate(-cx,-cy);o.fillStyle=WHITE;o.textBaseline="alphabetic";
+   const full="CoachGG";[...full].forEach((ch,i)=>{const dx=-(wordW+K.gap)*(1-outExpo(seg(t,1.17,1.78)));o.fillText(ch,x+o.measureText(full.slice(0,i)).width+dx,cy+K.fs*.362)});o.restore()}
+  g.drawImage(off,0,y);g.restore();
+ }}
+let acc;
+function frame(i,fps){const t0=i/fps,N=t0<.4||t0>OUT?28:12,n=W*H*4;acc??=new Float32Array(n);acc.fill(0);
+ for(let s=0;s<N;s++){scene(Math.max(0,(i+(s/N-.5)*.55)/fps));const d=g.getImageData(0,0,W,H).data;for(let k=0;k<n;k+=4){const a=d[k+3];if(a){const f=a/255;acc[k]+=d[k]*f;acc[k+1]+=d[k+1]*f;acc[k+2]+=d[k+2]*f;acc[k+3]+=a}}}
+ const im=g.createImageData(W,H),q=im.data;for(let k=0;k<n;k+=4){const a=acc[k+3];if(a){q[k]=acc[k]*255/a;q[k+1]=acc[k+1]*255/a;q[k+2]=acc[k+2]*255/a;q[k+3]=a/N}}
+ g.setTransform(1,0,0,1,0,0);g.putImageData(im,0,0);return cv.toDataURL("image/png").slice(22)}
+</script>
