@@ -23,7 +23,7 @@ export const RELIABILITY: Record<string, { label: string; tone: string }> = {
 export function ScorePill({ score, reliability }: { score: number | null; reliability?: string | null }) {
   if (score == null)
     return <span className="badge border-line text-muted" title="Données insuffisantes pour une note">—</span>;
-  const tone = score >= 7 ? "border-win/50 bg-win/10 text-win shadow-[0_0_12px_-4px_rgb(52_211_153/0.8)]" : score >= 4.5 ? "border-accent/50 bg-accent/10 text-accent-2" : "border-warn/50 bg-warn/10 text-warn";
+  const tone = score >= 7 ? "border-win/50 bg-win/10 text-win" : score >= 4.5 ? "border-accent/50 bg-accent/10 text-accent-2" : "border-warn/50 bg-warn/10 text-warn";
   return (
     <span className={`badge ${tone} font-display text-sm font-bold tabular-nums`} title={reliability ? RELIABILITY[reliability]?.label : undefined}>
       {score.toFixed(1)}
@@ -46,7 +46,7 @@ export function ComponentBars({ components }: { components: ComponentResult[] })
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-bg/70" aria-hidden>
             {c.available && (
               <div
-                className={`h-full rounded-full ${c.score! >= 7 ? "bg-gradient-to-r from-win/70 to-win" : c.score! >= 4.5 ? "bg-gradient-to-r from-accent to-magenta" : "bg-gradient-to-r from-warn/70 to-warn"}`}
+                className={`h-full rounded-full ${c.score! >= 7 ? "bg-gradient-to-r from-win/70 to-win" : c.score! >= 4.5 ? "bg-accent" : "bg-gradient-to-r from-warn/70 to-warn"}`}
                 style={{ width: `${(c.score! / 10) * 100}%` }}
               />
             )}
@@ -68,14 +68,14 @@ export function Sparkline({ values, height = 60, max = 10, unit = "/10" }: { val
   return (
     <svg viewBox={`0 0 ${w} ${height}`} className="w-full overflow-visible" role="img" aria-label={`Évolution : ${values.map((v) => `${v.value}${unit}`).join(", ")}`}>
       <defs>
-        <linearGradient id="spark-line" x1="0" x2="1"><stop offset="0" stopColor="#922eff" /><stop offset="1" stopColor="#d34aff" /></linearGradient>
+        <linearGradient id="spark-line" x1="0" x2="1"><stop offset="0" stopColor="#922eff" /><stop offset="1" stopColor="#922eff" /></linearGradient>
         <linearGradient id="spark-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#922eff" stopOpacity="0.35" /><stop offset="1" stopColor="#922eff" stopOpacity="0" /></linearGradient>
       </defs>
       <line x1={8} x2={w - 8} y1={height - 6 - 0.5 * (height - 12)} y2={height - 6 - 0.5 * (height - 12)} stroke="#30234b" strokeDasharray="4 4" />
       <path d={area} fill="url(#spark-area)" />
       <path d={d} fill="none" stroke="url(#spark-line)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
       {pts.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r={i === pts.length - 1 ? 4.5 : 3} fill={i === pts.length - 1 ? "#d34aff" : "#922eff"} stroke="#080812" strokeWidth={1.5}>
+        <circle key={i} cx={p.x} cy={p.y} r={i === pts.length - 1 ? 4.5 : 3} fill={i === pts.length - 1 ? "#c48bff" : "#922eff"} stroke="#080812" strokeWidth={1.5}>
           <title>{`${values[i]!.label} : ${values[i]!.value}${unit}`}</title>
         </circle>
       ))}

@@ -132,3 +132,4 @@
 .lx-dock .btn-cta { padding: 12px 22px; }
 
 @media (min-width: 701px) { .lx-label { translate: 0 -34px; } }
+.lx-casque { width: auto; height: min(34svh, 320px); margin: 0 auto 28px; }

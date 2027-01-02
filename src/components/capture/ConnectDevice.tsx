@@ -19,7 +19,7 @@ export function ConnectDevice({ port, state, name, account }: { port: number; st
   }
   return (
     <div data-testid="connect-device">
-      <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-accent to-magenta text-white shadow-[0_10px_30px_-8px_rgb(211_74_255/0.9)]">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-accent text-white">
         <Icon name="capture" size={30} />
       </span>
       <h1 className="mt-5 font-display text-2xl font-bold">Connecter « {name} » ?</h1>

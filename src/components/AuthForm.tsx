@@ -62,7 +62,7 @@ export function AuthForm({ mode, noMail = false }: { mode: Mode; noMail?: boolea
   return (
     <form
       onSubmit={onSubmit}
-      className="hero-in w-full max-w-sm space-y-4 rounded-3xl border border-white/10 bg-panel/55 p-6 shadow-[0_30px_80px_-30px_rgb(146_46_255/0.55),inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-xl md:p-8"
+      className="hero-in w-full max-w-sm space-y-4 rounded-3xl border border-white/10 bg-panel/55 p-6 backdrop-blur-xl md:p-8"
       style={{ animationDelay: ".35s" }}
       noValidate={false}
     >

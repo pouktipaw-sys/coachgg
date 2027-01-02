@@ -54,7 +54,7 @@ export function QuizGame({ initial, initialStats }: { initial: Question[]; initi
               <span>Question {i + 1}/{questions.length}</span>
               <span>Score : {score}</span>
             </div>
-            <div className="h-1.5 rounded-full bg-white/5"><div className="h-full rounded-full bg-gradient-to-r from-accent to-magenta" style={{ width: `${(i / questions.length) * 100}%` }} /></div>
+            <div className="h-1.5 rounded-full bg-white/5"><div className="h-full rounded-full bg-accent" style={{ width: `${(i / questions.length) * 100}%` }} /></div>
             <h2 className="font-display text-xl font-bold">{q.question}</h2>
             <div className="grid gap-2 sm:grid-cols-2">
               {q.choices.map((c, k) => {

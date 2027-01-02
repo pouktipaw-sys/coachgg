@@ -97,7 +97,7 @@ export function ChampionTimeline({ items, regions, eras, version }: { items: Tim
             return (
               <button key={y} role="listitem" type="button" onClick={() => scrollToYear(y)} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${y} : ${all.length} champion(s)`}>
                 <span className="relative w-full overflow-hidden rounded-t bg-white/[0.06]" style={{ height: `${(all.length / max) * 100}%` }}>
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-accent to-magenta transition-all group-hover:brightness-125" style={{ height: `${all.length ? (shown / all.length) * 100 : 0}%` }} />
+                  <span className="absolute inset-x-0 bottom-0 bg-accent transition-all group-hover:brightness-125" style={{ height: `${all.length ? (shown / all.length) * 100 : 0}%` }} />
                 </span>
                 <span className="text-[9px] text-muted group-hover:text-text">{String(y).slice(2)}</span>
               </button>
@@ -118,7 +118,7 @@ export function ChampionTimeline({ items, regions, eras, version }: { items: Tim
                   {era && (
                     <div className="absolute left-0 top-0 z-10 rounded-r-lg border-l-2 border-magenta bg-magenta/10 px-2 py-1"
                       style={{ width: (Math.min(era.to, years[years.length - 1]!) - era.from + 1) * 156 - 8 }}>
-                      <p className="font-display text-[11px] font-bold uppercase tracking-wider text-magenta">{era.title}</p>
+                      <p className="font-display text-[13px] font-bold text-magenta">{era.title}</p>
                       <p className="line-clamp-2 text-[10px] text-muted">{era.text}</p>
                     </div>
                   )}
@@ -127,7 +127,7 @@ export function ChampionTimeline({ items, regions, eras, version }: { items: Tim
                       <span className="font-display text-2xl font-bold text-white">{y}</span>
                       <span className="text-[10px] text-muted">{list.length} champ.</span>
                     </div>
-                    <div aria-hidden className="mb-3 h-[3px] w-full rounded-full bg-gradient-to-r from-accent/70 to-magenta/40" />
+                    <div aria-hidden className="mb-3 h-[3px] w-full rounded-full bg-accent/50" />
                     <ul className="grid grid-cols-3 gap-1.5">
                       {list.map((c) => {
                         const r = regionOf.get(c.region ?? "");
@@ -160,7 +160,7 @@ export function ChampionTimeline({ items, regions, eras, version }: { items: Tim
                 <img src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${selected.id}_0.jpg`} alt="" className="h-full w-full object-cover object-top" />
                 <div className="absolute inset-0 bg-gradient-to-t from-panel via-panel/30 to-transparent" />
                 <div className="absolute bottom-3 left-4 right-4">
-                  <p className="text-[11px] uppercase tracking-[0.2em]" style={{ color: sel?.color }}>{sel?.label ?? "Région inconnue"}</p>
+                  <p className="text-[13px]" style={{ color: sel?.color }}>{sel?.label ?? "Région inconnue"}</p>
                   <h3 className="font-display text-2xl font-bold text-white">{selected.name}</h3>
                   <p className="text-sm text-muted">{selected.title}</p>
                 </div>

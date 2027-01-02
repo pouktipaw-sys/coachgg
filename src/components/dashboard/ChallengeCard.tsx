@@ -13,7 +13,7 @@ export function ChallengeCard({ active, suggestion, last }: { active: Active | n
     const results = active.results as ChallengeResult[];
     return (
       <section id="defi" className="card border-magenta/40" data-testid="challenge">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-magenta">Ton défi en cours</p>
+        <p className="text-[13px] text-magenta">Ton défi en cours</p>
         <p className="font-display text-xl font-bold">🎯 {info?.label(active.target)}</p>
         <p className="text-xs text-muted">Sur tes {active.games} prochaines parties (réussi si atteint dans la majorité). Pourquoi : {active.reason}</p>
         <ol className="mt-3 flex gap-2" aria-label="Progression du défi">
@@ -35,7 +35,7 @@ export function ChallengeCard({ active, suggestion, last }: { active: Active | n
   const info = CHALLENGE_INFO[suggestion.kind];
   return (
     <section id="defi" className="card border-magenta/40" data-testid="challenge">
-      <p className="text-[11px] uppercase tracking-[0.2em] text-magenta">{last?.status === "SUCCEEDED" ? "Défi réussi 🎉 — le suivant" : "Défi proposé"}</p>
+      <p className="text-[13px] text-magenta">{last?.status === "SUCCEEDED" ? "Défi réussi 🎉 — le suivant" : "Défi proposé"}</p>
       <p className="font-display text-xl font-bold">🎯 {info.label(suggestion.target)} sur tes 3 prochaines parties</p>
       <p className="text-xs text-muted">Pourquoi : {suggestion.reason}</p>
       <p className="mt-2 text-sm">💡 {info.tip}</p>

@@ -41,7 +41,7 @@ Pour chaque rendu, dire où chacune se trouve dans l'image. Si l'une n'a pas de 
 - Ensuite : une vidéo **full 3D et motion design**, similaire à une vidéo de référence qu'il doit renvoyer.
 
 ## En attente de sa réponse
-- **Identité** : les pistes de `brand/pistes/` sont refusées. Il garde son site et ses couleurs (violet, fond sombre) ; changent le logo (casque formé de deux G, `src/components/Logo.tsx`), la police (Mona Sans) et la première image (rien ne se chevauche). **Le logo casque est validé (« il tue », « garde-le »).** Déclinaisons et autres logos proposés dans `brand/logos/`, version métal pour le film : `brand/logos/metal.py`. Police : pas encore validée.
+- **Identité** : les pistes de `brand/pistes/` sont refusées. Il garde son site et ses couleurs (violet, fond sombre) ; changent le logo (casque formé de deux G, `src/components/Logo.tsx`), la police (Mona Sans) et la première image (rien ne se chevauche). **Le logo casque est validé (« il tue », « garde-le »).** Déclinaisons et autres logos proposés dans `brand/logos/`, version métal pour le film : `brand/logos/metal.py`. Nouvelle direction artistique validée et appliquée à tout le site (violet #922eff en aplat, fond #080812, Mona Sans, ni néon ni dégradé décoratif).
 - **Vidéo de référence** : annoncée, jamais reçue.
 - Idée de film : le reflet, la chambre, mille fenêtres, ou selon la référence.
 - Gameplay : son propre clip LoL, ou un gameplay original. Il souhaite des éléments Riot.

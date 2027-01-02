@@ -65,7 +65,7 @@ export function PeerVotePanel({ matchId, initial }: { matchId: string; initial: 
 
       {board.results.map(({ side, tally }) => (
         <div key={side} className="rounded-lg bg-panel-2 p-3 text-sm" data-testid={`vote-results-${side}`}>
-          <p className="text-xs uppercase tracking-wide text-muted">Équipe {side === 100 ? "bleue" : "rouge"} · {tally.voters} votant(s)</p>
+          <p className="text-[13px] text-muted">Équipe {side === 100 ? "bleue" : "rouge"} · {tally.voters} votant(s)</p>
           {tally.mvp == null ? (
             <p className="mt-1 text-muted">Pas encore de MVP élu.</p>
           ) : "targetId" in tally.mvp ? (

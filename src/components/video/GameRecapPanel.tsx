@@ -82,7 +82,7 @@ export function GameRecapPanel({
                 <ul className="space-y-1">{report.patterns.map((p, i) => <li key={i} className="flex gap-2"><span aria-hidden className="text-magenta">▸</span>{p}</li>)}</ul>
               </div>
             )}
-            <div className="rounded-xl border border-win/40 bg-gradient-to-br from-win/10 to-transparent p-3 shadow-[0_0_24px_-12px_rgb(52_211_153/0.8)]">
+            <div className="rounded-xl border border-win/40 bg-gradient-to-br from-win/10 to-transparent p-3">
               <p className="label text-win">Objectif pour la prochaine partie</p>
               <p>{report.nextGameGoal}</p>
             </div>
@@ -90,7 +90,7 @@ export function GameRecapPanel({
           <ol className="space-y-2 text-sm">
             {report.priorities.map((p, i) => (
               <li key={i} className="relative overflow-hidden rounded-xl border border-line/70 bg-bg/40 p-3 pl-4">
-                <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-accent to-magenta" />
+                <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-accent" />
                 <p className="font-display font-semibold"><span className="text-accent-2">{i + 1}.</span> {p.title}</p>
                 <p className="text-xs text-muted">{p.why}</p>
                 <p className="mt-1">{p.drill}</p>

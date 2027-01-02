@@ -57,10 +57,10 @@ export default async function AdminPage() {
         <GrantPlanForm />
       </section>
       <div className="grid gap-4 md:grid-cols-4">
-        <div className="card"><p className="text-xs uppercase text-muted">Utilisateurs</p><p className="text-2xl font-semibold">{users}</p></div>
-        <div className="card"><p className="text-xs uppercase text-muted">Vidéos</p><p className="text-2xl font-semibold">{recordings}</p></div>
+        <div className="card"><p className="text-[13px] text-muted">Utilisateurs</p><p className="text-2xl font-semibold">{users}</p></div>
+        <div className="card"><p className="text-[13px] text-muted">Vidéos</p><p className="text-2xl font-semibold">{recordings}</p></div>
         <div className="card md:col-span-2">
-          <p className="text-xs uppercase text-muted">Tâches</p>
+          <p className="text-[13px] text-muted">Tâches</p>
           <p className="text-sm">{byStatus.map((s) => `${s.status} ${s._count._all}`).join(" · ") || "—"}</p>
         </div>
       </div>

@@ -49,7 +49,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
       <nav className="flex flex-wrap gap-2" aria-label="Rubriques">
         {TABS.map((t) => (
           <Link key={t.key} href={`/app/knowledge?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
-            className={`rounded-xl border px-4 py-2 text-sm transition-colors ${tab === t.key ? "border-accent bg-gradient-to-r from-accent/25 to-magenta/10 text-white" : "border-line text-muted hover:text-text"}`}>
+            className={`rounded-xl border px-4 py-2 text-sm transition-colors ${tab === t.key ? "border-accent bg-accent/20 text-white" : "border-line text-muted hover:text-text"}`}>
             <span className="font-medium">{t.label}</span> <span className="hidden text-xs opacity-70 sm:inline">· {t.hint}</span>
           </Link>
         ))}
@@ -88,7 +88,7 @@ async function PatchTab({ versions, selected, mine, version }: { versions: strin
         <>
           <section className="card-glow flex flex-wrap items-center gap-6">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">{patchSeason(report.version) ?? "Patch"}</p>
+              <p className="text-[13px] text-accent-2">{patchSeason(report.version) ?? "Patch"}</p>
               <h2 className="font-display text-3xl font-bold">Patch {patchLabel(report.version)}</h2>
               <p className="text-sm text-muted">
                 {report.date ? `Sorti ${fmtDay(report.date)}` : ""}{report.previous ? ` · comparé au patch ${patchLabel(report.previous)}` : ""}
@@ -112,7 +112,7 @@ async function PatchTab({ versions, selected, mine, version }: { versions: strin
                   <img src={img.splash(c.id)} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
                   <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/60 to-transparent" />
                   <div className="relative p-5">
-                    <span className="rounded-full bg-magenta px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">Nouveau champion</span>
+                    <span className="rounded-full bg-magenta px-2 py-0.5 text-[10px] font-bold text-white">Nouveau champion</span>
                     <p className="mt-2 font-display text-3xl font-bold text-white">{c.name}</p>
                     <p className="text-sm text-muted">{c.title}</p>
                   </div>
@@ -137,7 +137,7 @@ async function NewsTab({ version, latest, mine }: { version: string; latest: str
       {report && (
         <section className="grid gap-3 md:grid-cols-[2fr_1fr]">
           <Link href={`/app/knowledge?tab=patchs&v=${patchLabel(report.version)}`} className="card-glow card-hover block">
-            <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">Patch actuel</p>
+            <p className="text-[13px] text-accent-2">Patch actuel</p>
             <p className="font-display text-2xl font-bold">Patch {patchLabel(report.version)}</p>
             <p className="mt-1 text-sm text-muted">
               {report.counts.buff} champion(s) renforcé(s), {report.counts.nerf} affaibli(s), {report.counts.adjust} ajusté(s)
@@ -171,7 +171,7 @@ async function NewsTab({ version, latest, mine }: { version: string; latest: str
             <img src={img.splash(hero.id)} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
             <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/70 to-transparent" />
             <div className="relative max-w-lg p-6">
-              <span className="rounded-full bg-magenta px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">Le plus récent</span>
+              <span className="rounded-full bg-magenta px-2 py-0.5 text-[10px] font-bold text-white">Le plus récent</span>
               <p className="mt-3 font-display text-4xl font-bold text-white">{hero.name}</p>
               <p className="text-sm text-muted">{hero.title}</p>
               <p className="mt-1 text-xs" style={{ color: hero.region ? REGIONS[hero.region].color : undefined }}>

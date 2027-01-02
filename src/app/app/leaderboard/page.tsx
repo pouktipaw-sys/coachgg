@@ -56,7 +56,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <p className="text-xs text-muted">{data.total} joueur(s) dans la ligue · 100 premiers affichés · mis à jour toutes les 10 minutes.</p>
           <div className="overflow-x-auto rounded-2xl border border-line/80 bg-panel/60">
             <table className="w-full min-w-[620px] text-sm" data-testid="leaderboard">
-              <thead className="bg-panel-2/80 text-left text-[11px] uppercase tracking-[0.12em] text-muted">
+              <thead className="bg-panel-2/80 text-left text-[13px] text-muted">
                 <tr><th className="px-3 py-2">#</th><th className="px-3 py-2">Joueur</th><th className="px-3 py-2">PL</th><th className="px-3 py-2">V / D</th><th className="px-3 py-2">Victoires</th><th className="px-3 py-2" /></tr>
               </thead>
               <tbody className="divide-y divide-line/60">

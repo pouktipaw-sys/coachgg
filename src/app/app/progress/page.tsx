@@ -169,7 +169,7 @@ export default async function ProgressPage() {
       <section className="card overflow-x-auto">
         <h2 className="h2">Tendances par dimension</h2>
         <table className="mt-2 w-full min-w-[520px] text-sm">
-          <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-1">Dimension</th><th>10 dernières</th><th>10 précédentes</th><th>Évolution</th><th>Parties</th></tr></thead>
+          <thead className="text-left text-[13px] text-muted"><tr><th className="py-1">Dimension</th><th>10 dernières</th><th>10 précédentes</th><th>Évolution</th><th>Parties</th></tr></thead>
           <tbody className="divide-y divide-line">
             {p.trends.map((t) => (
               <tr key={t.key}>
@@ -190,7 +190,7 @@ export default async function ProgressPage() {
         <section className="card overflow-x-auto">
           <h2 className="h2">Par rôle</h2>
           <table className="mt-2 w-full text-sm">
-            <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-1">Rôle</th><th>Parties</th><th>Note moy.</th><th>Victoires</th></tr></thead>
+            <thead className="text-left text-[13px] text-muted"><tr><th className="py-1">Rôle</th><th>Parties</th><th>Note moy.</th><th>Victoires</th></tr></thead>
             <tbody className="divide-y divide-line">
               {p.byRole.map((r) => <tr key={r.key}><td className="py-1.5">{ROLE_LABELS[r.key] ?? "Inconnu"}</td><td>{r.n}</td><td className="font-mono">{r.avgScore}</td><td>{r.winrate} %</td></tr>)}
             </tbody>
@@ -199,7 +199,7 @@ export default async function ProgressPage() {
         <section className="card overflow-x-auto">
           <h2 className="h2">Par champion</h2>
           <table className="mt-2 w-full text-sm">
-            <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-1">Champion</th><th>Parties</th><th>Note moy.</th><th>Victoires</th></tr></thead>
+            <thead className="text-left text-[13px] text-muted"><tr><th className="py-1">Champion</th><th>Parties</th><th>Note moy.</th><th>Victoires</th></tr></thead>
             <tbody className="divide-y divide-line">
               {p.byChampion.map((r) => <tr key={r.key}><td className="py-1.5">{r.key}</td><td>{r.n}</td><td className="font-mono">{r.avgScore}</td><td>{r.winrate} %</td></tr>)}
             </tbody>

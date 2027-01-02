@@ -136,7 +136,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs uppercase tracking-wide text-muted">Note CoachGG</p>
+                <p className="text-[13px] text-muted">Note CoachGG</p>
                 <p className="text-4xl font-semibold" data-testid="match-score">{score?.overall != null ? score.overall.toFixed(1) : "—"}<span className="text-base text-muted">/10</span></p>
                 {score && <p className={`text-xs ${RELIABILITY[score.reliability]?.tone}`}>{RELIABILITY[score.reliability]?.label}</p>}
               </div>
@@ -344,7 +344,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
         <h2 className="h2">Statistiques des joueurs</h2>
         {sides.map(({ side, players }) => (
           <div key={side} className="mt-4 overflow-x-auto">
-            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
+            <p className="mb-1 text-[13px] font-medium text-muted">
               Équipe {side === 100 ? "bleue" : "rouge"} — {players[0]!.win ? "victoire" : "défaite"}
             </p>
             <table className="w-full min-w-[720px] text-sm">

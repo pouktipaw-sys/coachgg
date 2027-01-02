@@ -121,7 +121,7 @@ export function ReelsFeed({ initial, nextCursor }: { initial: PostDTO[]; nextCur
       </div>
     );
   return (
-    <div ref={root} className="mx-auto h-[calc(100vh-13rem)] max-w-md snap-y snap-mandatory overflow-y-auto rounded-3xl bg-black ring-1 ring-accent/40 shadow-[0_0_60px_-20px_rgb(211_74_255/0.8)] lg:h-[calc(100vh-11rem)]" data-testid="reels">
+    <div ref={root} className="mx-auto h-[calc(100vh-13rem)] max-w-md snap-y snap-mandatory overflow-y-auto rounded-3xl bg-black ring-1 ring-accent/40 lg:h-[calc(100vh-11rem)]" data-testid="reels">
       {posts.map((p) => (
         <article key={p.id} data-reel className="relative flex h-full snap-start items-center justify-center" data-testid="reel">
           <video src={`/api/community/posts/${p.id}/video`} className="max-h-full w-full object-contain" loop playsInline muted={muted} preload="metadata" onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())} />

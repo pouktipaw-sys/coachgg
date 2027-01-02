@@ -1,6 +1,6 @@
 # Casque CoachGG en métal (Blender/Cycles) : python metal.py <sortie.png> [taille] [échantillons]
 import bpy,sys,math
-out=sys.argv[1];N=int(sys.argv[2]) if len(sys.argv)>2 else 900;SPP=int(sys.argv[3]) if len(sys.argv)>3 else 48
+out=sys.argv[1];ALPHA=out.endswith("detoure.png");N=int(sys.argv[2]) if len(sys.argv)>2 else 900;SPP=int(sys.argv[3]) if len(sys.argv)>3 else 48
 bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene
 P=[(48,3),(21,12),(8,36),(10,77),(39,107),(46,97),(46,57),(27,57),(27,67),(35,67),(35,86),(21,71),(20,41),(25,32),(48,43)]
 def mat(n,c,r,coat):
@@ -36,4 +36,6 @@ cam=bpy.data.cameras.new("c");cam.lens=80;cam.dof.use_dof=True;cam.dof.focus_obj
 co=bpy.data.objects.new("c",cam);co.location=(0,-11.4,.45);co.rotation_euler=(math.radians(88.6),0,0);sc.collection.objects.link(co);sc.camera=co
 sc.render.engine="CYCLES";sc.cycles.device="CPU";sc.cycles.samples=SPP;sc.cycles.use_denoising=True
 sc.view_settings.view_transform="AgX";sc.view_settings.look="AgX - High Contrast";sc.view_settings.exposure=.3
+sc.render.film_transparent=ALPHA
+if ALPHA: f.hide_render=True
 sc.render.resolution_x=sc.render.resolution_y=N;sc.render.filepath=out;bpy.ops.render.render(write_still=True)

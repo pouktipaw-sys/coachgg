@@ -40,7 +40,7 @@ export function StatTile({ label, value, hint, tone = "default", icon }: { label
   const color = { default: "text-text", win: "text-win", loss: "text-loss", warn: "text-warn", accent: "text-accent-2" }[tone];
   return (
     <div className="lit rounded-2xl border border-white/10 bg-panel/70 p-4 backdrop-blur-md">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
         {icon && <Icon name={icon} size={13} />}
         {label}
       </p>
@@ -53,10 +53,10 @@ export function StatTile({ label, value, hint, tone = "default", icon }: { label
 /** Barre de progression (0–100), dégradé violet → magenta. */
 export function ProgressBar({ value, label, tone = "accent" }: { value: number; label: string; tone?: "accent" | "win" | "warn" }) {
   const v = Math.max(0, Math.min(100, value));
-  const bar = { accent: "from-accent to-magenta", win: "from-win/70 to-win", warn: "from-warn/70 to-warn" }[tone];
+  const bar = { accent: "from-accent to-accent", win: "from-win/70 to-win", warn: "from-warn/70 to-warn" }[tone];
   return (
     <div className="h-2 overflow-hidden rounded-full bg-bg/70" role="progressbar" aria-label={label} aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={`h-full rounded-full bg-gradient-to-r ${bar} shadow-[0_0_10px_rgb(211_74_255/0.6)]`} style={{ width: `${v}%` }} />
+      <div className={`h-full rounded-full bg-gradient-to-r ${bar}`} style={{ width: `${v}%` }} />
     </div>
   );
 }
@@ -68,7 +68,7 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 export function EmptyState({ title, text, action, icon = "target" }: { title: string; text?: React.ReactNode; action?: { href: string; label: string }; icon?: IconName }) {
   return (
     <div className="rounded-2xl border border-dashed border-line bg-bg/30 p-8 text-center">
-      <span aria-hidden className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-accent/30 bg-accent/10 text-accent-2 shadow-[0_0_24px_-6px_rgb(146_46_255/0.7)]">
+      <span aria-hidden className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-accent/30 bg-accent/10 text-accent-2">
         <Icon name={icon} size={22} />
       </span>
       <p className="font-display font-semibold">{title}</p>

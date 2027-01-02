@@ -50,10 +50,10 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       />
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="card"><p className="text-xs uppercase text-muted">Parties communes</p><p className="text-3xl font-semibold">{stats.commonMatches}</p></div>
-        <div className="card"><p className="text-xs uppercase text-muted">Victoires ensemble</p><p className="text-3xl font-semibold">{stats.wins}<span className="text-base text-muted">/{stats.commonMatches}</span></p></div>
+        <div className="card"><p className="text-[13px] text-muted">Parties communes</p><p className="text-3xl font-semibold">{stats.commonMatches}</p></div>
+        <div className="card"><p className="text-[13px] text-muted">Victoires ensemble</p><p className="text-3xl font-semibold">{stats.wins}<span className="text-base text-muted">/{stats.commonMatches}</span></p></div>
         <div className="card">
-          <p className="text-xs uppercase text-muted">MVP du groupe (nombre de parties)</p>
+          <p className="text-[13px] text-muted">MVP du groupe (nombre de parties)</p>
           {stats.mvpCount.length ? (
             <ul className="mt-1 text-sm">{stats.mvpCount.slice(0, 3).map((m) => <li key={m.name}>{m.name} — {m.n}</li>)}</ul>
           ) : <p className="mt-1 text-sm text-muted">Aucun pour l&apos;instant.</p>}
@@ -75,7 +75,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-muted">
+              <thead className="text-left text-[13px] text-muted">
                 <tr><th className="py-2">Joueur</th><th>Rôle</th><th>Note</th><th>Distinction</th><th>Détail</th></tr>
               </thead>
               <tbody className="divide-y divide-line align-top">
@@ -149,7 +149,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
-              <thead className="text-left text-xs uppercase text-muted"><tr><th className="py-2">Date</th><th>Mode</th><th>Durée</th><th>Résultat</th><th>Présents</th><th>MVP</th></tr></thead>
+              <thead className="text-left text-[13px] text-muted"><tr><th className="py-2">Date</th><th>Mode</th><th>Durée</th><th>Résultat</th><th>Présents</th><th>MVP</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {reports.map((r) => (
                   <tr key={r.id} className={r.matchId === selected ? "bg-accent/5" : ""}>

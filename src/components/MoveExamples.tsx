@@ -40,7 +40,7 @@ export function MoveExamples({ move, champion }: { move: MoveKey; champion?: str
           )}
           {items?.map((x) => (
             <a key={x.href} href={x.href} target={x.source === "youtube" ? "_blank" : undefined} rel={x.source === "youtube" ? "noopener noreferrer" : undefined} className="flex items-start gap-2 rounded-lg p-1.5 hover:bg-white/5">
-              <span className="mt-0.5 shrink-0 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-2">{BADGE[x.source]}</span>
+              <span className="mt-0.5 shrink-0 rounded bg-accent/20 px-1.5 py-0.5 text-[10px] font-semibold text-accent-2">{BADGE[x.source]}</span>
               <span>
                 <span className="font-medium">{x.title}</span>
                 {x.detail && <span className="block text-xs text-muted">{x.detail}</span>}

@@ -86,7 +86,7 @@ export default async function TierListPage({ searchParams }: { searchParams: Pro
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-line/80 bg-panel/60">
               <table className="w-full min-w-[620px] text-sm" data-testid="tierlist">
-                <thead className="bg-panel-2/80 text-left text-[11px] uppercase tracking-[0.12em] text-muted">
+                <thead className="bg-panel-2/80 text-left text-[13px] text-muted">
                   <tr><th className="px-3 py-2">Palier</th><th className="px-3 py-2">Champion</th><th className="px-3 py-2">Victoires</th><th className="px-3 py-2">Sélection</th><th className="px-3 py-2">Bannissement</th><th className="px-3 py-2">Parties</th></tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">

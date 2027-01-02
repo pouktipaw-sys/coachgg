@@ -40,7 +40,7 @@ export default async function CapturePage() {
       <section className="card-glow relative overflow-hidden p-6 text-center md:p-8">
         <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-magenta/20 blur-3xl" />
         <div className="relative">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-accent to-magenta text-white shadow-[0_10px_30px_-8px_rgb(211_74_255/0.9)]">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent text-white">
             <Icon name="capture" size={28} />
           </span>
           <h1 className="mt-4 font-display text-3xl font-bold leading-tight">Tes games filmées toutes seules</h1>

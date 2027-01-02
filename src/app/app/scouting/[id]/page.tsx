@@ -96,7 +96,7 @@ function Bars({ title, rows }: { title: string; rows: [string, number][] }) {
         {rows.map(([label, v]) => (
           <li key={label} className="text-xs">
             <div className="flex justify-between"><span>{label}</span><span className="font-semibold">{v} %</span></div>
-            <div className="mt-0.5 h-1.5 rounded-full bg-white/5"><div className="h-full rounded-full bg-gradient-to-r from-accent to-magenta" style={{ width: `${v}%` }} /></div>
+            <div className="mt-0.5 h-1.5 rounded-full bg-white/5"><div className="h-full rounded-full bg-accent" style={{ width: `${v}%` }} /></div>
           </li>
         ))}
       </ul>

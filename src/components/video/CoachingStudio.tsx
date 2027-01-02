@@ -428,7 +428,7 @@ export function CoachingStudio({
       <div className={`flex min-w-0 flex-col gap-2 ${fullscreen ? "h-full" : ""}`}>
         <div
           ref={stageRef}
-          className={`relative overflow-hidden rounded-2xl bg-black ring-1 ring-accent/30 shadow-[0_0_50px_-18px_rgb(146_46_255/0.75)] ${fullscreen ? "min-h-0 flex-1" : "aspect-video"} ${editing ? "cursor-crosshair" : ""}`}
+          className={`relative overflow-hidden rounded-2xl bg-black ring-1 ring-accent/30 ${fullscreen ? "min-h-0 flex-1" : "aspect-video"} ${editing ? "cursor-crosshair" : ""}`}
           onClick={editing ? onStageClick : undefined}
           data-testid="video-stage"
         >
@@ -486,7 +486,7 @@ export function CoachingStudio({
             </div>
           )}
           {pausedMoment && (
-            <div className="anim-rise absolute bottom-3 left-3 right-3 max-w-xl rounded-xl border border-accent/40 bg-black/75 p-3 text-sm shadow-[0_0_30px_-8px_rgb(146_46_255/0.8)] backdrop-blur-md md:right-auto">
+            <div className="anim-rise absolute bottom-3 left-3 right-3 max-w-xl rounded-xl border border-accent/40 bg-black/75 p-3 text-sm backdrop-blur-md md:right-auto">
               <p className="eyebrow">⏸ Pause pédagogique · moment de décision</p>
               <p className="mt-1 font-display font-semibold leading-snug">{pausedMoment.advice || pausedMoment.title}</p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -534,7 +534,7 @@ export function CoachingStudio({
           </div>
           <div className="relative">
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-bg/80">
-              <div className="h-full rounded-full bg-gradient-to-r from-accent to-magenta shadow-[0_0_10px_rgb(211_74_255/0.8)]" style={{ width: `${durationMs ? Math.min(100, (tMs / durationMs) * 100) : 0}%` }} />
+              <div className="h-full rounded-full bg-accent" style={{ width: `${durationMs ? Math.min(100, (tMs / durationMs) * 100) : 0}%` }} />
             </div>
             {durationMs > 0 && moments.map((m) => (
               <span key={m.id} aria-hidden className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-full" style={{ left: `${(m.decisionMs / durationMs) * 100}%`, background: KIND_TONE[m.kind].dot }} />
@@ -722,7 +722,7 @@ export function CoachingStudio({
 function TabBtn({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button role="tab" aria-selected={active} onClick={onClick}
-      className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition-all ${active ? "bg-gradient-to-r from-accent to-magenta text-white shadow-[0_0_14px_-4px_rgb(211_74_255/0.9)]" : "text-muted hover:bg-white/[0.05] hover:text-text"}`}>
+      className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition-all ${active ? "bg-accent text-white" : "text-muted hover:bg-white/[0.05] hover:text-text"}`}>
       {children}
     </button>
   );

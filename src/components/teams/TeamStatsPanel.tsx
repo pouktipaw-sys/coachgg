@@ -19,7 +19,7 @@ export function TeamStatsPanel({ s }: { s: S }) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {first.map(([label, r]) => (
             <div key={label} className="rounded-xl border border-line/70 bg-panel-2/40 p-3 text-center">
-              <p className="text-[11px] uppercase tracking-wider text-muted">{label}</p>
+              <p className="text-[13px] text-muted">{label}</p>
               <p className="font-display text-2xl font-bold">{r.pct == null ? "—" : `${r.pct} %`}</p>
               <p className="text-[11px] text-muted">{r.winWhen != null ? `${r.winWhen} % de victoires quand vous l'avez` : `${r.games} partie(s)`}</p>
             </div>

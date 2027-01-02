@@ -31,7 +31,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
   const row = (on: boolean) =>
     `group relative flex w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-[15px] font-medium transition-colors ${on ? "text-white" : "text-text/75 hover:bg-white/[0.04] hover:text-white"}`;
   const tile = (on: boolean) =>
-    `grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-all ${on ? "bg-gradient-to-br from-accent to-magenta text-white shadow-[0_6px_18px_-4px_rgb(211_74_255/0.8)]" : "bg-white/[0.05] text-muted group-hover:text-accent-2"}`;
+    `grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-all ${on ? "bg-accent text-white" : "bg-white/[0.05] text-muted group-hover:text-accent-2"}`;
 
   const nav = (
     <nav className="flex flex-col gap-1 px-3" aria-label="Navigation principale">
@@ -52,7 +52,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
   const userBox = (
     <div className="border-t border-line/70 px-4 py-3">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-magenta font-display text-sm font-bold text-white">
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-bold text-white">
           {user.displayName.slice(0, 1).toUpperCase()}
         </span>
         <p className="min-w-0 flex-1 truncate text-sm font-medium">{user.displayName}</p>
@@ -79,7 +79,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
         <Logo href="/app" />
         <Link href="/app/notifications" className="relative rounded-xl p-2 text-muted hover:text-text" aria-label={`Notifications${unread ? ` (${unread} non lues)` : ""}`}>
           <Icon name="bell" size={20} />
-          {!!unread && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-magenta shadow-[0_0_8px_rgb(211_74_255)]" />}
+          {!!unread && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-magenta" />}
         </Link>
       </header>
 
@@ -103,7 +103,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
           {bottom.slice(0, 2).map((it) => (
             <BottomLink key={it.key} it={it} on={it.key === current} />
           ))}
-          <Link href="/app/videos/upload" aria-label="Analyser ma partie" className="mx-auto -mt-5 mb-1 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-accent to-magenta text-white shadow-[0_8px_24px_-6px_rgb(211_74_255/0.9)] ring-4 ring-bg">
+          <Link href="/app/videos/upload" aria-label="Analyser ma partie" className="mx-auto -mt-5 mb-1 grid h-14 w-14 place-items-center rounded-2xl bg-accent text-white ring-4 ring-bg">
             <Icon name="bolt" size={24} />
           </Link>
           {bottom.slice(2, 3).map((it) => (

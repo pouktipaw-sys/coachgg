@@ -49,7 +49,7 @@ function Step({ n, icon, title, accent = "accent", children }: { n: number; icon
   const c = { accent: "text-accent-2 border-accent/30 bg-accent/10", loss: "text-loss border-loss/30 bg-loss/10", win: "text-win border-win/30 bg-win/10" }[accent];
   return (
     <section>
-      <h4 className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+      <h4 className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-muted">
         <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-md border ${c}`}><Icon name={icon} size={13} /></span>
         {n} · {title}
       </h4>
@@ -152,7 +152,7 @@ export function MomentCard({
                 {i + 1}
               </span>
               <p>
-                <span className="font-display text-[11px] font-bold uppercase tracking-wide" style={{ color: BEAT_TONE[b.key] }}>{b.label}</span>
+                <span className="font-display text-[13px] font-bold" style={{ color: BEAT_TONE[b.key] }}>{b.label}</span>
                 <br />
                 <span className={b.key === "fix" ? "text-win" : "text-text/90"}>{b.text}</span>
               </p>
@@ -249,7 +249,7 @@ export function MomentCard({
       )}
 
       {m.advice && (
-        <section className="relative overflow-hidden rounded-xl border border-accent/40 bg-gradient-to-br from-accent/20 via-magenta/10 to-transparent p-3.5 shadow-[0_0_30px_-12px_rgb(146_46_255/0.8)]">
+        <section className="relative overflow-hidden rounded-xl border border-accent/40 bg-accent/10 p-3.5">
           <h4 className="label flex items-center gap-1.5 text-accent-2"><Icon name="bolt" size={13} /> 5 · Le conseil pour progresser</h4>
           <p className="font-display text-[15px] font-semibold leading-snug">{m.advice}</p>
         </section>

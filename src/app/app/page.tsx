@@ -79,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </p>
           {game ? (
             <>
-              <p className="mb-3 mt-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-2">Ta dernière game</p>
+              <p className="mb-3 mt-6 text-[13px] font-semibold text-accent-2">Ta dernière game</p>
               <h1 className="font-poster text-4xl leading-[1.1] drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] md:text-5xl">
                 {champ?.name ?? game.champion} <span className={game.win ? "text-win" : "text-loss"}>{game.win ? "Victoire" : "Défaite"}</span>
               </h1>
@@ -91,7 +91,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <div className="lit mt-5 max-w-2xl rounded-2xl border border-white/15 bg-bg/75 p-5 backdrop-blur-md" data-testid="main-mistake">
                 {game.mistake ? (
                   <>
-                    <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-magenta">
+                    <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-magenta">
                       Ton erreur n°1{game.mistake.clock && ` · ${game.mistake.clock}`}
                       {game.mistake.toConfirm && <Badge tone="warn" title="Trouvée automatiquement dans ta vidéo : à toi de dire si elle est juste.">à vérifier</Badge>}
                     </p>
@@ -178,7 +178,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
         {showWrapped && (
           <Link href={`/app/wrapped?year=${wrappedYear}`} className="card-glow group relative flex items-center justify-between gap-3 overflow-hidden px-5 py-3.5" data-testid="wrapped-banner">
-            <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-accent/40 via-magenta/25 to-transparent" />
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-accent/15" />
             <p className="relative font-poster text-base leading-none md:text-xl">🎁 Ton Wrapped {wrappedYear} est prêt</p>
             <span className="relative font-display text-xl transition group-hover:translate-x-1">→</span>
           </Link>

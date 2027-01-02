@@ -12,8 +12,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <AuthScene className="sticky top-0 h-svh" />
         <div className="hero-in absolute inset-x-0 bottom-0 p-10" style={{ animationDelay: "1.2s" }}>
           <p className="eyebrow text-white/70">Le coach IA de League of Legends</p>
-          <p className="mt-3 max-w-md font-display text-3xl font-bold leading-tight">
-            Chaque partie perdue est <span className="text-gradient">une leçon</span>. Liamsi te la donne.
+          <p className="mt-3 max-w-md font-poster text-3xl leading-tight">
+            Chaque partie perdue est une leçon. Liamsi te la donne.
           </p>
         </div>
       </aside>
@@ -27,7 +27,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <section className="relative flex min-h-svh flex-col items-center px-5 pt-6 pb-4 md:px-10">
         <Link href="/" className="hero-in flex items-center gap-2.5 self-start" aria-label="CoachGG — accueil" style={{ animationDelay: ".2s" }}>
           <LogoMark />
-          <span className="font-display text-lg font-bold tracking-wide">CoachGG</span>
+          <span className="wordmark text-lg">CoachGG</span>
         </Link>
         <div className="flex w-full flex-1 items-center justify-center py-10">{children}</div>
         <div className="w-full max-w-xl"><LegalFooter compact /></div>

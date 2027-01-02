@@ -52,7 +52,7 @@ export function PatchExplorer({ champions, items, version }: { champions: Champ[
         ) : (
           <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="patch-champions">
             {list.map((c) => (
-              <li key={c.id} className={`card-hover rounded-xl border bg-panel p-3 ${c.mine ? "border-accent/60 shadow-[0_0_18px_rgb(211_74_255/0.15)]" : "border-line/70"}`}>
+              <li key={c.id} className={`card-hover rounded-xl border bg-panel p-3 ${c.mine ? "border-accent/60" : "border-line/70"}`}>
                 <div className="flex items-center gap-3">
                   <img src={`https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${c.image}`} alt="" width={44} height={44} className="rounded-lg border border-line/70" />
                   <div className="min-w-0 flex-1">

@@ -10,7 +10,7 @@ export function PostGameCard({ b }: { b: PostGame }) {
     <section id="bilan" className="card-glow relative isolate space-y-3 overflow-hidden" data-testid="postgame">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">Bilan d&apos;après-partie</p>
+          <p className="text-[13px] text-accent-2">Bilan d&apos;après-partie</p>
           <h2 className="font-poster text-xl md:text-2xl">
             {b.champion} · <span className={b.win ? "text-win" : "text-loss"}>{b.win ? "Victoire" : "Défaite"}</span>
             {b.kda && <span className="font-sans text-base font-normal normal-case tracking-normal text-text/75"> · {b.kda} · {b.durationMin} min</span>}
@@ -25,7 +25,7 @@ export function PostGameCard({ b }: { b: PostGame }) {
       </div>
       {b.mistake && (
         <div className="rounded-xl border border-magenta/40 bg-magenta/10 p-4" data-testid="main-mistake">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-magenta">Ton erreur n°1{b.mistake.clock ? ` · ${b.mistake.clock}` : ""}</p>
+          <p className="text-[13px] text-magenta">Ton erreur n°1{b.mistake.clock ? ` · ${b.mistake.clock}` : ""}</p>
           <p className="font-display text-xl font-bold">{b.mistake.title}</p>
           {b.mistake.detail && <p className="mt-1 text-sm text-text/80">{b.mistake.detail}</p>}
           <p className="mt-2 text-sm"><b>La prochaine fois :</b> {b.mistake.advice}</p>

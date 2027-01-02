@@ -125,7 +125,7 @@ export function DraftPlanner({ teamId, pools, drafts, champions, version }: { te
                 <div className="flex w-56 items-center gap-3">
                   {pickId && img(pickId) ? <img src={img(pickId)!} alt="" width={52} height={52} className="rounded-xl border border-line/70" /> : <span className="grid h-[52px] w-[52px] place-items-center rounded-xl border border-dashed border-line text-xs text-muted">{ROLE_FR[role]}</span>}
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-[11px] uppercase tracking-wider text-muted">{ROLE_FR[role]}</p>
+                    <p className="text-[13px] text-muted">{ROLE_FR[role]}</p>
                     <select className="input py-1 text-xs" value={players[i]} onChange={(e) => setPlayers((p) => p.map((x, k) => (k === i ? e.target.value : x)))} aria-label={`Joueur au poste ${ROLE_FR[role]}`}>
                       <option value="">— joueur —</option>
                       {pools.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}

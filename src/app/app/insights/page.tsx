@@ -51,7 +51,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
             <SectionHeader icon="rank" title="Par champion" sub="Clique un champion pour tes objets, runes et matchups" />
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm" data-testid="insights-champions">
-                <thead className="text-left text-[11px] uppercase tracking-[0.12em] text-muted">
+                <thead className="text-left text-[13px] text-muted">
                   <tr><th className="py-2">Champion</th><th>Victoires</th><th>KDA</th><th>V / M / A</th><th>Sbires / min</th></tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">

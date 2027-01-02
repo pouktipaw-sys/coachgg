@@ -18,7 +18,7 @@ function Big({ children }: { children: React.ReactNode }) {
   return <p className="font-poster text-[14vw] leading-[0.9] text-white sm:text-[100px]">{children}</p>;
 }
 function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-bold uppercase tracking-[0.3em] text-white/80">{children}</p>;
+  return <p className="text-[13px] font-bold text-white/80">{children}</p>;
 }
 function Title({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-3 font-poster text-4xl leading-[0.95] text-white sm:text-5xl">{children}</h2>;
