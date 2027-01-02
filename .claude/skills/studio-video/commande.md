@@ -37,7 +37,13 @@ Pour chaque rendu, dire où chacune se trouve dans l'image. Si l'une n'a pas de 
 - **« Ne produis rien avant mon accord. »**
 - Le client enverra des inspirations : les analyser (lumière, cadre, rythme, couleur), ne pas les copier.
 
+- **Le 2 janvier 2027 : refaire de fond en comble le logo et le design de CoachGG AVANT la vidéo.** Il trouve l'actuel (violet, magenta, néon, hexagone) « trop IA » et pas assez professionnel. Ne plus l'utiliser dans un nouveau film.
+- Ensuite : une vidéo **full 3D et motion design**, similaire à une vidéo de référence qu'il doit renvoyer.
+
 ## En attente de sa réponse
+- **Identité** : trois pistes dans `brand/pistes/` (rembobinage, feutre, angle mort). Recommandée : le feutre.
+- **Vidéo de référence** : annoncée, jamais reçue.
+- Idée de film : le reflet, la chambre, mille fenêtres, ou selon la référence.
 - Gameplay : son propre clip LoL, ou un gameplay original. Il souhaite des éléments Riot.
 - La phrase finale. Propositions : « Arrête de perdre sans comprendre. » (déjà sur le site) ou « Ta prochaine game commence ici. »
 - La durée. Proposition : 15 secondes.
@@ -51,5 +57,5 @@ Sans licence écrite : pas de logo Riot dans une pub, et l'usage commercial de s
 - Affirmatif ne veut pas dire inventer : un blocage réel se dit en une phrase, suivi de la solution.
 - Français simple, sans jargon non expliqué.
 
-## Marque
+## Marque (ancienne identité, en cours de remplacement)
 Couleurs du site (`src/app/globals.css`) : fond `#080812`, violet `#922eff`, magenta `#d34aff`, cyan `#59d5ff`, texte `#f5f2ff`. Emblème : hexagone violet, courbe de progression, point cyan (`src/components/Logo.tsx`). Magenta : la carte « Ton erreur n°1 », comme dans le produit. Rouge : le danger et le mauvais trajet. Cyan : le bon choix.
