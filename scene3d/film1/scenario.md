@@ -1,21 +1,22 @@
-# Film 1 — « Il comprend pas »
+# Film 1 — « Trajectoire »
 
-Usage privé uniquement (vrais champions et vraie carte LoL). Vertical 9:16, 24 i/s, environ 50 s. **Statut : proposé, accord du client attendu.**
-Idée : on vole dans la partie comme dans le film Strava, mais le fil lumineux est le trajet du joueur, et il mène à son erreur.
+Usage privé uniquement (vrais champions et vraie carte LoL). Vertical 9:16, 24 i/s, environ 50 s. **Statut : version 2, accord du client attendu.**
+Version 1 refusée (« il comprend pas », Yone qui parle au joueur) : il veut **badass, pas drôle**. Aucune blague, aucun regard caméra, aucun champion qui parle.
+Idée : un fil de lumière traverse toute la partie. C'est le trajet du joueur, et il mène à l'instant où tout bascule.
 
-| Temps | Image et caméra | Texte ou voix | Pourquoi ce plan |
+| Temps | Image et caméra | Texte et son | Pourquoi ce plan |
 |---|---|---|---|
-| 0–4 s | Chambre de nuit, joueur de dos. La caméra passe son épaule, accélère, **traverse l'écran** qui éclate en morceaux d'interface | Clics, souffle | On est lui |
-| 4–9 s | On crève les **nuages**, la Faille apparaît. Plongée le long du **fil d'or** de Yone | « 6:10 » | Le grand spectacle |
-| 9–15 s | Ras du sol : duel Yone contre Kalista. Ralenti sur une parade, puis deux ennemis sortent de la brume | Acier, grave | On se croit fort |
-| 15–19 s | **Tout se fige.** Seul Yone bouge. Il tourne la tête et nous regarde à travers l'écran | Yone : « Il comprend pas… Il fait toujours les mêmes erreurs. » | Le choc, le rire |
-| 19–22 s | Il meurt. Noir. Transition casque : clip, clip, lock-in | Lock-in | La marque arrive |
-| 22–31 s | Le temps recule. Arrêt avant l'erreur. Le fil devient rouge ; un **fil vert** se dessine vers la tour | « Mort à 6:22 · seul contre 3 », « 2/10 », **« Trajectoire manquante »**, « Il fallait reculer sous ta tour. » | La démonstration, sans se presser |
-| 31–42 s | Vol sur toute la carte, panneaux plantés dans le décor comme chez Strava. Brume : ton erreur n°1. Ligne de sbires : tes objectifs. Jungle : l'entraînement. Base : ta squad et le MVP. Nexus : ton Wrapped | 2 à 4 mots par lieu | Tout le site, sans menu |
-| 42–46 s | La même scène, rejouée par le fil vert : Yone recule, la tour le couvre. Il nous regarde | Yone : « Ah. Enfin. » | La boucle se ferme |
-| 46–50 s | On ressort de l'écran. Reflet du casque en métal, puis le logo | « Arrête de perdre sans comprendre. » | La signature |
+| 0–4 s | Chambre noire, silhouette de dos, la Faille dans ses yeux. La caméra avance, accélère, **traverse l'écran** qui vole en éclats | Un souffle, puis un grave | La tension |
+| 4–9 s | On crève les **nuages**. La Faille, immense, à l'aube. Piqué le long du **fil d'or** | Vent, chœur lointain | La démesure |
+| 9–16 s | Yone dégaine ses deux lames. Trois échanges avec Kalista : vitesse, ralenti, vitesse. Étincelles, poussière, herbe couchée par le souffle | Acier, percussions | La puissance |
+| 16–24 s | Kalista lance. **Tout se fige, la lance à un doigt du masque.** La caméra tourne autour d'eux. Deux ennemis se révèlent dans la brume. Fil rouge : le chemin pris. Fil vert : l'autre chemin | Silence. « 6:22 · seul contre 3 », **« Trajectoire manquante »**, « Il fallait reculer sous ta tour. » | L'image qu'on retient, et la démonstration |
+| 24–27 s | Le temps repart. Impact. Noir. Transition casque | Lock-in | La marque tombe comme un coup |
+| 27–39 s | Le fil repart et file à travers la carte. Panneaux plantés dans le décor. Brume : ton erreur n°1. Sbires : tes objectifs. Jungle : l'entraînement. Base : ta squad. Nexus : ton Wrapped | 2 à 4 mots par lieu, un coup de percussion chacun | Tout le site, sans menu |
+| 39–46 s | Même seconde, autre choix. Yone suit le **fil vert**, glisse sous la tour, se retourne. Le tir de la tour éclaire la brume, les trois s'arrêtent. Il rengaine | La musique monte, puis le clic du fourreau | La revanche |
+| 46–50 s | La lame devient l'arête du casque en métal. Les deux moitiés se ferment | « Arrête de perdre sans comprendre. » | La signature |
 
-CoachGG n'apparaît qu'après la mort : il analyse la partie terminée. La dernière scène montre une meilleure décision, pas une victoire promise.
+Ton : sombre, sérieux, lent puis brutal. Voix : aucune, ou un narrateur grave de trois phrases au plus, selon le client.
+CoachGG analyse la partie terminée : les arrêts sont une relecture, pas une aide en direct. La dernière scène montre une meilleure décision, pas une victoire promise.
 
 ## Moyens vérifiés
 - Modèles Yone (84 animations) et Kalista (60 animations) ouverts dans Blender 5.3, textures 1024 px au maximum : à enrichir (relief, rugosité, tissu) pour les gros plans.
