@@ -1,6 +1,7 @@
 """Suivi sur de vraies parties : bâtiments fixes écartés, rectangle de caméra, « toi » retrouvé, barre de vie coupée par le texte."""
 import os
 import sys
+import time
 import unittest
 
 import cv2
@@ -52,6 +53,16 @@ class Camera(unittest.TestCase):
 
     def test_pas_de_rectangle(self):
         self.assertIsNone(camera_box(np.full((256, 256, 3), (40, 60, 30), np.uint8)))
+
+    def test_grande_zone_blanche_rapide(self):
+        # Vraie vidéo d'ARAM : le chemin clair de la carte bloquait l'analyse pendant plus de 20 minutes.
+        m = np.full((256, 256, 3), 40, np.uint8)
+        m[20:100, 165:] = (225, 190, 215)
+        m[200:] = 210
+        t0 = time.perf_counter()
+        for _ in range(3):
+            camera_box(m)
+        self.assertLess(time.perf_counter() - t0, 3)
 
     def test_toi_au_centre_meme_classe_ennemi(self):
         box = (0.35, 0.4, 0.27, 0.15)

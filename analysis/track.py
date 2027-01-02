@@ -177,25 +177,38 @@ def camera_box(minimap_bgr: np.ndarray):
     rows, cols = white.sum(axis=1), white.sum(axis=0)
     best = None
     # Bords horizontaux : lignes avec un long trait blanc ; bords verticaux : idem en colonnes.
-    hy = [y for y in range(h) if rows[y] >= 0.07 * w]
-    vx = [x for x in range(w) if cols[x] >= 0.04 * h]
-    band = lambda m, i, axis: (m[max(0, i - 1):i + 2].max(axis=0) if axis == 0 else m[:, max(0, i - 1):i + 2].max(axis=1))  # noqa: E731
-    for y0 in hy:
-        for y1 in hy:
-            if not (0.07 * h <= y1 - y0 <= 0.35 * h):
-                continue
-            top, bot = band(white, y0, 0), band(white, y1, 0)
-            for x0 in vx:
-                for x1 in vx:
-                    if not (0.12 * w <= x1 - x0 <= 0.5 * w):
-                        continue
-                    lv = band(white, x0, 1)[y0:y1 + 1].mean()
-                    rv = band(white, x1, 1)[y0:y1 + 1].mean()
-                    tf, bf = top[x0:x1 + 1].mean(), bot[x0:x1 + 1].mean()
-                    score = lv + rv + tf + bf
-                    # Des icônes peuvent masquer une partie du cadre : 3 côtés nets suffisent.
-                    if sorted([lv, rv, tf, bf])[1] > 0.45 and score > 2.4 and (best is None or score > best[0]):
-                        best = (score, x0, y0, x1 - x0, y1 - y0)
+    hy = np.flatnonzero(rows >= 0.07 * w)
+    vx = np.flatnonzero(cols >= 0.04 * h)
+    # Tous les couples de bords verticaux possibles, puis part de blanc de chaque côté par sommes cumulées : une grande
+    # zone blanche (chemin de l'ARAM, interface) donne des millions de rectangles, impossibles à essayer un par un.
+    a, b = (k.ravel() for k in np.meshgrid(np.arange(len(vx)), np.arange(len(vx)), indexing="ij"))
+    gap = vx[b] - vx[a] if len(vx) else np.empty(0)
+    ok = (gap >= 0.12 * w) & (gap <= 0.5 * w)
+    a, b = a[ok], b[ok]
+    if len(hy) and len(a):
+        x0s, x1s = vx[a], vx[b]
+        pad = np.pad(white, 1)
+        band_h = np.maximum(np.maximum(pad[:-2, 1:-1], pad[1:-1, 1:-1]), pad[2:, 1:-1])  # trait épaissi d'un pixel
+        band_v = np.maximum(np.maximum(pad[1:-1, :-2], pad[1:-1, 1:-1]), pad[1:-1, 2:])
+        sum_h = np.pad(np.cumsum(band_h[hy], axis=1, dtype=np.int32), ((0, 0), (1, 0)))
+        sum_v = np.pad(np.cumsum(band_v[:, vx], axis=0, dtype=np.int32), ((1, 0), (0, 0)))
+        edge = (sum_h[:, x1s + 1] - sum_h[:, x0s]) / (x1s - x0s + 1)  # [ligne, couple]
+        edge_max = edge.max(axis=1)
+        for i, y0 in enumerate(hy):
+            for j in range(i + 1, len(hy)):
+                y1 = hy[j]
+                if not (0.07 * h <= y1 - y0 <= 0.35 * h):
+                    continue
+                side = (sum_v[y1 + 1] - sum_v[y0]) / (y1 - y0 + 1)
+                # Même avec ses meilleurs bords, ce couple de lignes ne peut pas faire mieux : inutile de le détailler.
+                if edge_max[i] + edge_max[j] + 2 * side.max() <= (best[0] if best else 2.4):
+                    continue
+                sides = np.stack([side[a], side[b], edge[i], edge[j]])
+                # Des icônes peuvent masquer une partie du cadre : 3 côtés nets suffisent.
+                score = np.where((sides > 0.45).sum(axis=0) >= 3, sides.sum(axis=0), 0)
+                k = int(score.argmax())
+                if score[k] > (best[0] if best else 2.4):
+                    best = (float(score[k]), int(x0s[k]), int(y0), int(x1s[k] - x0s[k]), int(y1 - y0))
     if best is None:
         return None
     _, x0, y0, bw, bh = best
