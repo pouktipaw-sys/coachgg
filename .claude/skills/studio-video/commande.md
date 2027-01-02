@@ -1,0 +1,55 @@
+# La commande du client
+
+À relire avant chaque travail. Si une nouvelle demande contredit ce fichier, la nouvelle demande gagne : mettre ce fichier à jour.
+
+## Le but
+Promouvoir CoachGG. Chaque rendu d'une **rigueur cinématographique**. L'effet recherché est « waouh », jamais « bof » ni « ouais ».
+
+## Les techniques à ne jamais négliger
+Pour chaque rendu, dire où chacune se trouve dans l'image. Si l'une n'a pas de sens dans un plan, le dire plutôt que la forcer.
+
+| Demandé | Où ça se joue |
+|---|---|
+| Textures PBR, roughness map | Chaque matière visible, avec des variations |
+| Normal map (rivets, rayures, nervures) | Petits reliefs, jamais la silhouette |
+| Displacement map | Reliefs visibles de profil ou en lumière rasante |
+| Modèles high poly | Tout ce qui est au premier plan |
+| Procedural instancing | Gouttes, touches, poussières, foules |
+| HDRI sky | Ciel et reflets d'ensemble |
+| Directional light | Lune, soleil, source lointaine |
+| Soft shadows | Sources de taille réelle |
+| Ambient occlusion | Contacts ; calculée par Cycles, plus carte AO |
+| Reflets, planar reflection | Bureau, vitre, écran, sol mouillé |
+| Subsurface scattering | Peau, oreilles, feuilles, cire, plastique fin |
+| Volumétrique, volumetric fog | Air visible dans les faisceaux |
+| Motion blur | Tout mouvement, obturateur à 180° |
+| Bloom | Sources vives seulement, discret |
+| Tone mapping | AgX |
+| Étalonnage, color grading | Dernière étape, sur tout le film |
+
+## Décisions prises
+- Outils : Claude et Blender.
+- Livrable : **vidéo**, format vertical **9:16**.
+- Trois scènes prévues : le bureau du joueur, l'arène esport, le monde fantasy original. D'autres viendront des inspirations du client.
+- Scénario de la scène 1 : on voit le joueur **jouer à LoL en temps réel**, puis un **travelling arrière**, et on le voit **utiliser CoachGG à la fin de sa partie**.
+- Le client adore l'interface CoachGG à l'écran : garder son style. Son contenu doit correspondre à [produit.md](produit.md).
+- Utiliser les techniques des meilleurs publicitaires.
+- **« Ne produis rien avant mon accord. »**
+- Le client enverra des inspirations : les analyser (lumière, cadre, rythme, couleur), ne pas les copier.
+
+## En attente de sa réponse
+- Gameplay : son propre clip LoL, ou un gameplay original. Il souhaite des éléments Riot.
+- La phrase finale. Propositions : « Arrête de perdre sans comprendre. » (déjà sur le site) ou « Ta prochaine game commence ici. »
+- La durée. Proposition : 15 secondes.
+- Le joueur : âge, allure, tenue, chambre. Proposition : jeune adulte, sweat à capuche, chambre simple.
+
+## Ce que Riot permet
+Sans licence écrite : pas de logo Riot dans une pub, et l'usage commercial de ses contenus est limité ([règles de Riot](https://www.riotgames.com/en/legal), [notre suivi](../../../docs/RIOT-REGLES.md)). Donc : prévoir toujours une version sans aucun élément Riot, et rappeler au client l'accord nécessaire avant de diffuser l'autre. Les vidéos YouTube de test du projet appartiennent à leurs créateurs : interdites ici.
+
+## Façon de travailler avec lui
+- Pas de blabla. Affirmatif : on arrive avec une solution, et on cherche le temps qu'il faut.
+- Affirmatif ne veut pas dire inventer : un blocage réel se dit en une phrase, suivi de la solution.
+- Français simple, sans jargon non expliqué.
+
+## Marque
+Couleurs du site (`src/app/globals.css`) : fond `#080812`, violet `#922eff`, magenta `#d34aff`, cyan `#59d5ff`, texte `#f5f2ff`. Emblème : hexagone violet, courbe de progression, point cyan (`src/components/Logo.tsx`). Magenta : la carte « Ton erreur n°1 », comme dans le produit. Rouge : le danger et le mauvais trajet. Cyan : le bon choix.
