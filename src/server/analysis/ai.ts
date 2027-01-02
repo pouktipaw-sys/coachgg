@@ -145,7 +145,8 @@ const LOOK_TOOL: Anthropic.Beta.BetaTool = {
   name: "regarder",
   description:
     "Extrait des images de la vidéo à des instants choisis, pour vérifier une hypothèse. Instants en secondes RELATIVES à la mort (négatif = avant, ex. -25). Zooms : « plein » (image entière), « minimap » (minimap agrandie, icônes lisibles), « hud » (interface du bas : vie, sorts, Flash, objets), « centre » (autour du champion du joueur).",
-  strict: true,
+  // Pas de « strict » : combiné au schéma de réponse, l'API refuse la demande (400 « compiled grammar is too large »).
+  // Les arguments sont vérifiés et bornés par lookPlan.
   input_schema: {
     type: "object",
     properties: {
@@ -174,7 +175,7 @@ const HUD: Region = { x: 0.28, y: 0.8, w: 0.44, h: 0.2 };
 const CENTER: Region = { x: 0.3, y: 0.22, w: 0.4, h: 0.5 };
 /** Bornes d'une demande d'images : dans [mort − 60 s, mort + 2 s], dans la vidéo, au plus 4. */
 export function lookPlan(vues: { secondes: number; zoom: string }[], deathMs: number, hasMinimap: boolean) {
-  return vues.slice(0, LOOK_MAX_IMAGES).map((v) => {
+  return vues.filter((v) => v && typeof v === "object").slice(0, LOOK_MAX_IMAGES).map((v) => {
     const rel = Math.max(-LOOK_BACK_MS / 1000, Math.min(2, Number.isFinite(v.secondes) ? v.secondes : -3));
     const zoom = (["plein", "minimap", "hud", "centre"].includes(v.zoom) ? v.zoom : "plein") as LookZoom;
     return { ms: Math.max(0, Math.round(deathMs + rel * 1000)), zoom: zoom === "minimap" && !hasMinimap ? ("plein" as const) : zoom, wanted: zoom };
@@ -263,6 +264,8 @@ export async function reviewMoment(
       const err = (kind: AiAnalysisError["kind"], msg: string) => Object.assign(new AiAnalysisError(kind, msg), { costMicros });
       if (e instanceof Anthropic.RateLimitError) throw err("rate_limit", "Limite de requêtes de l'IA atteinte.");
       if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw err("auth", "Clé API Anthropic invalide ou non autorisée.");
+      // La raison exacte va au journal du serveur : un 400 est un défaut de notre demande, pas une panne.
+      console.error(`[ia] analyse du moment ${args.index} : ${e instanceof Error ? e.message.slice(0, 500) : "erreur inconnue"}`);
       if (e instanceof Anthropic.APIError) throw err("unavailable", `Service d'IA indisponible (${e.status ?? "réseau"}).`);
       throw err("unavailable", "Service d'IA injoignable.");
     }

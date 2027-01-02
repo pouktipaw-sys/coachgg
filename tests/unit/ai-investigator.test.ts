@@ -89,6 +89,8 @@ describe.skipIf(!ffmpeg)("enquête de l'IA", () => {
     const r = await reviewMoment({ video, tmp: dir, index: 0, contextStartMs: 15_000, deathMs: 30_000, gameStartOffsetMs: null, ruleObservations: [] }, client);
     expect(calls).toHaveLength(2);
     expect(calls[0]!.tools?.map((t) => t.name)).toEqual(["regarder"]);
+    // « strict » + schéma de réponse = demande refusée par l'API (400, grammaire trop grosse).
+    expect(calls[0]!.tools?.some((t) => "strict" in t && t.strict)).toBe(false);
     const results = calls[1]!.messages[2]!.content as { type: string; content: { type: string; text?: string }[] }[];
     expect(results[0]!.type).toBe("tool_result");
     const texts = results[0]!.content.filter((b) => b.type === "text").map((b) => b.text);
