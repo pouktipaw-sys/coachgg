@@ -11,7 +11,7 @@ export function PostGameCard({ b }: { b: PostGame }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] uppercase tracking-[0.2em] text-accent-2">Bilan d&apos;après-partie</p>
-          <h2 className="font-poster text-2xl uppercase tracking-wide md:text-3xl">
+          <h2 className="font-poster text-xl md:text-2xl">
             {b.champion} · <span className={b.win ? "text-win" : "text-loss"}>{b.win ? "Victoire" : "Défaite"}</span>
             {b.kda && <span className="font-sans text-base font-normal normal-case tracking-normal text-text/75"> · {b.kda} · {b.durationMin} min</span>}
           </h2>

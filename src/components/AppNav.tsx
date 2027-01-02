@@ -76,7 +76,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
     <>
       {/* Mobile : barre du haut */}
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line/70 bg-bg/80 px-4 py-3 backdrop-blur-md lg:hidden">
-        <Logo href="/app" uid="top" />
+        <Logo href="/app" />
         <Link href="/app/notifications" className="relative rounded-xl p-2 text-muted hover:text-text" aria-label={`Notifications${unread ? ` (${unread} non lues)` : ""}`}>
           <Icon name="bell" size={20} />
           {!!unread && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-magenta shadow-[0_0_8px_rgb(211_74_255)]" />}
@@ -86,7 +86,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
       {/* Ordinateur : barre latérale */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line/70 bg-panel/70 backdrop-blur-md lg:flex">
         <div className="px-5 pb-4 pt-5">
-          <Logo href="/app" uid="side" />
+          <Logo href="/app" />
         </div>
         <div className="px-4 pb-4">
           <Link href="/app/videos/upload" className="btn w-full border border-accent/50 bg-accent/15 hover:bg-accent/30">
@@ -123,7 +123,7 @@ export function AppNav({ user, unread, invites, friendRequests = 0, isAdmin }: {
           <button className="absolute inset-0 bg-black/60 backdrop-blur-sm" aria-label="Fermer le menu" onClick={() => setOpen(false)} />
           <div id="app-nav-drawer" className="anim-rise absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl border-t border-line bg-panel pb-[env(safe-area-inset-bottom)]">
             <div className="flex items-center justify-between px-5 py-4">
-              <Logo href="/app" uid="drawer" />
+              <Logo href="/app" />
               <button className="rounded-xl p-2 text-muted hover:text-text" onClick={() => setOpen(false)} aria-label="Fermer le menu">
                 <Icon name="close" size={20} />
               </button>

@@ -31,7 +31,7 @@ export function StreamOverlay({ token, initial, layout, accent }: { token: strin
   const color = d.rank ? TIER_COLOR[d.rank.tier] ?? accent : accent;
   const rankText = d.rank ? `${TIER_FR[d.rank.tier] ?? d.rank.tier}${apex ? "" : ` ${d.rank.division}`} · ${d.rank.lp} PL` : "Non classé";
   const delta = d.lpDelta;
-  const box = { background: "rgba(10,8,22,0.82)", border: `2px solid ${accent}`, boxShadow: `0 0 18px ${accent}66`, color: "#f5f2ff", fontFamily: "'Chakra Petch', Inter, sans-serif" };
+  const box = { background: "rgba(10,8,22,0.82)", border: `2px solid ${accent}`, boxShadow: `0 0 18px ${accent}66`, color: "#f5f2ff", fontFamily: "'Mona Sans Variable', sans-serif" };
 
   const form = (
     <span style={{ display: "inline-flex", gap: 4 }} aria-label="Dernières parties">

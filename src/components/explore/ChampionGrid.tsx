@@ -40,7 +40,7 @@ export function ChampionGrid({ champions }: { champions: C[] }) {
               <img src={`https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${c.id}_0.jpg`} alt="" width={308} height={560} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
               <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-bg via-bg/10 to-transparent" />
               <span className="absolute inset-x-0 bottom-0 p-2.5">
-                <span className="block truncate font-poster text-lg uppercase leading-tight tracking-wide text-white md:text-xl">{c.name}</span>
+                <span className="block truncate font-poster text-sm leading-tight text-white md:text-base">{c.name}</span>
                 {c.mine > 0 && <span className="text-xs font-semibold text-accent-2">{c.mine} partie(s)</span>}
               </span>
             </Link>

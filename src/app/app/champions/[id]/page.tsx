@@ -59,7 +59,7 @@ export default async function ChampionPage({ params, searchParams }: { params: P
         <Link href="/app/champions" className="mb-auto text-sm text-white/85 hover:underline">← Tous les champions</Link>
         <div className="art-up min-w-0">
           <p className="eyebrow">{c.tags.map((t) => CLASS_FR[t] ?? t).join(" · ")}</p>
-          <h1 className="font-poster text-6xl uppercase leading-[1.1] tracking-wide md:text-8xl">{c.name}</h1>
+          <h1 className="font-poster text-4xl leading-[1.1] md:text-6xl">{c.name}</h1>
           <p className="text-lg text-text/85">{c.title}</p>
           <div className="mt-5 grid max-w-md grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-muted">
             {([["Attaque", c.info.attack], ["Défense", c.info.defense], ["Magie", c.info.magic], ["Difficulté", c.info.difficulty]] as const).map(([l, x]) => (

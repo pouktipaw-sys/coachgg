@@ -15,13 +15,13 @@ const n = (x: number) => x.toLocaleString("fr-FR");
 type Slide = { key: string; bg: string | null; tint: string; body: React.ReactNode };
 
 function Big({ children }: { children: React.ReactNode }) {
-  return <p className="font-poster text-[22vw] uppercase leading-[0.9] text-white sm:text-[150px]">{children}</p>;
+  return <p className="font-poster text-[14vw] leading-[0.9] text-white sm:text-[100px]">{children}</p>;
 }
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-xs font-bold uppercase tracking-[0.3em] text-white/80">{children}</p>;
 }
 function Title({ children }: { children: React.ReactNode }) {
-  return <h2 className="mt-3 font-poster text-5xl uppercase leading-[0.95] text-white sm:text-7xl">{children}</h2>;
+  return <h2 className="mt-3 font-poster text-4xl leading-[0.95] text-white sm:text-5xl">{children}</h2>;
 }
 
 export function WrappedStory({ w }: { w: WrappedView }) {
@@ -203,6 +203,7 @@ function ShareButton({ w }: { w: WrappedView }) {
       const c = document.createElement("canvas");
       c.width = 1080; c.height = 1920;
       const x = c.getContext("2d")!;
+      const F = '"Mona Sans Variable", sans-serif';
       const g = x.createLinearGradient(0, 0, 0, 1920);
       g.addColorStop(0, "#3b0f6b"); g.addColorStop(0.55, "#160a2c"); g.addColorStop(1, "#080812");
       x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
@@ -221,13 +222,13 @@ function ShareButton({ w }: { w: WrappedView }) {
           x.fillStyle = f; x.fillRect(0, 0, 1080, 1920);
         }
       }
-      await document.fonts.load("120px Anton").catch(() => null);
+      await document.fonts.load('800 100px "Mona Sans Variable"').catch(() => null);
       x.fillStyle = "#fff";
-      x.font = "700 34px Inter, sans-serif";
+      x.font = `700 34px ${F}`;
       x.fillText(`COACHGG WRAPPED ${w.year}`, 80, 140);
-      if (w.player) { x.font = "400 34px Inter, sans-serif"; x.globalAlpha = 0.8; x.fillText(w.player, 80, 195); x.globalAlpha = 1; }
-      x.font = "150px Anton, Impact, sans-serif";
-      x.fillText(w.type.name.toUpperCase(), 80, 1080, 920);
+      if (w.player) { x.font = `400 34px ${F}`; x.globalAlpha = 0.8; x.fillText(w.player, 80, 195); x.globalAlpha = 1; }
+      x.font = `800 104px ${F}`;
+      x.fillText(w.type.name, 80, 1080, 920);
       const rows: [string, string][] = [
         ["Parties", n(w.games)],
         ["Victoires", `${w.winrate} %`],
@@ -236,10 +237,10 @@ function ShareButton({ w }: { w: WrappedView }) {
       ];
       rows.forEach(([k, v], j) => {
         const y = 1260 + j * 140;
-        x.font = "400 36px Inter, sans-serif"; x.globalAlpha = 0.7; x.fillText(k.toUpperCase(), 80, y); x.globalAlpha = 1;
-        x.font = "90px Anton, Impact, sans-serif"; x.fillText(v.toUpperCase(), 80, y + 90, 920);
+        x.font = `400 36px ${F}`; x.globalAlpha = 0.7; x.fillText(k.toUpperCase(), 80, y); x.globalAlpha = 1;
+        x.font = `800 64px ${F}`; x.fillText(v, 80, y + 90, 920);
       });
-      x.font = "700 32px Inter, sans-serif"; x.globalAlpha = 0.8; x.fillText("coachgg · ton coach League of Legends", 80, 1850); x.globalAlpha = 1;
+      x.font = `700 32px ${F}`; x.globalAlpha = 0.8; x.fillText("coachgg · ton coach League of Legends", 80, 1850); x.globalAlpha = 1;
       const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
       if (!blob) throw new Error("image");
       return blob;

@@ -22,7 +22,7 @@ export function VerifyEmail({ token }: { token: string }) {
 
   return (
     <div className="hero-in w-full max-w-sm space-y-4 rounded-3xl border border-white/10 bg-panel/55 p-6 backdrop-blur-xl md:p-8" style={{ animationDelay: ".35s" }}>
-      <h1 className="font-poster text-5xl uppercase leading-[0.95] tracking-wide">{state === "done" ? "C'est confirmé" : "Confirme ton email"}</h1>
+      <h1 className="font-poster text-4xl leading-[0.95]">{state === "done" ? "C'est confirmé" : "Confirme ton email"}</h1>
       {state === "done" ? (
         <>
           <p role="status" className="text-sm text-win">Ton adresse est confirmée. Tu peux envoyer ta première partie.</p>

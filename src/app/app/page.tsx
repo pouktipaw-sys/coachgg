@@ -80,7 +80,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {game ? (
             <>
               <p className="mb-3 mt-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-2">Ta dernière game</p>
-              <h1 className="font-poster text-5xl uppercase leading-[1.1] tracking-wide drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] md:text-7xl">
+              <h1 className="font-poster text-4xl leading-[1.1] drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] md:text-5xl">
                 {champ?.name ?? game.champion} <span className={game.win ? "text-win" : "text-loss"}>{game.win ? "Victoire" : "Défaite"}</span>
               </h1>
               <p className="mt-2 flex flex-wrap items-baseline gap-x-4 text-text/85">
@@ -109,7 +109,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </>
           ) : (
             <>
-              <h1 className="mt-6 max-w-2xl font-poster text-5xl uppercase leading-[1.1] tracking-wide drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] md:text-6xl">Finis ta game, vois ton erreur, corrige-la</h1>
+              <h1 className="mt-6 max-w-2xl font-poster text-4xl leading-[1.1] drop-shadow-[0_4px_30px_rgb(0_0_0/0.7)] md:text-4xl">Finis ta game, vois ton erreur, corrige-la</h1>
               <p className="mt-4 max-w-xl text-text/85">{action.text}</p>
             </>
           )}
@@ -165,7 +165,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <li key={m.id}>
                   <Link href={`/app/matches/${m.id}`} className="match-strip flex items-center gap-3 px-4 py-3" data-win={m.me.win} style={{ "--strip": `url("${splashOf(icons.find(m.me.championName)?.file) ?? ""}")` } as React.CSSProperties}>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-poster text-xl uppercase leading-tight tracking-wide">{icons.find(m.me.championName)?.name ?? m.me.championName}</span>
+                      <span className="block truncate font-poster text-base leading-tight">{icons.find(m.me.championName)?.name ?? m.me.championName}</span>
                       <span className="text-sm"><span className={`font-semibold ${m.me.win ? "text-win" : "text-loss"}`}>{m.me.win ? "Victoire" : "Défaite"}</span> <span className="tabular-nums text-text/80">{m.me.kills}/{m.me.deaths}/{m.me.assists}</span></span>
                     </span>
                     <ScorePill score={m.me.score} reliability={m.me.reliability} />
@@ -179,7 +179,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {showWrapped && (
           <Link href={`/app/wrapped?year=${wrappedYear}`} className="card-glow group relative flex items-center justify-between gap-3 overflow-hidden px-5 py-3.5" data-testid="wrapped-banner">
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-accent/40 via-magenta/25 to-transparent" />
-            <p className="relative font-poster text-xl uppercase leading-none md:text-2xl">🎁 Ton Wrapped {wrappedYear} est prêt</p>
+            <p className="relative font-poster text-base leading-none md:text-xl">🎁 Ton Wrapped {wrappedYear} est prêt</p>
             <span className="relative font-display text-xl transition group-hover:translate-x-1">→</span>
           </Link>
         )}

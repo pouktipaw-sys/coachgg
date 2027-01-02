@@ -1,9 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter";
-import "@fontsource/chakra-petch/500.css";
-import "@fontsource/chakra-petch/600.css";
-import "@fontsource/chakra-petch/700.css";
-import "@fontsource/anton";
+import "@fontsource-variable/mona-sans/standard.css";
 import "./globals.css";
 import { PwaRegister } from "@/components/PwaRegister";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";

@@ -67,7 +67,7 @@ export function AuthForm({ mode, noMail = false }: { mode: Mode; noMail?: boolea
       noValidate={false}
     >
       <div className="pb-1">
-        <h1 className="font-poster text-5xl uppercase leading-[0.95] tracking-wide">{titles[mode]}</h1>
+        <h1 className="font-poster text-4xl leading-[0.95]">{titles[mode]}</h1>
         <p className="mt-2 text-sm text-white/60">{taglines[mode]}</p>
       </div>
       {mode === "register" && (

@@ -159,7 +159,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
               <li key={r.id} className="[contain-intrinsic-size:auto_84px] [content-visibility:auto]">
                 <Link href={`/app/matches/${r.id}`} className="match-strip grid min-h-[80px] grid-cols-[minmax(170px,1.5fr)_1fr_1fr_1fr_auto] items-center gap-4 px-6 py-3" data-win={r.me.win} style={{ "--strip": `url("${splashOf(c.file) ?? ""}")` } as React.CSSProperties}>
                   <span className="min-w-0">
-                    <span className="block truncate font-poster text-2xl uppercase leading-tight tracking-wide">{c.name}</span>
+                    <span className="block truncate font-poster text-xl leading-tight">{c.name}</span>
                     <span className="text-sm"><b className={r.me.win ? "text-win" : "text-loss"}>{r.me.win ? "Victoire" : "Défaite"}</b>{r.me.role && <span className="text-text/75"> · {ROLE_LABELS[r.me.role]}</span>}</span>
                   </span>
                   <span>

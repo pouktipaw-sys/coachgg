@@ -21,7 +21,7 @@ import { PeerVotePanel, type VoteBoard } from "@/components/votes/PeerVotePanel"
 import { BenchPanel } from "@/components/explore/BenchPanel";
 import { metaBenchmark } from "@/server/meta";
 import { compareToBench, perfOf } from "@/lib/riot/meta";
-import { ddChampions, findChampion } from "@/server/riot/ddragon";
+import { championIcons, ddChampions, findChampion, img } from "@/server/riot/ddragon";
 import { ensureTimelineFacts } from "@/server/riot/import";
 import { matchDecisions } from "@/lib/decisions";
 import { twinGaps } from "@/lib/twin";
@@ -89,6 +89,13 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
   const timeline = me?.puuid && match.source === "RIOT_API" ? await ensureTimelineFacts(match.id).catch(() => null) : null;
   const decisions = timeline && me?.puuid ? matchDecisions(timeline, me.puuid) : null;
   const mapUrl = decisions?.deaths.length ? await ddVersion().then((v) => `https://ddragon.leagueoflegends.com/cdn/${v}/img/map/map11.png`).catch(() => null) : null;
+  const champIcons = decisions?.deaths.length ? await championIcons() : null;
+  const replayIcons = Object.fromEntries(
+    (decisions?.deaths ?? []).flatMap((d) => d.tracks).flatMap(({ label }) => {
+      const c = champIcons?.find(label);
+      return c && champIcons?.version ? [[label, img.champion(champIcons.version, c.file)]] : [];
+    }),
+  );
   const postgame = me && me.userId === user.id ? await buildPostGame(user.id, id).catch(() => null) : null;
   const sides = [100, 200].map((s) => ({ side: s, players: match.participants.filter((p) => p.teamSide === s) })).filter((x) => x.players.length);
 
@@ -192,7 +199,7 @@ export default async function MatchReportPage({ params }: { params: Promise<{ id
             <h2 className="h2">Score de décision · rejoue tes morts autrement</h2>
             <p className="text-sm text-muted">Moyenne de la partie : <strong>{String(decisions.average).replace(".", ",")}/10</strong> sur {decisions.deaths.length} mort(s)</p>
           </div>
-          {decisions.deaths.map((r, k) => <DeathReplay key={r.t} replay={r} mapUrl={mapUrl} index={k} />)}
+          {decisions.deaths.map((r, k) => <DeathReplay key={r.t} replay={r} mapUrl={mapUrl} icons={replayIcons} index={k} />)}
         </section>
       )}
 

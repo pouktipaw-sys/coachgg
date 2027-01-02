@@ -7,7 +7,7 @@ export function PageHeader({ title, subtitle, actions, eyebrow }: { title: strin
     <div className="mb-6 flex min-h-32 flex-wrap items-end justify-between gap-3 pb-2 md:min-h-40">
       <div className="art-up min-w-0">
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="font-poster text-4xl uppercase leading-[1.05] tracking-wide md:text-5xl">{title}</h1>
+        <h1 className="font-poster text-3xl leading-[1.05] md:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-text/80">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -44,7 +44,7 @@ export function StatTile({ label, value, hint, tone = "default", icon }: { label
         {icon && <Icon name={icon} size={13} />}
         {label}
       </p>
-      <p className={`mt-2 whitespace-nowrap font-poster text-3xl leading-none sm:text-4xl tabular-nums md:text-5xl ${color}`}>{value}</p>
+      <p className={`mt-2 whitespace-nowrap font-poster text-2xl leading-none sm:text-3xl tabular-nums md:text-4xl ${color}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );

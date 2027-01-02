@@ -54,7 +54,8 @@ function Promo({ loggedIn }: { loggedIn: boolean }) {
     <div className="lx-promo" role="region" aria-label="Nouveauté">
       <Link href={loggedIn ? "/app/wrapped" : "/register"} className="lx-promo-link">
         <b>Nouveau</b>
-        <span>Découvre ton Wrapped LoL 2026</span>
+        <span className="long">Découvre ton Wrapped LoL 2026</span>
+        <span className="court">Ton Wrapped LoL 2026</span>
         <i aria-hidden="true">→</i>
       </Link>
       <button type="button" onClick={close} aria-label="Fermer le bandeau">×</button>
@@ -190,8 +191,8 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
           </div>
           <header className="lx-top">
             <Link href="/" className="flex items-center gap-2.5" aria-label="CoachGG — accueil">
-              <LogoMark uid="lx" />
-              <span className="font-display text-lg font-bold tracking-wide">CoachGG</span>
+              <LogoMark />
+              <span className="wordmark text-lg">CoachGG</span>
             </Link>
             <Promo loggedIn={loggedIn} />
             {loggedIn ? <Link className="btn-glass" href="/app">Ouvrir CoachGG</Link> : <Link className="btn-glass" href="/login">Connexion</Link>}
@@ -201,9 +202,8 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
               <b>2/10</b>
               <span><em>Mort à 6:22 · seul contre 3</em>Il fallait reculer sous ta tour.</span>
             </div>
-            <p className="eyebrow">Coach League of Legends</p>
             <h1 className="poster">Découvre pourquoi<br />tu perds.</h1>
-            <p>CoachGG revoit tes games et te montre l&apos;erreur qui t&apos;a coûté la victoire. Et quoi faire à la place.</p>
+            <p>Le coach League of Legends qui revoit tes games et te montre l&apos;erreur qui t&apos;a coûté la victoire. Et quoi faire à la place.</p>
             <Ctas start={start} loggedIn={loggedIn} />
           </div>
           <div className="lx-s2">

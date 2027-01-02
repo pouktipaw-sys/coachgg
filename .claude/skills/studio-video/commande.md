@@ -41,7 +41,7 @@ Pour chaque rendu, dire où chacune se trouve dans l'image. Si l'une n'a pas de 
 - Ensuite : une vidéo **full 3D et motion design**, similaire à une vidéo de référence qu'il doit renvoyer.
 
 ## En attente de sa réponse
-- **Identité** : trois pistes dans `brand/pistes/` (rembobinage, feutre, angle mort). Recommandée : le feutre.
+- **Identité** : les pistes de `brand/pistes/` sont refusées. Il garde son site et ses couleurs (violet, fond sombre) ; changent le logo (casque formé de deux G, `src/components/Logo.tsx`), la police (Mona Sans) et la première image (rien ne se chevauche). En attente de son avis.
 - **Vidéo de référence** : annoncée, jamais reçue.
 - Idée de film : le reflet, la chambre, mille fenêtres, ou selon la référence.
 - Gameplay : son propre clip LoL, ou un gameplay original. Il souhaite des éléments Riot.
