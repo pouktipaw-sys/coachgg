@@ -86,3 +86,21 @@ Dans l'ordre : exposition, blancs, contraste, séparation des couleurs, protecti
 - Saturation retenue partout, sauf l'accent de marque.
 - Grain fin, **différent à chaque image**. Halo et aberration à peine visibles : si on les remarque, diviser par deux.
 - Un étalonnage ne sauve pas une mauvaise lumière : revenir à la scène.
+
+## Ce que le client aime : ses 5 références (reçues le 2 janvier 2027)
+Étudiées en images ; le film Strava est muet dans son enregistrement. S'inspirer du langage, ne rien recopier.
+
+**Film Strava en motion design (référence principale, environ 17 s)**
+- On entre dans l'écran d'un montage : l'interface explose en morceaux, puis le film commence.
+- **Un seul fil relie tout** : battement de cœur → logo → courbe du téléphone → lignes de relief → montagne → sommet → logo. Aucune coupe ne semble gratuite, chaque forme devient la suivante.
+- La caméra poursuit un **point lumineux** au ras du sol ; le décor file en flou, le point reste net.
+- Les informations sont **plantées dans le décor** comme des panneaux qu'on dépasse.
+- Trois messages seulement, 2 à 3 mots, blancs, larges, environ 2 s chacun. Une famille de couleurs, ciel sombre, horizon lumineux.
+- Il alterne vitesse et pauses : l'image se calme quand il faut lire.
+
+**Neige et dragon (speed ramp)** : vertical plein cadre, le sujet se transforme en plein mouvement, caméra collée à l'action, ralenti juste avant l'impact, fumée et débris qui traversent l'objectif.
+**Bowling inondé** : le réalisme vient des défauts : caméra portée, néons, eau qui reflète, image de caméscope.
+**Porsche** : peu de lumière, reflets longs sur la carrosserie, brume chaude, très gros plans.
+**Super Shy** : chaque mot est un objet avec sa matière ; changement de décor sur le rythme.
+
+À retenir pour CoachGG : le fil d'or du joueur joue le rôle du point lumineux de Strava.
