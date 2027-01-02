@@ -24,7 +24,7 @@
 ## 4. Avant d'ouvrir aux joueurs
 - [ ] Lancer `~/coachgg/deploy/configure.sh` (mentions légales, emails, clé Riot, administrateur).
 - [ ] Demander la clé Production : texte prêt dans `RIOT-APPLICATION.md`.
-- [ ] Pages légales : dans `.env`, remplir `LEGAL_PUBLISHER`, `LEGAL_STATUS`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` (l'hébergeur OVH est mis par défaut). Tant qu'un champ manque, `/legal/mentions` l'affiche en rouge.
+- [ ] Pages légales : dans `.env`, remplir `LEGAL_PUBLISHER`, `LEGAL_STATUS`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` (l'hébergeur netcup est mis par défaut). Tant qu'un champ manque, `/legal/mentions` l'affiche en rouge.
 - [ ] Créer un compte sur le site, associer un Riot ID, vérifier qu'une game arrive (Historique) et que le rapport s'ouvre.
 - [ ] Envoyer une vidéo courte et vérifier que l'analyse se termine (page de la vidéo).
 - [ ] Sauvegardes : `ls ~/coachgg/backups` montre un fichier du jour (automatique, `DEPLOY.md` « Sauvegardes »).
