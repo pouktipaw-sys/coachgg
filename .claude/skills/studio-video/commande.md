@@ -32,16 +32,17 @@ Pour chaque rendu, dire où chacune se trouve dans l'image. Si l'une n'a pas de 
 - Livrable : **vidéo**, format vertical **9:16**.
 - Trois scènes prévues : le bureau du joueur, l'arène esport, le monde fantasy original. D'autres viendront des inspirations du client.
 - Scénario de la scène 1 : on voit le joueur **jouer à LoL en temps réel**, puis un **travelling arrière**, et on le voit **utiliser CoachGG à la fin de sa partie**.
-- Le client adore l'interface CoachGG à l'écran : garder son style. Son contenu doit correspondre à [produit.md](produit.md).
+- L'interface montrée à l'écran est celle du site actuel. Son contenu doit correspondre à [produit.md](produit.md).
 - Utiliser les techniques des meilleurs publicitaires.
 - **« Ne produis rien avant mon accord. »**
 - Le client enverra des inspirations : les analyser (lumière, cadre, rythme, couleur), ne pas les copier.
 
 - **Le 2 janvier 2027 : refaire de fond en comble le logo et le design de CoachGG AVANT la vidéo.** Il trouve l'actuel (violet, magenta, néon, hexagone) « trop IA » et pas assez professionnel. Ne plus l'utiliser dans un nouveau film.
+- **Identité** : les pistes de `brand/pistes/` sont refusées. Il garde son site et ses couleurs (violet, fond sombre) ; changent le logo (casque formé de deux G, `src/components/Logo.tsx`), la police (Mona Sans) et la première image (rien ne se chevauche). **Le logo casque est validé (« il tue », « garde-le »).** Déclinaisons et autres logos proposés dans `brand/logos/`, version métal pour le film : `brand/logos/metal.py`. Nouvelle direction artistique validée et appliquée à tout le site (**la première page ne change plus sans son accord** ; violet #922eff en aplat, fond #080812, Mona Sans, ni néon ni dégradé décoratif). **En ligne sur coachgg.fr depuis le 2 janvier 2027** ; son serveur suit la branche `claude/exciting-brahmagupta-snpwg2` : ne jamais y pousser sans son accord.
+- L'agent sert aussi au **motion design du site et de l'appli** : voir [site.md](site.md).
 - Ensuite : une vidéo **full 3D et motion design**, similaire à une vidéo de référence qu'il doit renvoyer.
 
 ## En attente de sa réponse
-- **Identité** : les pistes de `brand/pistes/` sont refusées. Il garde son site et ses couleurs (violet, fond sombre) ; changent le logo (casque formé de deux G, `src/components/Logo.tsx`), la police (Mona Sans) et la première image (rien ne se chevauche). **Le logo casque est validé (« il tue », « garde-le »).** Déclinaisons et autres logos proposés dans `brand/logos/`, version métal pour le film : `brand/logos/metal.py`. Nouvelle direction artistique validée et appliquée à tout le site (**la première page ne change plus sans son accord** ; violet #922eff en aplat, fond #080812, Mona Sans, ni néon ni dégradé décoratif). **En ligne sur coachgg.fr depuis le 2 janvier 2027** ; son serveur suit la branche `claude/exciting-brahmagupta-snpwg2` : ne jamais y pousser sans son accord.
 - **Vidéo de référence** : annoncée, jamais reçue.
 - Idée de film : le reflet, la chambre, mille fenêtres, ou selon la référence.
 - Gameplay : son propre clip LoL, ou un gameplay original. Il souhaite des éléments Riot.
@@ -57,5 +58,9 @@ Sans licence écrite : pas de logo Riot dans une pub, et l'usage commercial de s
 - Affirmatif ne veut pas dire inventer : un blocage réel se dit en une phrase, suivi de la solution.
 - Français simple, sans jargon non expliqué.
 
-## Marque (ancienne identité, en cours de remplacement)
-Couleurs du site (`src/app/globals.css`) : fond `#080812`, violet `#922eff`, magenta `#d34aff`, cyan `#59d5ff`, texte `#f5f2ff`. Emblème : hexagone violet, courbe de progression, point cyan (`src/components/Logo.tsx`). Magenta : la carte « Ton erreur n°1 », comme dans le produit. Rouge : le danger et le mauvais trajet. Cyan : le bon choix.
+## Marque
+- **Logo** : le casque, deux G face à face, blanc à gauche et violet à droite. Dessin : `src/components/Logo.tsx`, `brand/logos/0-officiel.svg` ; 3D : `brand/logos/metal.py`.
+- **Couleurs** (`src/app/globals.css`) : fond `#080812`, violet `#922eff` en aplat, violet clair `#c48bff`, texte `#f5f2ff`. Ni néon, ni dégradé décoratif.
+- **Sens fixes** : or `#fbbf24` toi, rouge `#f87171` ennemis et danger, bleu `#60a5fa` alliés, vert `#34d399` bon choix.
+- **Police** : Mona Sans, large et grasse pour les titres, normale pour le texte.
+- L'hexagone, la courbe qui monte et le point cyan n'existent plus. `scene3d/screen.py` et `scene3d/scene1.py` montrent encore l'ancien style : à refaire avant tout rendu.

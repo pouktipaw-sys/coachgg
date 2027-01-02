@@ -59,4 +59,4 @@ Un seul grand moment par film. Tout ce qui précède le prépare.
 - **Cinq personnes** : montrer l'animatique une seule fois, sans explication, à cinq joueurs extérieurs. Au moins quatre doivent raconter l'histoire et citer CoachGG. Demander au client de faire ce test ; ne jamais en inventer le résultat.
 
 ## Marque et appel à l'action
-La marque entre tôt par ses signes (violet, hexagone, courbe) et non par un panneau. Le nom se voit et s'entend au moment du déclic. Une seule action demandée à la fin, en quelques mots.
+La marque entre tôt par ses signes (violet, casque, traînée) et non par un panneau. Le nom se voit et s'entend au moment du déclic. Une seule action demandée à la fin, en quelques mots.

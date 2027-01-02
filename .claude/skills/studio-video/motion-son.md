@@ -6,8 +6,8 @@ Sauf source indiquée, règles de métier à tester.
 - **Durées** ([repères](https://hsmuniversity.org/ca/course/cre-230-graphic-design-for-social/lesson-10-motion-graphics-basics)) : petits éléments 0,2–0,3 s, cartes 0,4–0,5 s, titres et caméra 0,6–0,9 s.
 - **Courbes** : entrer vite et se poser doucement, sortir en accélérant. Jamais de vitesse constante, sauf un défilement continu. Léger dépassement pour un élément joueur, aucun pour un élément sérieux.
 - **Chorégraphie** : un élément mène, les autres suivent à 2–4 images d'écart. Pas le même fondu partout.
-- **Vocabulaire réduit** : deux ou trois types de mouvement pour tout le film. Chez CoachGG, la courbe qui se trace et le point cyan qui se pose sont la signature.
-- **Continuité** : transformer un élément en un autre plutôt que couper (le trajet sur la carte devient la courbe du logo).
+- **Vocabulaire réduit** : deux ou trois types de mouvement pour tout le film. Chez CoachGG : le casque qui se ferme, le retour en arrière et la traînée (voir [site.md](site.md)).
+- **Continuité** : transformer un élément en un autre plutôt que couper (la traînée du joueur devient l'arête du casque).
 - Flou de mouvement aussi sur les éléments graphiques.
 
 ### Texte

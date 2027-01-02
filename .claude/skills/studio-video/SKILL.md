@@ -1,6 +1,6 @@
 ---
 name: studio-video
-description: Méthode de production des vidéos et images promotionnelles de CoachGG (publicité, réalisation, Blender, animation, motion design, son). À charger avant d'écrire, réaliser, rendre, monter ou critiquer une vidéo ou une image 3D pour CoachGG.
+description: Méthode de production des vidéos et images promotionnelles de CoachGG (publicité, réalisation, Blender, animation, motion design, son) et des animations du site et de l'appli. À charger avant d'écrire, réaliser, rendre, monter ou critiquer une vidéo ou une image 3D, et avant d'ajouter ou de changer une animation dans l'interface de CoachGG.
 ---
 
 # Studio vidéo CoachGG
@@ -18,6 +18,7 @@ But : promouvoir CoachGG avec des images d'une rigueur de cinéma. Une seule que
 | [animation.md](animation.md) | Dès que quelque chose ou quelqu'un bouge |
 | [blender.md](blender.md) | Construire, éclairer, rendre ; réglages vérifiés en 5.3 |
 | [motion-son.md](motion-son.md) | Textes, interface à l'écran, logo, son, export TikTok |
+| [site.md](site.md) | Animer le site ou l'appli. Dans ce cas, suivre ses contrôles à la place des étapes ci-dessous |
 
 ## Étapes
 
