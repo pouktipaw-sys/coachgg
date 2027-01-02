@@ -276,7 +276,6 @@ export function LandingScroll({ start, loggedIn }: { start: string; loggedIn: bo
 
       <section className="lx-end">
         <div>
-          <img className="lx-casque" src="/landing/casque.webp" alt="" width={560} height={704} loading="lazy" />
           <h2 className="poster">Arrête de perdre<br />sans comprendre.</h2>
           <Ctas start={start} loggedIn={loggedIn} />
           <p className="lx-safe">Rien ne tourne pendant que tu joues : ton compte ne risque rien.</p>
