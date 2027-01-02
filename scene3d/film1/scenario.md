@@ -1,12 +1,12 @@
 # Film 1 — « Trajectoire »
 
-Usage privé uniquement (vrais champions et vraie carte LoL). Vertical 9:16, 24 i/s, environ 50 s. **Statut : version 2, accord du client attendu.**
+Usage privé uniquement (vrais champions et vraie carte LoL). Vertical 9:16, 24 i/s, environ 50 s. **Statut : version 2, acceptée pour le brouillon animé (l'écran ne s'éclate pas : on le transperce).**
 Version 1 refusée (« il comprend pas », Yone qui parle au joueur) : il veut **badass, pas drôle**. Aucune blague, aucun regard caméra, aucun champion qui parle.
 Idée : un fil de lumière traverse toute la partie. C'est le trajet du joueur, et il mène à l'instant où tout bascule.
 
 | Temps | Image et caméra | Texte et son | Pourquoi ce plan |
 |---|---|---|---|
-| 0–4 s | Chambre noire, silhouette de dos, la Faille dans ses yeux. La caméra avance, accélère, **traverse l'écran** qui vole en éclats | Un souffle, puis un grave | La tension |
+| 0–4 s | Chambre noire, silhouette de dos, la Faille dans ses yeux. La caméra avance, accélère, **traverse l'écran sans le casser** : la surface ondule à peine, la lumière nous enveloppe, on est dans le jeu | Un souffle, puis un grave | La tension |
 | 4–9 s | On crève les **nuages**. La Faille, immense, à l'aube. Piqué le long du **fil d'or** | Vent, chœur lointain | La démesure |
 | 9–16 s | Yone dégaine ses deux lames. Trois échanges avec Kalista : vitesse, ralenti, vitesse. Étincelles, poussière, herbe couchée par le souffle | Acier, percussions | La puissance |
 | 16–24 s | Kalista lance. **Tout se fige, la lance à un doigt du masque.** La caméra tourne autour d'eux. Deux ennemis se révèlent dans la brume. Fil rouge : le chemin pris. Fil vert : l'autre chemin | Silence. « 6:22 · seul contre 3 », **« Trajectoire manquante »**, « Il fallait reculer sous ta tour. » | L'image qu'on retient, et la démonstration |

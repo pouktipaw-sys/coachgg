@@ -1,0 +1,17 @@
+// Panneaux et textes du film : node panneaux.cjs <dossier>
+const {chromium}=require("playwright"),path=require("path"),d=process.argv[2];
+const F="file://"+path.resolve(__dirname,"../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-standard-normal.woff2");
+const css=`@font-face{font-family:M;src:url(${F});font-weight:200 900;font-stretch:75% 125%}*{box-sizing:border-box;margin:0}body{font-family:M;color:#f5f2ff;background:transparent}.t{font-stretch:125%;font-weight:800;letter-spacing:-.02em;line-height:1.05}`;
+const carte=(petit,titre,corps)=>`<div style="width:1120px;height:700px;background:#0d0c1b;border:6px solid #4b3a78;border-radius:44px;padding:54px 60px;display:flex;flex-direction:column;justify-content:space-between"><div style="font-size:42px;font-weight:600;color:#c48bff">${petit}</div><div class="t" style="font-size:104px">${titre}</div>${corps}</div>`;
+const barre=(n,p,c)=>`<div style="margin-top:16px"><div style="font-size:38px;font-weight:600;margin-bottom:10px">${n}</div><div style="height:22px;border-radius:11px;background:#221f3b"><div style="width:${p}%;height:22px;border-radius:11px;background:${c}"></div></div></div>`;
+const P={p1:carte("Après ta game","Ton erreur<br>n°1",`<div style="font-size:44px;font-weight:600;line-height:1.3"><span style="color:#f87171">Trop de morts</span><br>Recule si tu ne vois pas le jungler.</div>`),
+p2:carte("Chaque semaine","Tes objectifs",`<div>${barre("Mourir moins","70","#922eff")}${barre("Poser plus de vision","45","#922eff")}</div>`),
+p3:carte("Entre deux games","L'entraînement",`<div style="font-size:46px;font-weight:600;line-height:1.35">Tu es seul, sans vision.<br><span style="color:#34d399">Avancer ou reculer ?</span></div>`),
+p4:carte("Avec tes potes","Ta squad",`<div style="display:flex;gap:22px">${["#fbbf24","#60a5fa","#922eff","#34d399","#f87171"].map((c,i)=>`<div style="flex:1;height:150px;border-radius:26px;background:${i?"#1b1832":"#2b2210"};border:5px solid ${c};display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:${c}">${i?"":"MVP"}</div>`).join("")}</div>`),
+p5:carte("Toute ton année","Ton Wrapped",`<div style="font-size:150px" class="t"><span style="color:#c48bff">2026</span></div>`)};
+const X={t1:`<div class="t" style="font-size:250px">6:22</div><div class="t" style="font-size:78px;color:#f87171">Seul contre 3</div>`,
+t2:`<div class="t" style="font-size:112px;color:#34d399">Trajectoire<br>manquante</div>`,t3:`<div style="font-size:60px;font-weight:700;line-height:1.2">Il fallait reculer<br>sous ta tour.</div>`,
+t4:`<div class="t" style="font-size:92px">Même seconde.<br>Autre choix.</div>`,t5:`<div class="t" style="font-size:82px">Arrête de perdre<br>sans comprendre.</div>`,t6:`<div class="t" style="font-size:60px">CoachGG</div>`};
+(async()=>{const b=await chromium.launch({args:["--allow-file-access-from-files"]}),p=await b.newPage({viewport:{width:1120,height:700}});const html=path.join(d,"x.html");const go=async h=>{require("fs").writeFileSync(html,`<meta charset=utf-8><style>${css}</style>${h}`);await p.goto("file://"+html);await p.evaluate(()=>document.fonts.ready)};
+for(const[k,h]of Object.entries(P)){await go(h);await p.screenshot({path:`${d}/${k}.png`})}
+for(const[k,h]of Object.entries(X)){await go(`<div id=x style="display:inline-block;text-align:center;padding:50px;text-shadow:0 4px 40px rgba(8,8,18,.75)">${h}</div>`);await p.locator("#x").screenshot({path:`${d}/${k}.png`,omitBackground:true})}await b.close()})();

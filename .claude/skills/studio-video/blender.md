@@ -88,3 +88,12 @@ MPFB (MakeHuman pour Blender, [extension officielle](https://extensions.blender.
 
 ## Scène existante
 `scene3d/scene1.py` : bureau, pluie, écran animé. `scene3d/screen.py` : interface CoachGG. Défauts connus : lampe chaude trop faible, premier plan trop sombre, gouttes trop régulières, caméra à refaire pour le nouveau scénario, joueur absent.
+
+## Partir de modèles de jeu (appris sur le film 1)
+- La texture d'un modèle de jeu contient déjà ombres et reflets peints. En tirer des masques (teinte, saturation, valeur) pour séparer peau, tissu, laque et cheveux, puis une matière par zone.
+- Même avec de bonnes matières, **la forme trahit le jeu** en gros plan : bandages en lamelles, crâne lisse, arêtes larges. Il faut resculpter ou remplacer ces pièces.
+- Trouver le regard par la position du masque par rapport aux cheveux, jamais par l'angle du personnage : la pose tourne la tête.
+- Brume : densité de 0,0015 à 0,014 en extérieur ; dix fois plus délave tout.
+- Mesuré : 720×1280, 64 échantillons, 364 s par image ici. 1200 images font environ cinq jours.
+- Aperçu rapide sans carte graphique : Workbench fonctionne avec `libegl1 libegl-mesa0 mesa-vulkan-drivers`. Un seul calcul à la fois : trois dépassent la mémoire.
+- Actions perdues à l'enregistrement : leur donner un faux utilisateur.
